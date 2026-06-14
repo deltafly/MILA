@@ -1,0 +1,729 @@
+// ============================================================
+// MultiChat Agent - Content Script
+// Befecskendezve fut a céllapon. Felelős:
+// - kattintható/írható elemek indexelése
+// - kattintás, írás, scroll, szöveg-kiolvasás
+// ============================================================
+
+(function () {
+  if (window.__multichatContentScriptLoaded) return;
+  window.__multichatContentScriptLoaded = true;
+
+  // Frame info
+  const IS_TOP_FRAME = window.top === window.self;
+  const FRAME_URL = location.href;
+
+  // Globális regisztrált elem-térkép: index -> elem
+  let _elementMap = new Map();
+  let _highlightContainer = null;
+
+  // ----- Üzenetkezelő -----
+  chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    handle(msg).then(sendResponse).catch((err) => {
+      sendResponse({ ok: false, error: err.message || String(err) });
+    });
+    return true;
+  });
+
+  async function handle(msg) {
+    switch (msg.type) {
+      case "PING":
+        return { ok: true, pong: true, isTopFrame: IS_TOP_FRAME, url: FRAME_URL };
+
+      case "GET_PAGE_STATE":
+        return { ok: true, state: getPageState(msg.options || {}), frame: { isTop: IS_TOP_FRAME, url: FRAME_URL } };
+
+      case "CLICK":
+        return { ok: true, ...(await doClick(msg.index)) };
+
+      case "TYPE":
+        return { ok: true, ...doType(msg.index, msg.text, msg.clear) };
+
+      case "SCROLL":
+        return { ok: true, ...doScroll(msg.direction, msg.amount) };
+
+      case "READ_TEXT": {
+        const rt = readPageText(msg.maxChars || 8000, !!msg.fromEnd);
+        return { ok: true, ...rt, frame: { isTop: IS_TOP_FRAME, url: FRAME_URL } };
+      }
+
+      case "READ_STRUCTURED":
+        return { ok: true, ...readStructured(msg.maxRows || 200) };
+
+      case "HIGHLIGHT_OFF":
+        clearHighlights();
+        return { ok: true };
+
+      case "GET_ELEMENT_URL":
+        return { ok: true, ...getElementUrl(msg.index) };
+
+      case "MARK_UPLOAD_TARGET":
+        return { ok: true, ...markUploadTarget(msg.index) };
+
+      case "UNMARK_UPLOAD_TARGET":
+        document.querySelectorAll('[data-mca-upload="1"]').forEach((e) => e.removeAttribute("data-mca-upload"));
+        return { ok: true };
+
+      case "UPLOAD_INJECT_BYTES":
+        // Munkamappából érkező fájl bájtjait (base64) beállítja a cél fájl-inputra DataTransfer-rel
+        // (nem kell OS-dialógus, sem valódi lemez-path). Általános — bármely sima input[type=file]-ra.
+        return { ok: true, ...injectFileBytes(msg.index, msg.base64, msg.filename, msg.mime) };
+
+      case "WAIT_SETTLE": {
+        const r = await waitForSettle(msg.quietMs || 450, msg.maxMs || 4000, {
+          rootSelector: msg.rootSelector || null,
+          requireChange: !!msg.requireChange,
+          minChanges: msg.minChanges || 0,
+          minMs: msg.minMs || 0,
+          detectBusy: !!msg.detectBusy,
+        });
+        return { ok: true, ...r };
+      }
+
+      case "LOCATOR_CLICK": {
+        const el = resolveLocator(msg.locator);
+        if (!el) return { ok: true, found: false };
+        return { ok: true, found: true, ...(await doClickEl(el)) };
+      }
+
+      case "LOCATOR_TYPE": {
+        const el = resolveLocator(msg.locator);
+        if (!el) return { ok: true, found: false };
+        return { ok: true, found: true, ...doTypeEl(el, msg.text || "", msg.clear !== false) };
+      }
+
+      default:
+        return { ok: false, error: "Ismeretlen content üzenet: " + msg.type };
+    }
+  }
+
+  // A számozott elem (vagy benne lévő link/kép) abszolút URL-je — letöltéshez
+  function getElementUrl(index) {
+    const el = _elementMap.get(index);
+    if (!el) return { error: `Nincs elem #${index}. Frissítsd az állapotot (get_page_state).` };
+    const cand =
+      el.href ||
+      el.src ||
+      (el.querySelector && (el.querySelector("a[href]")?.href || el.querySelector("img[src]")?.src)) ||
+      el.getAttribute?.("data-src") ||
+      "";
+    if (!cand) return { error: `A #${index} elemhez nem találtam letölthető URL-t (nincs href/src).` };
+    return { url: cand };
+  }
+
+  // Munkamappa-fájl injektálása a cél fájl-inputra (base64 → File → DataTransfer).
+  // Általános út: nem kell CDP/valódi path. Sima input[type=file]-ra megy (label/gomb mögöttire is).
+  // Drag-drop zóna / iframe egyelőre NEM (azt a Shoprenter-specifikus kör hozza).
+  function injectFileBytes(index, base64, filename, mime) {
+    const el = _elementMap.get(index);
+    if (!el) return { error: `Nincs elem #${index}. Frissítsd az állapotot (get_page_state).` };
+    const input = findFileInput(el);
+    if (!input) return { error: `A #${index} elemhez nem találtam fájl-inputot (lehet drag-drop zóna vagy iframe — ezt később támogatjuk).` };
+    try {
+      const bin = atob(base64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const file = new File([bytes], filename, { type: mime || "application/octet-stream" });
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      return { injected: filename };
+    } catch (e) {
+      return { error: "Fájl-injektálás sikertelen: " + e.message };
+    }
+  }
+
+  // Megjelöli a feltöltendő fájl-inputot (a rejtett inputot is megtalálja),
+  // hogy a háttér CDP-vel beállíthassa rá a fájlt.
+  function markUploadTarget(index) {
+    const el = _elementMap.get(index);
+    if (!el) return { error: `Nincs elem #${index}. Frissítsd az állapotot (get_page_state).` };
+    document.querySelectorAll('[data-mca-upload="1"]').forEach((e) => e.removeAttribute("data-mca-upload"));
+    const input = findFileInput(el);
+    if (!input) {
+      return { error: `A #${index} elemhez nem találtam fájl-feltöltő mezőt (input[type=file]). Lehet, hogy más elemre kell mutatni, vagy iframe-ben van.` };
+    }
+    input.setAttribute("data-mca-upload", "1");
+    return { markedFileInput: true };
+  }
+
+  function findFileInput(el) {
+    if (el.tagName === "INPUT" && el.type === "file") return el;
+    if (el.querySelector) {
+      const f = el.querySelector('input[type="file"]');
+      if (f) return f;
+    }
+    if (el.tagName === "LABEL" && el.htmlFor) {
+      const t = document.getElementById(el.htmlFor);
+      if (t && t.tagName === "INPUT" && t.type === "file") return t;
+    }
+    const form = el.closest && el.closest("form");
+    if (form) {
+      const f = form.querySelector('input[type="file"]');
+      if (f) return f;
+    }
+    const all = Array.from(document.querySelectorAll('input[type="file"]'));
+    if (all.length === 1) return all[0]; // egyértelmű eset
+    return null;
+  }
+
+  // ============================================================
+  // PAGE STATE – kattintható/írható elemek indexelve
+  // ============================================================
+  function getPageState({ highlight = true, includeOffscreen = false, maxElements = 150, startIndex = 0 }) {
+    _elementMap = new Map();
+    clearHighlights();
+
+    const selectors = [
+      "a[href]",
+      "button",
+      "input:not([type=hidden])",
+      "textarea",
+      "select",
+      "[role=button]",
+      "[role=link]",
+      "[role=textbox]",
+      "[role=combobox]",
+      "[role=checkbox]",
+      "[role=radio]",
+      "[role=menuitem]",
+      "[role=tab]",
+      "[onclick]",
+      "[tabindex]:not([tabindex='-1'])",
+      "[contenteditable]:not([contenteditable=false])",
+    ];
+
+    const all = Array.from(document.querySelectorAll(selectors.join(",")));
+    const elements = [];
+    const seen = new Set(); // a már felvett elemek (a 2. pass duplikátum-szűréséhez)
+    let idx = startIndex;
+
+    for (const el of all) {
+      if (!isInteractable(el, includeOffscreen)) {
+        // KIVÉTEL: a fájl-feltöltő inputot a modern oldalak ELREJTIK (egy szép gomb mögé) —
+        // de a feltöltéshez (upload_file) pont ez kell, láthatóság nélkül is működik rajta.
+        if (!(el.tagName === "INPUT" && (el.type || "").toLowerCase() === "file")) continue;
+      }
+      const info = describeElement(el, idx);
+      if (!info) continue;
+      _elementMap.set(idx, el);
+      seen.add(el);
+      elements.push(info);
+      idx++;
+      if ((idx - startIndex) >= maxElements) break;
+    }
+
+    // 2. PASS — „kattintható, de jelöletlen" elemek (pl. SPA-FÜLEK: href nélküli <a>, tab/nav-class,
+    // cursor:pointer div/span). Ezek nem matchelnek a standard selectorokra, de a felhasználónak
+    // KELLENEK (Shoprenter termék-fülek: Adatok / További képek / stb.). Korlátozott jelölt-halmaz
+    // + cursor:pointer + rövid szöveg → fülek/nav-elemek, kevés zaj.
+    if ((idx - startIndex) < maxElements) {
+      const cand = document.querySelectorAll('a, li, [role=tab], [class*="tab" i], [class*="nav" i], [class*="menu" i], [class*="btn" i]');
+      for (const el of cand) {
+        if ((idx - startIndex) >= maxElements) break;
+        if (seen.has(el)) continue;
+        if (!isInteractable(el, includeOffscreen)) continue;
+        const txt = (el.innerText || el.textContent || "").trim();
+        if (!txt || txt.length > 80) continue; // csak rövid-szövegű (fül/gomb), ne konténer
+        let cur = "";
+        try { cur = window.getComputedStyle(el).cursor; } catch (e) {}
+        const looksTab = /tab|nav|menu/i.test(el.className || "") || el.getAttribute("role") === "tab";
+        if (cur !== "pointer" && !looksTab) continue; // kattintható jel kell
+        const info = describeElement(el, idx);
+        if (!info) continue;
+        _elementMap.set(idx, el);
+        seen.add(el);
+        elements.push(info);
+        idx++;
+      }
+    }
+
+    if (highlight) drawHighlights(elements);
+
+    return {
+      url: location.href,
+      title: document.title,
+      scroll: {
+        x: window.scrollX,
+        y: window.scrollY,
+        pageHeight: document.documentElement.scrollHeight,
+        viewportHeight: window.innerHeight,
+      },
+      elements,
+    };
+  }
+
+  function isInteractable(el, includeOffscreen) {
+    if (!el || !(el instanceof Element)) return false;
+    if (el.disabled) return false;
+    if (el.getAttribute("aria-hidden") === "true") return false;
+
+    const style = window.getComputedStyle(el);
+    if (style.display === "none" || style.visibility === "hidden" || style.opacity === "0") return false;
+    if (style.pointerEvents === "none") return false;
+
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) return false;
+
+    if (!includeOffscreen) {
+      const vh = window.innerHeight;
+      const vw = window.innerWidth;
+      // Akkor releváns, ha legalább részben látható a viewportban
+      if (rect.bottom < 0 || rect.top > vh || rect.right < 0 || rect.left > vw) return false;
+    }
+    return true;
+  }
+
+  function describeElement(el, index) {
+    const tag = el.tagName.toLowerCase();
+    const role = el.getAttribute("role") || "";
+    const type = el.getAttribute("type") || "";
+    const ariaLabel = el.getAttribute("aria-label") || "";
+    const placeholder = el.getAttribute("placeholder") || "";
+    const name = el.getAttribute("name") || "";
+    const value = el.value || "";
+    const href = el.getAttribute("href") || "";
+
+    let text = (el.innerText || el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 200);
+    if (!text) text = ariaLabel || placeholder || value || el.title || "";
+
+    let kind = "kattintható";
+    if (tag === "input") {
+      const t = (type || "text").toLowerCase();
+      if (["text", "search", "email", "url", "tel", "password", "number"].includes(t)) kind = "input";
+      else if (t === "checkbox") kind = "checkbox";
+      else if (t === "radio") kind = "radio";
+      else if (t === "submit" || t === "button") kind = "gomb";
+      else if (t === "file") {
+        // A fájl-feltöltő gyakran rejtett — jelöljük, hogy a modell tudja: erre upload_file megy.
+        kind = isVisibleEl(el) ? "fájl-feltöltő" : "fájl-feltöltő(rejtett)";
+        if (!text) text = "fájl feltöltése ide (upload_file)";
+      }
+      else kind = `input:${t}`;
+    } else if (tag === "textarea") kind = "szöveges-mező";
+    else if (tag === "select") kind = "legördülő";
+    else if (tag === "a") kind = "link";
+    else if (tag === "button" || role === "button") kind = "gomb";
+    else if (el.getAttribute("contenteditable") && el.getAttribute("contenteditable") !== "false") kind = "szerkeszthető";
+
+    const rect = el.getBoundingClientRect();
+    return {
+      i: index,
+      tag,
+      kind,
+      text: text.slice(0, 120),
+      placeholder: placeholder.slice(0, 60) || undefined,
+      value: typeof value === "string" && value ? value.slice(0, 80) : undefined,
+      href: href ? new URL(href, location.href).href.slice(0, 200) : undefined,
+      name: name || undefined,
+      role: role || undefined,
+      box: { x: Math.round(rect.left), y: Math.round(rect.top), w: Math.round(rect.width), h: Math.round(rect.height) },
+      locator: buildLocator(el), // rutin-felvételhez; a sidepanel kiveszi a modell elől
+    };
+  }
+
+  // ============================================================
+  // HIGHLIGHTS – vizuális overlay az indexekkel
+  // ============================================================
+  function drawHighlights(elements) {
+    clearHighlights();
+    _highlightContainer = document.createElement("div");
+    _highlightContainer.id = "__multichat_highlights__";
+    Object.assign(_highlightContainer.style, {
+      position: "fixed",
+      inset: "0",
+      pointerEvents: "none",
+      zIndex: "2147483646",
+    });
+
+    const colors = ["#d97757", "#5b8def", "#7bb86f", "#c882d1", "#e0a458", "#5fb3a0"];
+
+    for (const info of elements) {
+      const b = info.box;
+      if (b.w < 2 || b.h < 2) continue;
+      const color = colors[info.i % colors.length];
+
+      const box = document.createElement("div");
+      Object.assign(box.style, {
+        position: "absolute",
+        left: b.x + "px",
+        top: b.y + "px",
+        width: b.w + "px",
+        height: b.h + "px",
+        border: `2px solid ${color}`,
+        borderRadius: "2px",
+        boxSizing: "border-box",
+        pointerEvents: "none",
+      });
+      _highlightContainer.appendChild(box);
+
+      const label = document.createElement("div");
+      label.textContent = info.i;
+      Object.assign(label.style, {
+        position: "absolute",
+        left: Math.max(0, b.x) + "px",
+        top: Math.max(0, b.y - 18) + "px",
+        background: color,
+        color: "#fff",
+        fontSize: "11px",
+        fontFamily: "monospace",
+        fontWeight: "700",
+        padding: "1px 5px",
+        borderRadius: "3px",
+        lineHeight: "14px",
+        pointerEvents: "none",
+        zIndex: "2147483647",
+      });
+      _highlightContainer.appendChild(label);
+    }
+
+    document.documentElement.appendChild(_highlightContainer);
+  }
+
+  function clearHighlights() {
+    if (_highlightContainer && _highlightContainer.parentNode) {
+      _highlightContainer.parentNode.removeChild(_highlightContainer);
+    }
+    _highlightContainer = null;
+  }
+
+  // ============================================================
+  // ACTIONS
+  // ============================================================
+  function doClick(index) {
+    const el = _elementMap.get(index);
+    if (!el) return Promise.resolve({ error: `Nincs elem #${index}. Frissítsd az állapotot (get_page_state).` });
+    return doClickEl(el, index);
+  }
+
+  // Rövid leírás egy elemről a hibaüzenetekhez (mi takar?).
+  function briefEl(el) {
+    if (!el || !el.tagName) return "ismeretlen elem";
+    const id = el.id ? "#" + el.id : "";
+    const cls = el.className && typeof el.className === "string" ? "." + el.className.trim().split(/\s+/).slice(0, 2).join(".") : "";
+    const txt = ((el.innerText || el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40));
+    return `<${el.tagName.toLowerCase()}${id}${cls}>` + (txt ? ` „${txt}"` : "");
+  }
+
+  // ACTIONABILITY (Playwright-minta): kattintás előtt ellenőrizzük, hogy az elem
+  // (a) engedélyezett, (b) STABIL (nem mozog — animáció/betöltődő lista ne vigye el a kattintást),
+  // (c) TÉNYLEG kattintható (a középpontján hit-test: nem takarja-e overlay/banner/modal).
+  // Takarásnál NEM kattintunk vakon, hanem megmondjuk, MI takar — a modell így a megoldást kapja
+  // (pl. "zárd be a cookie-bannert"), nem egy néma, hatástalan kattintást.
+  async function checkActionable(el) {
+    if (el.disabled || el.getAttribute("aria-disabled") === "true") {
+      return { error: "Az elem le van tiltva (disabled) — most nem kattintható. Lehet, hogy előbb ki kell tölteni valamit, vagy várni kell." };
+    }
+    // Stabilitás: két mérés ~100ms-enként; ha mozog, várunk amíg megáll (max ~1.2s).
+    let prev = el.getBoundingClientRect();
+    const t0 = Date.now();
+    while (Date.now() - t0 < 1200) {
+      await new Promise((r) => setTimeout(r, 100));
+      const cur = el.getBoundingClientRect();
+      if (Math.abs(cur.left - prev.left) <= 1 && Math.abs(cur.top - prev.top) <= 1) { prev = cur; break; }
+      prev = cur;
+    }
+    if (!prev.width && !prev.height) return { error: "Az elemnek nincs látható mérete — frissítsd az állapotot (get_page_state)." };
+    // Hit-test: mit találna el egy valódi kattintás a középponton?
+    const x = prev.left + prev.width / 2;
+    const y = prev.top + prev.height / 2;
+    let hit = null;
+    try { hit = document.elementFromPoint(x, y); } catch (e) {}
+    if (hit && hit !== el && !el.contains(hit) && !hit.contains(el)) {
+      // label↔control páros átengedve (gyakori, legitim átfedés)
+      const lbl = (hit.tagName === "LABEL" && hit.control === el) || (el.tagName === "LABEL" && el.control === hit);
+      if (!lbl) {
+        return { error: `A #elem TAKARVA van — a kattintást a(z) ${briefEl(hit)} fogná el. ` +
+          `Előbb azt kezeld (pl. zárd be a bannert/felugrót), vagy görgess, vagy használd a deep_click-et a koordinátán.`,
+          covered_by: briefEl(hit) };
+      }
+    }
+    return null; // minden rendben
+  }
+
+  // Kattintás közvetlenül egy elemen (index-független — a rutin-visszajátszás is ezt hívja).
+  async function doClickEl(el, index) {
+    try {
+      el.scrollIntoView({ behavior: "instant", block: "center", inline: "center" });
+    } catch (e) {}
+    const notOk = await checkActionable(el);
+    if (notOk) return notOk;
+    const rect = el.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const opts = { bubbles: true, cancelable: true, clientX: x, clientY: y, view: window };
+    el.dispatchEvent(new MouseEvent("mouseover", opts));
+    el.dispatchEvent(new MouseEvent("mousemove", opts));
+    el.dispatchEvent(new MouseEvent("mousedown", opts));
+    el.dispatchEvent(new MouseEvent("mouseup", opts));
+    el.dispatchEvent(new MouseEvent("click", opts));
+    if (el.focus) try { el.focus(); } catch (e) {}
+    return { clicked: index != null ? index : true, tag: el.tagName.toLowerCase() };
+  }
+
+  function doType(index, text, clear = true) {
+    const el = _elementMap.get(index);
+    if (!el) return { error: `Nincs elem #${index}. Frissítsd az állapotot.` };
+    return doTypeEl(el, text, clear, index);
+  }
+
+  function doTypeEl(el, text, clear = true, index) {
+    try { el.scrollIntoView({ block: "center" }); } catch (e) {}
+    try { el.focus(); } catch (e) {}
+    const tag = el.tagName.toLowerCase();
+    if (tag === "input" || tag === "textarea") {
+      const proto = tag === "input" ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype;
+      const setter = Object.getOwnPropertyDescriptor(proto, "value").set;
+      if (clear) setter.call(el, "");
+      else setter.call(el, el.value || "");
+      setter.call(el, (clear ? "" : el.value) + text);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    } else if (el.isContentEditable) {
+      // ProseMirror/React contenteditable (pl. claude.ai): a textContent beállítása NEM
+      // regisztrálódik a szerkesztő modelljében → execCommand insertText a megbízható út.
+      el.focus();
+      try {
+        if (clear) {
+          const sel = window.getSelection();
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          sel.removeAllRanges(); sel.addRange(range);
+          document.execCommand("delete");
+        }
+        const ok = document.execCommand("insertText", false, text);
+        if (!ok) { el.textContent = (clear ? "" : (el.textContent || "")) + text; }
+      } catch (e) {
+        el.textContent = (clear ? "" : (el.textContent || "")) + text;
+      }
+      el.dispatchEvent(new InputEvent("input", { bubbles: true, data: text, inputType: "insertText" }));
+    } else {
+      return { error: "Az elem nem írható (nem input/textarea/contenteditable)." };
+    }
+    return { typed: index != null ? index : true, text };
+  }
+
+  function doScroll(direction = "down", amount = "page") {
+    let dy = 0, dx = 0;
+    const pageStep = Math.round(window.innerHeight * 0.85);
+    let val;
+    if (amount === "page") val = pageStep;
+    else if (amount === "half") val = Math.round(pageStep / 2);
+    else if (typeof amount === "number") val = amount;
+    else val = pageStep;
+
+    if (direction === "down") dy = val;
+    else if (direction === "up") dy = -val;
+    else if (direction === "left") dx = -val;
+    else if (direction === "right") dx = val;
+    else if (direction === "top") return (window.scrollTo({ top: 0, behavior: "instant" }), { scrolled: "top" });
+    else if (direction === "bottom") return (window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }), { scrolled: "bottom" });
+
+    window.scrollBy({ top: dy, left: dx, behavior: "instant" });
+    return { scrolled: { dx, dy }, position: { x: window.scrollX, y: window.scrollY } };
+  }
+
+  function readPageText(maxChars = 8000, fromEnd = false) {
+    // egyszerű olvasható szöveg – body innerText.
+    // fromEnd: a szöveg VÉGÉT adja (chat-oldalon ott a legfrissebb válasz!).
+    // truncated/totalChars: a hívó (modell) TUDJA, hogy vágott szöveget lát — e nélkül
+    // a vágási határon félbevágott mondatot a modell "félbeszakadt AI-válasznak" hiszi (hurok!).
+    const t0 = (document.body && document.body.innerText) || "";
+    const t = t0.replace(/\s+\n/g, "\n").replace(/\n{3,}/g, "\n\n");
+    const truncated = t.length > maxChars;
+    const text = truncated ? (fromEnd ? t.slice(-maxChars) : t.slice(0, maxChars)) : t;
+    return { text, truncated, totalChars: t.length, fromEnd: !!fromEnd };
+  }
+
+  // Strukturált kiolvasás: az oldal HTML-tábláit sorok tömbjeként adja vissza
+  // (adatkinyeréshez/exporthoz). Robusztus rész — a <table> megbízható jel.
+  function readStructured(maxRows) {
+    const tables = [];
+    document.querySelectorAll("table").forEach((t) => {
+      const rows = [];
+      t.querySelectorAll("tr").forEach((tr) => {
+        const cells = Array.from(tr.querySelectorAll("th,td")).map((c) => (c.innerText || c.textContent || "").trim().replace(/\s+/g, " "));
+        if (cells.length) rows.push(cells);
+      });
+      if (rows.length) tables.push(rows.slice(0, maxRows));
+    });
+    return { tables, count: tables.length };
+  }
+
+  // ============================================================
+  // AUTO-WAIT – DOM-csendesedés figyelő
+  // Feloldódik, ha quietMs ideig NINCS DOM-mutáció, vagy legkésőbb maxMs után.
+  // Így a kattintás/írás/navigáció után a SPA-tartalom betöltésére MAGÁTÓL várunk,
+  // az AI-nak nem kell külön wait()-et kérnie → a legdrágább (polling) minta token nélkül.
+  // Visszaad: { reason: 'idle_after_change' | 'idle_no_change' | 'timeout', ms, sawChange }
+  //   - a stuck-detektor a reason-ből tudja: jött-e új tartalom (haladás) vagy timeout (nincs).
+  // opts.rootSelector: a figyelt konténer (pl. 'main,[role=main]') → háttér-pollerek (analytics)
+  //   nem resetelik az idle-t. opts.requireChange: csak akkor old fel idle-ként, ha VOLT változás
+  //   (wait-for-reply profil: a streamelő válasz megérkezésére + leülésére vár).
+  // FONTOS: attributes:false — különben villogó kurzor/spinner/animáció sosem hagyja leülni a DOM-ot.
+  function waitForSettle(quietMs, maxMs, opts = {}) {
+    return new Promise((resolve) => {
+      let done = false;
+      let quietTimer = null;
+      let sawChange = false;
+      let changeCount = 0;            // mutáció-kötegek száma (saját üzenet ≈ kevés; streamelő válasz ≈ sok)
+      const started = Date.now();
+      const reqChange = !!opts.requireChange;
+      const minChanges = opts.minChanges || 0;   // ennyi mutáció-köteg KELL, mielőtt idle-ként feloldunk
+      const minMs = opts.minMs || 0;             // ennyi ideig semmiképp nem old fel idle-ként
+      const detectBusy = !!opts.detectBusy;      // amíg látszik egy Stop/Leállítás-gomb, NE oldjon fel
+      let root = document.body || document.documentElement || document;
+      if (opts.rootSelector) {
+        try { const el = document.querySelector(opts.rootSelector); if (el) root = el; } catch (e) {}
+      }
+      // „Dolgozik" jel: a chat generálás közben Stop/Leállítás/Megszakítás-gombot mutat. Amíg ez
+      // látszik, a válasz MÉG készül → nem oldunk fel (ez közvetlen jel, nem mutáció-becslés).
+      const isBusy = () => {
+        if (!detectBusy) return false;
+        try {
+          const nodes = root.querySelectorAll('button, [role="button"], [aria-label]');
+          for (const b of nodes) {
+            if (typeof isVisibleEl === "function" && !isVisibleEl(b)) continue;
+            const t = ((b.getAttribute("aria-label") || "") + " " + (b.getAttribute("title") || "") + " " + (b.textContent || "")).toLowerCase();
+            if (/(\bstop\b|leállít|megállít|megszakít|abort|stop generating|stop response)/.test(t)) return true;
+          }
+        } catch (e) {}
+        return false;
+      };
+      const finish = (reason) => {
+        if (done) return;
+        done = true;
+        try { obs.disconnect(); } catch (e) {}
+        clearTimeout(quietTimer);
+        clearTimeout(hardTimer);
+        const busy = isBusy();
+        const r = reason || (sawChange ? "idle_after_change" : "idle_no_change");
+        resolve({ reason: r, ms: Date.now() - started, sawChange, changeCount, busy });
+      };
+      // requireChange (wait-for-reply): csak akkor old fel idle-ként, ha (a) volt változás, (b) elég
+      // mutáció-köteg gyűlt össze (a kevés-mutációs saját-üzenet-render NE oldjon fel — Claude streamelő
+      // válasza sok köteget ad), (c) eltelt a minimális idő, ÉS (d) a chat már nem „dolgozik" (nincs
+      // Stop-gomb). A hardTimer mindig véd → 'timeout'.
+      const arm = () => {
+        clearTimeout(quietTimer);
+        if (reqChange && (!sawChange || changeCount < minChanges)) return;
+        if (detectBusy && isBusy()) { quietTimer = setTimeout(arm, 400); return; } // dolgozik → újra-ellenőrzés
+        const remainMin = minMs - (Date.now() - started);
+        const wait = remainMin > 0 ? Math.max(quietMs, remainMin) : quietMs;
+        quietTimer = setTimeout(() => finish(), wait);
+      };
+      const hardTimer = setTimeout(() => finish("timeout"), maxMs); // kemény plafon: sosem vár örökké
+      const obs = new MutationObserver(() => { changeCount++; sawChange = true; arm(); });
+      try {
+        // attributes:false szándékos (lásd fent); a cél-konténert figyeljük, nem a teljes body-t.
+        obs.observe(root, { childList: true, subtree: true, attributes: false, characterData: true });
+      } catch (e) { finish("timeout"); return; }
+      arm(); // ha nincs változás-követelmény és nincs mutáció, quietMs múlva feloldódik
+    });
+  }
+
+  // ============================================================
+  // LOCATOR — stabil elem-ujjlenyomat a rutin-visszajátszáshoz
+  // Felvételkor több jelet rögzítünk; visszajátszáskor prioritásos + pontozott
+  // feloldással újra megkeressük az elemet (index helyett).
+  // ============================================================
+  function cssEsc(s) {
+    try { return CSS.escape(String(s)); } catch (e) { return String(s).replace(/[^a-zA-Z0-9_-]/g, "\\$&"); }
+  }
+  function normTxt(s) { return (s || "").toString().trim().replace(/\s+/g, " ").toLowerCase(); }
+  function accName(el) {
+    return normTxt((el.getAttribute && el.getAttribute("aria-label")) || "")
+        || normTxt(el.innerText || el.textContent || "")
+        || normTxt((el.getAttribute && el.getAttribute("placeholder")) || "");
+  }
+  function isVisibleEl(el) {
+    if (!(el instanceof Element)) return false;
+    const s = window.getComputedStyle(el);
+    if (s.display === "none" || s.visibility === "hidden" || s.opacity === "0") return false;
+    const r = el.getBoundingClientRect();
+    return r.width >= 2 && r.height >= 2;
+  }
+  function cssPath(el) {
+    if (!(el instanceof Element)) return "";
+    const parts = [];
+    let node = el, depth = 0;
+    while (node && node.nodeType === 1 && depth < 5) {
+      let part = node.tagName.toLowerCase();
+      if (node.id) { parts.unshift(part + "#" + cssEsc(node.id)); break; }
+      const p = node.parentElement;
+      if (p) {
+        const sib = Array.from(p.children).filter((c) => c.tagName === node.tagName);
+        if (sib.length > 1) part += `:nth-of-type(${sib.indexOf(node) + 1})`;
+      }
+      parts.unshift(part);
+      node = p; depth++;
+    }
+    return parts.join(" > ");
+  }
+  function buildLocator(el) {
+    const a = (n) => (el.getAttribute && el.getAttribute(n)) || "";
+    const text = (el.innerText || el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 120);
+    return {
+      id: el.id || "",
+      name: a("name"),
+      dataTestId: a("data-testid") || a("data-test") || a("data-qa") || "",
+      role: a("role"),
+      ariaLabel: a("aria-label"),
+      placeholder: a("placeholder"),
+      type: a("type"),
+      href: a("href") ? a("href").split("?")[0] : "",
+      tag: el.tagName ? el.tagName.toLowerCase() : "",
+      text,
+      css: cssPath(el),
+    };
+  }
+  function scoreEl(el, loc) {
+    let sc = 0;
+    const g = (n) => (el.getAttribute && el.getAttribute(n)) || "";
+    if (loc.id && el.id === loc.id) sc += 6;
+    const test = g("data-testid") || g("data-test") || g("data-qa");
+    if (loc.dataTestId && test === loc.dataTestId) sc += 6;
+    if (loc.name && g("name") === loc.name) sc += 4;
+    if (loc.tag && el.tagName.toLowerCase() === loc.tag) sc += 1;
+    if (loc.role && g("role") === loc.role) sc += 1;
+    if (loc.type && g("type") === loc.type) sc += 1;
+    const an = accName(el);
+    if (loc.text && an && an === normTxt(loc.text)) sc += 4;
+    else if (loc.text && an && an.includes(normTxt(loc.text)) && normTxt(loc.text).length > 1) sc += 2;
+    if (loc.ariaLabel && normTxt(g("aria-label")) === normTxt(loc.ariaLabel)) sc += 3;
+    if (loc.placeholder && normTxt(g("placeholder")) === normTxt(loc.placeholder)) sc += 3;
+    if (loc.href && g("href").split("?")[0] === loc.href) sc += 2;
+    return sc;
+  }
+  function resolveLocator(loc) {
+    if (!loc) return null;
+    // 1) erős, egyedi szelektorok — ha pontosan 1 látható találat, kész
+    const strong = [];
+    if (loc.id) strong.push("#" + cssEsc(loc.id));
+    if (loc.dataTestId) strong.push(`[data-testid="${cssEsc(loc.dataTestId)}"]`, `[data-test="${cssEsc(loc.dataTestId)}"]`, `[data-qa="${cssEsc(loc.dataTestId)}"]`);
+    if (loc.name) strong.push((loc.tag ? loc.tag : "") + `[name="${cssEsc(loc.name)}"]`);
+    for (const sel of strong) {
+      try { const els = Array.from(document.querySelectorAll(sel)).filter(isVisibleEl); if (els.length === 1) return els[0]; } catch (e) {}
+    }
+    // 2) css-path — ha egyedi
+    if (loc.css) { try { const els = Array.from(document.querySelectorAll(loc.css)).filter(isVisibleEl); if (els.length === 1) return els[0]; } catch (e) {} }
+    // 3) pontozás a tág interaktív halmazon (csak erős, egyértelmű találatot fogadunk el)
+    let pool = [];
+    try {
+      pool = Array.from(document.querySelectorAll(
+        'a[href],button,input:not([type=hidden]),textarea,select,[role],[onclick],[tabindex]:not([tabindex="-1"]),[contenteditable]:not([contenteditable=false])'
+      )).filter(isVisibleEl);
+    } catch (e) {}
+    let best = null, bestScore = -1, tie = false;
+    for (const el of pool) {
+      const s = scoreEl(el, loc);
+      if (s > bestScore) { bestScore = s; best = el; tie = false; }
+      else if (s === bestScore) tie = true;
+    }
+    if (best && bestScore >= 8) return best;          // nagyon erős → akkor is, ha lenne holtverseny
+    if (best && bestScore >= 6 && !tie) return best;  // erős és egyértelmű
+    return null;                                       // bizonytalan → a hívó AI-fallbackre vált
+  }
+})();

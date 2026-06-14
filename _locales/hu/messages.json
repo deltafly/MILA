@@ -1,0 +1,284 @@
+{
+  "extName": {
+    "message": "Mila – AI böngésző-asszisztens"
+  },
+  "extDesc": {
+    "message": "Ingyenes AI-agent az oldalsávban — kattint, gépel, űrlapot tölt, adatot nyer ki az aktív lapon. A te kulcsod, a te adatod."
+  },
+  "actionTitle": {
+    "message": "Mila megnyitása"
+  },
+  "tabChat": {
+    "message": "💬 Chat"
+  },
+  "tabAgent": {
+    "message": "🤖 Agent"
+  },
+  "provAnthropic": {
+    "message": "Anthropic (Claude) ⭐"
+  },
+  "provGroq": {
+    "message": "Groq 🆓"
+  },
+  "provGemini": {
+    "message": "Google Gemini 🆓"
+  },
+  "provOpenRouter": {
+    "message": "OpenRouter (🆓 ingyenes modellek)"
+  },
+  "provOpenAI": {
+    "message": "OpenAI"
+  },
+  "provXai": {
+    "message": "xAI Grok"
+  },
+  "provDeepseek": {
+    "message": "DeepSeek"
+  },
+  "provCustom": {
+    "message": "Saját (OpenAI-kompatibilis)"
+  },
+  "historyTitle": {
+    "message": "Előzmények"
+  },
+  "btnStop": {
+    "message": "Megállít"
+  },
+  "btnSend": {
+    "message": "Küldés"
+  },
+  "inputPlaceholder": {
+    "message": "Írj üzenetet…"
+  },
+  "statusNoTab": {
+    "message": "Nincs használható lap – nyiss meg egy webhelyet"
+  },
+  "statusError": {
+    "message": "Hiba: "
+  },
+  "statusAgentWorking": {
+    "message": "Agent dolgozik"
+  },
+  "statusReady": {
+    "message": "Kész"
+  },
+  "stepThinking": {
+    "message": "Gondolkodás"
+  },
+  "stepTool": {
+    "message": "Eszköz"
+  },
+  "stepResult": {
+    "message": "Eredmény"
+  },
+  "stepError": {
+    "message": "Hiba"
+  },
+  "agentMaxIter": {
+    "message": "Elértem a max. iterációt. A legutóbbi gondolatomat látod fent."
+  },
+  "agentNoTab": {
+    "message": "Nincs aktív lap."
+  },
+  "agentDone": {
+    "message": "Befejezve."
+  },
+  "optTitle": {
+    "message": "Mila – Beállítások"
+  },
+  "optIntro": {
+    "message": "API kulcsok, modellisták, skillek, system prompt. Minden helyben tárolódik (chrome.storage.local)."
+  },
+  "optFreeHeader": {
+    "message": "🆓 Ingyenes modellek (BYOK)"
+  },
+  "optFreeIntro": {
+    "message": "Ezek a szolgáltatók ingyenes API-hozzáférést adnak (rate limit mellett). Ideális tesztelésre, hobbi használatra, agentre."
+  },
+  "optKeysHeader": {
+    "message": "API kulcsok"
+  },
+  "optKey": {
+    "message": "Kulcs"
+  },
+  "optKeyAnthropic": {
+    "message": "Anthropic API kulcs (Agent módhoz kötelező)"
+  },
+  "optKeyOpenAI": {
+    "message": "OpenAI API kulcs"
+  },
+  "optKeyGemini": {
+    "message": "Google Gemini API kulcs"
+  },
+  "optKeyGroq": {
+    "message": "Groq API kulcs"
+  },
+  "optKeyXai": {
+    "message": "xAI Grok API kulcs"
+  },
+  "optKeyDeepseek": {
+    "message": "DeepSeek API kulcs"
+  },
+  "optKeyOpenRouter": {
+    "message": "OpenRouter API kulcs"
+  },
+  "optKeyCustom": {
+    "message": "Saját (OpenAI-kompatibilis) endpoint"
+  },
+  "optEndpointUrl": {
+    "message": "Endpoint base URL"
+  },
+  "optKeyOptional": {
+    "message": "API kulcs (opcionális)"
+  },
+  "optModelsHeader": {
+    "message": "Modell listák"
+  },
+  "optModelsIntro": {
+    "message": "Soronként egy modellnév. Üresen hagyva a beépített lista érvényes. A Lekérdez gomb a szolgáltató API-jából kéri le az elérhető modelleket (API kulcs szükséges)."
+  },
+  "optBtnFetch": {
+    "message": "Lekérdez"
+  },
+  "optSysPromptHeader": {
+    "message": "Kiegészítő system prompt"
+  },
+  "optSysPromptIntro": {
+    "message": "Minden új beszélgetéshez/agent feladathoz hozzáfűzött extra utasítás. Pl. nyelvi preferencia, formátum, vagy „mindig add meg a forrást”."
+  },
+  "optSkillsHeader": {
+    "message": "🧠 Skillek (oldal-specifikus tudás)"
+  },
+  "optSkillsIntro": {
+    "message": "Markdown formátumban adhatsz extra utasításokat az agentnek egyes weboldalakhoz. Az agent automatikusan megkapja a megfelelő skillt, ha az URL match-eli a megadott pattern-t (a * minden oldalra illeszkedik). Minden skill része a NYITÓ GONDOLAT — ezt olvassa elöl az agent. Beépítve egyetlen univerzális megbízhatósági skill van; a sajátjaidat itt rögzítsd (a mentés/visszatöltés a lenti Biztonsági mentés résznél)."
+  },
+  "optSkillOpening": {
+    "message": "Nyitó gondolat (kötelező)"
+  },
+  "optSkillNew": {
+    "message": "+ Új skill"
+  },
+  "optSkillNewTitle": {
+    "message": "Új skill"
+  },
+  "optSkillName": {
+    "message": "Skill neve"
+  },
+  "optSkillMatch": {
+    "message": "Match (az URL ezt tartalmazza)"
+  },
+  "optSkillDesc": {
+    "message": "Rövid leírás"
+  },
+  "optSkillContent": {
+    "message": "Tartalom (markdown)"
+  },
+  "phSkillOpening": {
+    "message": "Pl. Ez egy WordPress admin. A mentés a 'Frissítés' gomb jobbra. Tájékozódj get_page_state-tel, és minden oldalváltás után frissítsd az állapotot."
+  },
+  "optBackupHeader": {
+    "message": "💾 Biztonsági mentés (beállítások + skillek)"
+  },
+  "optBackupIntro": {
+    "message": "Mentsd egy fájlba a beállításaidat (API-kulcsok, modellek, rendszerprompt) és a saját skilljeidet, hogy frissítés / újratelepítés után vissza tudd tölteni. ⚠️ A fájl OLVASHATÓ formában tartalmazza az API-kulcsaidat — kezeld bizalmasan."
+  },
+  "optBtnBackupExport": {
+    "message": "Mentés fájlba"
+  },
+  "optBtnBackupImport": {
+    "message": "Visszatöltés fájlból"
+  },
+  "optBackupInclChats": {
+    "message": "A beszélgetéseket is mentse"
+  },
+  "optLogHeader": {
+    "message": "📋 Agent futási log"
+  },
+  "optLogIntro": {
+    "message": "Az utolsó 50 agent futás minden lépése el van tárolva debug céllal. Exportálható JSON-be."
+  },
+  "optBtnRefresh": {
+    "message": "Frissítés"
+  },
+  "optBtnExportJson": {
+    "message": "Export JSON"
+  },
+  "optBtnClearLogs": {
+    "message": "Logok törlése"
+  },
+  "optDangerHeader": {
+    "message": "Veszélyes zóna"
+  },
+  "optBtnClearChats": {
+    "message": "Összes beszélgetés törlése"
+  },
+  "optBtnSave": {
+    "message": "Mentés"
+  },
+  "optBtnCancel": {
+    "message": "Mégse"
+  },
+  "optBtnDelete": {
+    "message": "Törlés"
+  },
+  "msgSaved": {
+    "message": "✓ Mentve"
+  },
+  "msgConfirmClearChats": {
+    "message": "Biztosan törlöd az összes beszélgetést?"
+  },
+  "msgCleared": {
+    "message": "Törölve."
+  },
+  "msgConfirmDeleteSkill": {
+    "message": "Biztosan törlöd ezt a skillt?"
+  },
+  "msgNoLogs": {
+    "message": "Nincs exportálható log."
+  },
+  "msgConfirmClearLogs": {
+    "message": "Biztosan törlöd az összes agent logot?"
+  },
+  "msgNeedKey": {
+    "message": "Adj meg API kulcsot ehhez a szolgáltatóhoz."
+  },
+  "newChatTitle": {
+    "message": "Új beszélgetés"
+  },
+  "settingsTitle": {
+    "message": "Beállítások"
+  },
+  "closeTitle": {
+    "message": "Bezár"
+  },
+  "attachTitle": {
+    "message": "Fájl csatolása (kép, PDF, txt)"
+  },
+  "phSysPrompt": {
+    "message": "Pl. Mindig magyarul válaszolj, és kódot adj meg ha szükséges…"
+  },
+  "phSkillDesc": {
+    "message": "Pl. WP admin felület kezelése"
+  },
+  "phSkillContent": {
+    "message": "## Általános&#10;- Bal menüben…"
+  },
+  "phSkillName": {
+    "message": "Pl. WordPress Admin"
+  },
+  "phSkillMatch": {
+    "message": "pl. wp-admin vagy myshoprenter.hu"
+  },
+  "optSkillImport": {
+    "message": "Import .md"
+  },
+  "optSkillExportAll": {
+    "message": "Összes exportálása (.md)"
+  },
+  "optSkillExportOne": {
+    "message": "Export .md"
+  },
+  "silentMode": {
+    "message": "🔇 Csendes"
+  }
+}

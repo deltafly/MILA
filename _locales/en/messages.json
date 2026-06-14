@@ -1,0 +1,284 @@
+{
+  "extName": {
+    "message": "Mila – AI browser assistant"
+  },
+  "extDesc": {
+    "message": "Free AI agent in your side panel — clicks, types, fills forms and extracts data on the page you're on. Your keys, your data."
+  },
+  "actionTitle": {
+    "message": "Open Mila"
+  },
+  "tabChat": {
+    "message": "💬 Chat"
+  },
+  "tabAgent": {
+    "message": "🤖 Agent"
+  },
+  "provAnthropic": {
+    "message": "Anthropic (Claude) ⭐"
+  },
+  "provGroq": {
+    "message": "Groq 🆓"
+  },
+  "provGemini": {
+    "message": "Google Gemini 🆓"
+  },
+  "provOpenRouter": {
+    "message": "OpenRouter (🆓 free models)"
+  },
+  "provOpenAI": {
+    "message": "OpenAI"
+  },
+  "provXai": {
+    "message": "xAI Grok"
+  },
+  "provDeepseek": {
+    "message": "DeepSeek"
+  },
+  "provCustom": {
+    "message": "Custom (OpenAI-compatible)"
+  },
+  "historyTitle": {
+    "message": "History"
+  },
+  "btnStop": {
+    "message": "Stop"
+  },
+  "btnSend": {
+    "message": "Send"
+  },
+  "inputPlaceholder": {
+    "message": "Type a message…"
+  },
+  "statusNoTab": {
+    "message": "No usable tab – open a website first"
+  },
+  "statusError": {
+    "message": "Error: "
+  },
+  "statusAgentWorking": {
+    "message": "Agent working"
+  },
+  "statusReady": {
+    "message": "Ready"
+  },
+  "stepThinking": {
+    "message": "Thinking"
+  },
+  "stepTool": {
+    "message": "Tool"
+  },
+  "stepResult": {
+    "message": "Result"
+  },
+  "stepError": {
+    "message": "Error"
+  },
+  "agentMaxIter": {
+    "message": "Reached the max iteration count. The last thought is shown above."
+  },
+  "agentNoTab": {
+    "message": "No active tab."
+  },
+  "agentDone": {
+    "message": "Done."
+  },
+  "optTitle": {
+    "message": "Mila – Settings"
+  },
+  "optIntro": {
+    "message": "API keys, model lists, skills, system prompt. Everything is stored locally (chrome.storage.local)."
+  },
+  "optFreeHeader": {
+    "message": "🆓 Free models (BYOK)"
+  },
+  "optFreeIntro": {
+    "message": "These providers offer free API access (with rate limits). Ideal for testing, hobby use, and the agent."
+  },
+  "optKeysHeader": {
+    "message": "API keys"
+  },
+  "optKey": {
+    "message": "Key"
+  },
+  "optKeyAnthropic": {
+    "message": "Anthropic API key (required for Agent mode)"
+  },
+  "optKeyOpenAI": {
+    "message": "OpenAI API key"
+  },
+  "optKeyGemini": {
+    "message": "Google Gemini API key"
+  },
+  "optKeyGroq": {
+    "message": "Groq API key"
+  },
+  "optKeyXai": {
+    "message": "xAI Grok API key"
+  },
+  "optKeyDeepseek": {
+    "message": "DeepSeek API key"
+  },
+  "optKeyOpenRouter": {
+    "message": "OpenRouter API key"
+  },
+  "optKeyCustom": {
+    "message": "Custom (OpenAI-compatible) endpoint"
+  },
+  "optEndpointUrl": {
+    "message": "Endpoint base URL"
+  },
+  "optKeyOptional": {
+    "message": "API key (optional)"
+  },
+  "optModelsHeader": {
+    "message": "Model lists"
+  },
+  "optModelsIntro": {
+    "message": "One model name per line. Leave empty to use the built-in list. The Fetch button queries the provider's API for available models (API key required)."
+  },
+  "optBtnFetch": {
+    "message": "Fetch"
+  },
+  "optSysPromptHeader": {
+    "message": "Extra system prompt"
+  },
+  "optSysPromptIntro": {
+    "message": "Extra instruction appended to every new chat / agent task. E.g. language preference, format, or \"always cite the source\"."
+  },
+  "optSkillsHeader": {
+    "message": "🧠 Skills (site-specific knowledge)"
+  },
+  "optSkillsIntro": {
+    "message": "Give the agent extra instructions for specific websites in markdown. The agent automatically receives the matching skill when the URL matches the given pattern (* matches every page). Every skill includes an OPENING THOUGHT — the agent reads it first. One universal reliability skill is built in; record your own here (save/restore under Backup below)."
+  },
+  "optSkillOpening": {
+    "message": "Opening thought (required)"
+  },
+  "optSkillNew": {
+    "message": "+ New skill"
+  },
+  "optSkillNewTitle": {
+    "message": "New skill"
+  },
+  "optSkillName": {
+    "message": "Skill name"
+  },
+  "optSkillMatch": {
+    "message": "Match (the URL contains this)"
+  },
+  "optSkillDesc": {
+    "message": "Short description"
+  },
+  "optSkillContent": {
+    "message": "Content (markdown)"
+  },
+  "phSkillOpening": {
+    "message": "E.g. This is a WordPress admin. Save is the 'Update' button on the right. Orient with get_page_state and refresh state after every page change."
+  },
+  "optBackupHeader": {
+    "message": "💾 Backup (settings + skills)"
+  },
+  "optBackupIntro": {
+    "message": "Save your settings (API keys, models, system prompt) and your own skills to a file so you can restore them after an update / reinstall. ⚠️ The file contains your API keys in plain text — keep it private."
+  },
+  "optBtnBackupExport": {
+    "message": "Export to file"
+  },
+  "optBtnBackupImport": {
+    "message": "Restore from file"
+  },
+  "optBackupInclChats": {
+    "message": "Include conversations"
+  },
+  "optLogHeader": {
+    "message": "📋 Agent run log"
+  },
+  "optLogIntro": {
+    "message": "Every step of the last 50 agent runs is stored for debugging. Exportable to JSON."
+  },
+  "optBtnRefresh": {
+    "message": "Refresh"
+  },
+  "optBtnExportJson": {
+    "message": "Export JSON"
+  },
+  "optBtnClearLogs": {
+    "message": "Clear logs"
+  },
+  "optDangerHeader": {
+    "message": "Danger zone"
+  },
+  "optBtnClearChats": {
+    "message": "Delete all conversations"
+  },
+  "optBtnSave": {
+    "message": "Save"
+  },
+  "optBtnCancel": {
+    "message": "Cancel"
+  },
+  "optBtnDelete": {
+    "message": "Delete"
+  },
+  "msgSaved": {
+    "message": "✓ Saved"
+  },
+  "msgConfirmClearChats": {
+    "message": "Delete all conversations?"
+  },
+  "msgCleared": {
+    "message": "Deleted."
+  },
+  "msgConfirmDeleteSkill": {
+    "message": "Delete this skill?"
+  },
+  "msgNoLogs": {
+    "message": "No logs to export."
+  },
+  "msgConfirmClearLogs": {
+    "message": "Delete all agent logs?"
+  },
+  "msgNeedKey": {
+    "message": "Enter an API key for this provider."
+  },
+  "newChatTitle": {
+    "message": "New chat"
+  },
+  "settingsTitle": {
+    "message": "Settings"
+  },
+  "closeTitle": {
+    "message": "Close"
+  },
+  "attachTitle": {
+    "message": "Attach file (image, PDF, txt)"
+  },
+  "phSysPrompt": {
+    "message": "E.g. Always answer in English, and include code when needed…"
+  },
+  "phSkillDesc": {
+    "message": "E.g. Managing the WP admin"
+  },
+  "phSkillContent": {
+    "message": "## General&#10;- In the left menu…"
+  },
+  "phSkillName": {
+    "message": "E.g. WordPress Admin"
+  },
+  "phSkillMatch": {
+    "message": "e.g. wp-admin or myshoprenter.hu"
+  },
+  "optSkillImport": {
+    "message": "Import .md"
+  },
+  "optSkillExportAll": {
+    "message": "Export all (.md)"
+  },
+  "optSkillExportOne": {
+    "message": "Export .md"
+  },
+  "silentMode": {
+    "message": "🔇 Quiet"
+  }
+}

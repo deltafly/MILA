@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mila</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+  <style>
+    .rt-form { display: flex; flex-direction: column; gap: 6px; }
+    .rt-row { display: flex; gap: 6px; }
+    .rt-var { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+    .rt-hint { font-size: 12px; opacity: .75; }
+    .rt-form input { padding: 6px; border-radius: 6px; border: 1px solid var(--border, #444); background: transparent; color: inherit; }
+    .sponsor-slot { font-size: 11px; opacity: .8; padding: 4px 10px; text-align: center; border-top: 1px solid var(--border, #333); }
+    .sponsor-slot a { color: inherit; text-decoration: underline; }
+    .msg-actions { display: flex; gap: 4px; margin-top: 4px; }
+    .copy-btn { background: transparent; border: none; cursor: pointer; opacity: .5; font-size: 13px; padding: 2px 4px; color: inherit; }
+    .copy-btn:hover { opacity: 1; }
+    .quick-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 10px; }
+    .qa-chip { font-size: 12px; padding: 3px 8px; border-radius: 12px; border: 1px solid var(--border, #444); background: transparent; color: inherit; cursor: pointer; opacity: .85; }
+    .qa-chip:hover { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">M</div>
+      <div class="brand-text">Mila</div>
+    </div>
+    <div class="topbar-actions">
+      <button id="newChatBtn" class="icon-btn" data-i18n-title="newChatTitle" title="New chat" aria-label="New chat">＋</button>
+      <button id="routinesBtn" class="icon-btn" title="Rutinok" aria-label="Routines">🔁</button>
+      <button id="mcpBridgeBtn" class="icon-btn" title="MCP-híd: KI (kattints a bekapcsoláshoz) — a Claude/MCP-kliens vezérelheti Milát" aria-label="MCP bridge">🔌</button>
+      <button id="exportChatBtn" class="icon-btn" title="Beszélgetés exportálása (.md)" aria-label="Export chat">⤓</button>
+      <button id="promptsBtn" class="icon-btn" title="Prompt-könyvtár" aria-label="Prompts">✨</button>
+      <button id="historyBtn" class="icon-btn" data-i18n-title="historyTitle" title="History" aria-label="History">≡</button>
+      <button id="settingsBtn" class="icon-btn" data-i18n-title="settingsTitle" title="Settings" aria-label="Settings">⚙</button>
+    </div>
+  </header>
+
+  <div class="mode-bar">
+    <div class="mode-toggle">
+      <button class="mode-btn active" data-mode="chat" data-i18n="tabChat">💬 Chat</button>
+      <button class="mode-btn" data-mode="agent" data-i18n="tabAgent">🤖 Agent</button>
+    </div>
+    <div id="agentTargetInfo" class="agent-target hidden">
+      <span class="target-dot"></span>
+      <span id="targetTitle">—</span>
+    </div>
+    <label id="silentWrap" class="silent-toggle" title="Csendes mód: csak a végeredmény látszik, a lépések nem">
+      <input type="checkbox" id="silentToggle" /> <span data-i18n="silentMode">🔇 Csendes</span>
+    </label>
+    <label id="planWrap" class="silent-toggle" title="Terv-előnézet: az agent előbb felvázolja a lépéseket, te jóváhagyod, csak utána cselekszik">
+      <input type="checkbox" id="planToggle" /> <span>🗺 Terv</span>
+    </label>
+  </div>
+
+  <div class="model-bar">
+    <select id="simpleModelSelect" aria-label="Modell"></select>
+    <select id="providerSelect" aria-label="Szolgáltató">
+      <option value="anthropic" data-i18n="provAnthropic">Anthropic (Claude) ⭐</option>
+      <option value="groq" data-i18n="provGroq">Groq 🆓</option>
+      <option value="google" data-i18n="provGemini">Google Gemini 🆓</option>
+      <option value="openrouter" data-i18n="provOpenRouter">OpenRouter (🆓 free models)</option>
+      <option value="openai" data-i18n="provOpenAI">OpenAI</option>
+      <option value="xai" data-i18n="provXai">xAI Grok</option>
+      <option value="deepseek" data-i18n="provDeepseek">DeepSeek</option>
+      <option value="custom" data-i18n="provCustom">Custom (OpenAI-compatible)</option>
+    </select>
+    <select id="modelSelect" aria-label="Modell"></select>
+    <button id="viewToggleBtn" class="view-toggle" type="button" title="Nézet váltása"></button>
+  </div>
+
+  <main id="chat" class="chat" aria-live="polite"></main>
+
+  <div id="historyPanel" class="history-panel hidden">
+    <div class="history-header">
+      <strong data-i18n="historyTitle">History</strong>
+      <button id="closeHistoryBtn" class="icon-btn" data-i18n-title="closeTitle" title="Close">✕</button>
+    </div>
+    <input id="historySearch" type="text" placeholder="Keresés…" style="margin:6px 10px;padding:6px;border-radius:6px;border:1px solid var(--border,#444);background:transparent;color:inherit" />
+    <ul id="historyList" class="history-list"></ul>
+  </div>
+
+  <div id="routinesPanel" class="history-panel hidden">
+    <div class="history-header">
+      <strong>🔁 Rutinok</strong>
+      <button id="closeRoutinesBtn" class="icon-btn" title="Bezár">✕</button>
+    </div>
+    <div class="rt-row" style="padding:6px 10px">
+      <button id="rtImportBtn" class="btn-secondary">📥 Import</button>
+      <button id="rtExportAllBtn" class="btn-secondary">📤 Export mind</button>
+      <input type="file" id="rtImportInput" accept="application/json,.json" multiple style="display:none" />
+    </div>
+    <input id="rtSearch" type="text" placeholder="Keresés…" style="margin:0 10px 6px;padding:6px;border-radius:6px;border:1px solid var(--border,#444);background:transparent;color:inherit" />
+    <ul id="routinesList" class="history-list"></ul>
+  </div>
+
+  <div id="promptsPanel" class="history-panel hidden">
+    <div class="history-header">
+      <strong>✨ Promptok</strong>
+      <button id="closePromptsBtn" class="icon-btn" title="Bezár">✕</button>
+    </div>
+    <div class="rt-row" style="padding:6px 10px">
+      <button id="promptSaveCurrentBtn" class="btn-secondary">➕ Aktuális mentése</button>
+    </div>
+    <ul id="promptsList" class="history-list"></ul>
+  </div>
+
+  <div id="quickActions" class="quick-actions"></div>
+
+  <div id="sponsorSlot" class="sponsor-slot hidden"></div>
+
+  <div id="attachments" class="attachments hidden"></div>
+
+  <footer class="composer">
+    <textarea
+      id="input"
+      rows="1"
+      data-i18n-ph="inputPlaceholder" placeholder="Type a message…"
+      aria-label="Üzenet"
+    ></textarea>
+    <div class="composer-actions">
+      <button id="attachBtn" class="icon-btn" data-i18n-title="attachTitle" title="Attach file (image, PDF, txt)" aria-label="Attach file">📎</button>
+      <button id="pageCtxBtn" class="icon-btn" title="Aktuális lap szövege a chathez" aria-label="Add page context">📄</button>
+      <button id="workDirBtn" class="icon-btn" title="Munkamappa kijelölése (Mila innen tölt fel / ide ment)" aria-label="Work folder">📁</button>
+      <input type="file" id="fileInput" multiple accept="image/*,application/pdf,text/*,.md,.csv,.json,.docx,.xlsx" hidden />
+      <span id="statusText" class="status"></span>
+      <button id="stopBtn" class="btn-secondary hidden" data-i18n="btnStop">Stop</button>
+      <button id="sendBtn" class="btn-primary" data-i18n="btnSend">Send</button>
+    </div>
+  </footer>
+
+  <script src="lib/marked.min.js"></script>
+  <script src="lib/pdf.min.js"></script>
+  <script src="lib/fflate.min.js"></script>
+  <script src="i18n.js"></script>
+  <script src="agent-logger.js"></script>
+  <script src="agent-skills.js"></script>
+  <script src="sidepanel.js"></script>
+  <script src="routines.js"></script>
+  <script src="mcp-bridge.js"></script>
+</body>
+</html>
