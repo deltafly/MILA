@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.17.0 — GLM 5.2 + olcsó GLM vision (OpenRouter)
+- **🟢 Két új OpenRouter-default:** `z-ai/glm-5.2` (erős, olcsó reasoning-agy, 1M kontextus, tool-calling, text-only → DOM-first) és `z-ai/glm-4.6v` (a legolcsóbb GLM vision: kép+szöveg+videó + tool-calling → browser-agentnek ideális, mert LÁT is). Mindkettő a lista elejére került.
+- **🟢 Vision-detektálás GLM-re:** a `modelSupportsVision` mostantól felismeri a `v`-utótagos GLM-variánsokat (`glm-4.5v`/`glm-4.6v`/`glm-5v…`) → kapnak screenshotot (👁), a sima `glm-5.2` text-onlyként (📝) DOM-first marad. Enélkül a `glm-4.6v` látása kárba veszett volna.
+- **🟢 Kredit-fék árazás** kiegészítve a valós OpenRouter GLM-árakkal (glm-4.6v $0,30/$0,90; glm-4.5v $0,60/$1,80; glm-5.2 $0,94/$3,00 per M token) → a becsült Ft-keret pontos.
+- **🟢 Route-hintek** (olcsó alap → GUI-nehéz fallback) a GLM-párosra: primary `z-ai/glm-5.2` (text/DOM) → fallback `z-ai/glm-4.6v` (vision).
+- **🟢 Anti-flailing promptfegyelem** (a MarketingOS GLM-agentic-harnessből átemelve): „vizsgálj egyszer, aztán lépj — egy megerősítés elég; ne ismételd vakon, ne kattingass végig sok hasonló elemet; válts módot vagy tükrözz egy már működő vezérlőt; ha a lépés helyes, BÍZZ benne és zárd le done()-nal". HU+EN system promptban. A GLM-nél a beragadás bizonyítottan FELTÉTEL-hiba (closure/önbizalom), nem képességhiba → ez a promptsor a legolcsóbb emelő.
+
 ## 4.16.1 — Free-modell figyelmeztetés + teljes képesség-leírás
 - **🟢 Az options „Free models" kártya átírva** „Ingyenes tierrel induló providerek"-re + sárga figyelmeztető-blokk: az „ingyenes" NEM garantált és nem detektálható a kulcsból (pl. Google AI Studio: billing bekapcsolása után megszűnik az ingyenes tier). A garantáltan ingyenes+privát út: helyi modell (LM Studio/Ollama) a custom endpointon.
 

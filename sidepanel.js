@@ -43,13 +43,15 @@ const DEFAULT_MODELS = {
   xai: ["grok-2-1212", "grok-2-vision-1212", "grok-beta"],
   deepseek: ["deepseek-chat", "deepseek-reasoner"],
   openrouter: [
-    "nousresearch/hermes-4-70b",
+    "z-ai/glm-4.6v",        // olcsó GLM vision (kép+szöveg+videó) + tool-calling → browser-agentnek ideális (lát is)
+    "z-ai/glm-5.2",         // erős, olcsó GLM reasoning-agy, 1M ctx, tool-calling — text-only → DOM-first
     "qwen/qwen3-vl-235b",
     "google/gemini-2.5-flash",
     "anthropic/claude-3.5-sonnet",
     "openai/gpt-4o",
     "meta-llama/llama-3.3-70b-instruct:free",
     "deepseek/deepseek-chat:free",
+    "nousresearch/hermes-4-70b",
   ],
   custom: ["custom-model"],
 };
@@ -95,8 +97,8 @@ const OPT = {
   // Alapból KI; settings.opt.route-tal kapcsold be a SAJÁT, ellenőrzött model-ID-kkel.
   route: {
     enabled: false,
-    primary: "",             // olcsó alap OpenRouter model-ID (pl. "qwen/qwen3.5-flash")
-    fallback: "",            // GUI-nehéz fallback model-ID (pl. "qwen/qwen3-vl-235b")
+    primary: "",             // olcsó alap OpenRouter model-ID (pl. "z-ai/glm-5.2" — text/DOM-first)
+    fallback: "",            // GUI-nehéz, vision-képes fallback model-ID (pl. "z-ai/glm-4.6v")
     fallbackOnRateLimit: true, // 429/torlódás (backoff után) → fallback modell
     fallbackOnStuck: true,   // beragadásnál egyszer erősebb modellre vált
   },
@@ -119,6 +121,9 @@ const OPT = {
       "qwen3-vl": { in: 0.20, out: 0.88 },
       "gpt-5-nano": { in: 0.05, out: 0.40 },
       "gemini-2.5-flash-lite": { in: 0.10, out: 0.40 },
+      "glm-4.6v": { in: 0.30, out: 0.90 },   // olcsó GLM vision (OpenRouter, 2026-06)
+      "glm-4.5v": { in: 0.60, out: 1.80 },
+      "glm-5.2": { in: 0.94, out: 3.00 },    // GLM reasoning-agy
       "_default": { in: 0.20, out: 0.80 },
     },
   },
@@ -589,6 +594,7 @@ FONTOS SZABÁLYOK:
 - NE KÉRDEZZ VISSZA. Ha a feladat egyértelmű, HAJTSD VÉGRE — ne kérj megerősítést, ne kérdezz „mit csináljak?". Cselekedj tool-hívással. Csak akkor állj meg emberi lépésért (request_human), ha tényleg AZ kell: bejelentkezés, 2FA, captcha, fizetés megerősítése. Ha a feladat kész, hívd a done()-t a végeredménnyel. Tool-hívás nélküli, visszakérdező válasz NEM elfogadható, ha a feladat végrehajtható.
 - Indexek a get_page_state listából érvényesek, kattintás/írás után új get_page_state szükséges.
 - MAKACS WIDGET (komplex admin-UI): ha egy click/type NEM hat (legördülő nem áll be, rich-text mező üres marad, ár nem számolódik), NE ismételd vakon — használd a run_js-t a lap SAJÁT API-jával. Pl. CKEditor: CKEDITOR.instances['mezo'].setData('szöveg'); Chosen-legördülő: $('#sel').val('ertek').trigger('change').trigger('chosen:updated'); rejtett/számított mező közvetlen beállítás. Ez gyorsabb és megbízhatóbb, mint a kattintgatás.
+- VIZSGÁLJ EGYSZER, AZTÁN LÉPJ (anti-flailing). Egy megerősítés ELÉG: ha már láttad az oldal állapotát, ne pollozd újra ugyanazt — cselekedj. Ha egy megközelítés egyszer nem hatott, NE ismételd 3-4×, és ne kattingass végig sok hasonló elemet vakon: válts módot (run_js, deep_click, más út, scroll), vagy nézd meg, hogyan működik egy MÁR MŰKÖDŐ hasonló vezérlő UGYANEZEN az oldalon, és tükrözd. Amikor a lépésed helyes és a cél teljesült, BÍZZ benne és zárd le done()-nal — ne körözz tovább, ne ellenőrizgesd túl.
 - CHAT/ÜZENET-MEZŐ (pl. AI-chat, üzenetküldő): üzenet beírásakor MINDIG add meg a type-nak a submit:true-t (különben beírja, de NEM küldi el). Elküldés UTÁN hívd EGYSZER a wait-et a válasz bevárására, és csak AZUTÁN olvass — a friss választ a read_text-tel és tail:true-val (a legújabb üzenet a lap VÉGÉN van; az eleje-olvasás régi, levágott szöveget ad). NE pollozz ismételt get_page_state-tel a válaszra várva; a wait megvárja helyetted.
 - LASSÚ VÁLASZ: ha a wait azt jelzi, hogy a lap MÉG DOLGOZIK (⏳ / _note: Stop-gomb látszik), a válasz még készül — NE olvass végeredményt, hanem hívj get_page_state-et with_screenshot:true-val (a chat vizuálisan mutatja, hogy generál), és ha tényleg dolgozik, hívj wait-et ÚJRA. Egy hosszú válasz több wait-kört is igényelhet — ez NEM beragadás.
 - Magyar oldalakon magyarul gondolkodj, magyar UI feliratokat keress.
@@ -651,6 +657,7 @@ IMPORTANT RULES:
 - DON'T ASK BACK. If the task is clear, DO IT — don't ask for confirmation, don't ask "what should I do?". Act with a tool call. Stop for a human step (request_human) only when it's truly needed: login, 2FA, captcha, payment confirmation. When the task is done, call done() with the result. A reply that asks back without a tool call is NOT acceptable if the task is executable.
 - Indices from the get_page_state list are valid; after a click/type a new get_page_state is required.
 - STUBBORN WIDGET (complex admin UI): if a click/type has NO effect (a dropdown won't set, a rich-text field stays empty, a price won't recalculate), DON'T repeat blindly — use run_js with the page's OWN API. E.g. CKEditor: CKEDITOR.instances['field'].setData('text'); Chosen dropdown: $('#sel').val('value').trigger('change').trigger('chosen:updated'); set a hidden/computed field directly. This is faster and more reliable than clicking.
+- INVESTIGATE ONCE, THEN ACT (anti-flailing). One confirmation is ENOUGH: once you've seen the page state, don't re-poll the same thing — act. If an approach didn't work once, DON'T repeat it 3-4×, and don't blindly click through many similar elements: switch tactics (run_js, deep_click, another route, scroll), or look at how an ALREADY-WORKING similar control on the SAME page behaves and mirror it. When your step is correct and the goal is met, TRUST it and close with done() — don't keep circling or over-verifying.
 - CHAT/MESSAGE FIELD (e.g. AI chat, messenger): when typing a message ALWAYS pass submit:true to type (otherwise it types but does NOT send). AFTER sending, call wait ONCE to await the response, and only THEN read — read the fresh response with read_text and tail:true (the newest message is at the END of the page; reading the start gives old, truncated text). DON'T poll with repeated get_page_state waiting for the response; wait does it for you.
 - SLOW RESPONSE: if wait indicates the page is STILL WORKING (⏳ / _note: a Stop button is visible), the response is still being produced — DON'T read a final result, instead call get_page_state with with_screenshot:true (the chat visually shows it generating), and if it's really working, call wait AGAIN. A long response may need several wait rounds — this is NOT a stuck state.
 - Match the page's language; look for UI labels in the page's language.
@@ -3184,6 +3191,8 @@ function modelSupportsVision(provider, model) {
     "gemini", "claude", "grok-2-vision", "grok-3", "grok-4"];
   if (visionMark.some((s) => m.includes(s))) return true;
   if (provider === "anthropic" || provider === "google") return true; // multimodális családok
+  // GLM: csak a "v" utótagos variáns vision (glm-4.5v / glm-4.6v / glm-5v…), a sima glm-5.2 NEM.
+  if (m.includes("glm")) return /glm-[\d.]+v/.test(m);
   const textMark = ["hermes", "deepseek", "mixtral", "gemma", "llama-3", "llama3", "grok-beta"];
   if (textMark.some((s) => m.includes(s))) return false;
   if (m.includes("qwen")) return m.includes("vl"); // qwen: csak a -vl variáns vision
