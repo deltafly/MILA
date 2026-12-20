@@ -6,7 +6,7 @@
 
 **Free. Everything unlocked. No subscription, no middleman. Your keys, your models, your data.**
 
-![version](https://img.shields.io/badge/version-4.19.0-orange) ![license](https://img.shields.io/badge/license-MIT-blue) ![manifest](https://img.shields.io/badge/manifest-v3-green)
+![version](https://img.shields.io/badge/version-4.20.0-orange) ![license](https://img.shields.io/badge/license-MIT-blue) ![manifest](https://img.shields.io/badge/manifest-v3-green)
 
 > Code name: `MultiChat Agent`. Mascot: a white French bulldog.
 
@@ -64,6 +64,8 @@ The optional **MCP companion** lets **Claude Desktop** (or any MCP client) drive
 1. Download/clone this repo (or grab the release zip).
 2. `chrome://extensions/` → enable **Developer mode** → **Load unpacked** → select the folder.
 3. Click the Mila icon → side panel opens → ⚙ → add at least one API key (or a local endpoint).
+
+**Two builds.** The repo (and the `mila-dev` release zip) is the developer build: it includes `run_js`, which lets the model run its own JavaScript on the page as a last resort. The `mila-store` zip is the Chrome Web Store build: `run_js` is removed (store policy forbids model-written code) and stubborn widgets are handled by the packaged `widget_set` tool. Build both with `python tools/build.py`; the store submission kit is in `store/LISTING.md`.
 
 **Companion (optional, for subscription-driven control)** — see the README inside the companion folder: install Node 18+, add the server to your Claude Desktop config, restart, then click the 🔌 button in Mila.
 
@@ -131,6 +133,8 @@ Az opcionális **MCP-companion**nel a **Claude Desktop** (vagy bármely MCP-klie
 ### Telepítés
 
 **Bővítmény:** repo letöltése → `chrome://extensions/` → **Fejlesztői mód** → **Kicsomagolt elem betöltése** → a mappa kijelölése → Mila ikon → ⚙ → legalább egy API-kulcs (vagy helyi endpoint).
+
+**Két build.** A repó (és a `mila-dev` release-zip) a fejlesztői build: benne van a `run_js`, amellyel a modell végső esetben saját JavaScriptet futtathat a lapon. A `mila-store` zip a Chrome Web Store-build: abból a `run_js` ki van véve (az áruház szabálya tiltja a modell által írt kódot), a makacs widgeteket a csomagolt `widget_set` eszköz kezeli. Mindkettő: `python tools/build.py`; az áruházi beküldési csomag: `store/LISTING.md`.
 
 **Companion (opcionális, előfizetés-vezérléshez):** lásd a companion mappa README-jét — Node 18+, a szerver a Claude Desktop configba, újraindítás, majd a 🔌 gomb a Milában.
 

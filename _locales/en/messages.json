@@ -280,5 +280,17 @@
   },
   "silentMode": {
     "message": "🔇 Quiet"
+  },
+  "planMode": {
+    "message": "🗺 Plan"
+  },
+  "planModeTitle": {
+    "message": "Plan preview: the agent first outlines its steps, you approve, then it acts"
+  },
+  "silentModeTitle": {
+    "message": "Quiet mode: only the final result is shown, not the steps"
+  },
+  "missingKey": {
+    "message": "⚠ API key missing (⚙)"
   }
 }

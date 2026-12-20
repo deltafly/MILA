@@ -280,5 +280,17 @@
   },
   "silentMode": {
     "message": "🔇 Csendes"
+  },
+  "planMode": {
+    "message": "🗺 Terv"
+  },
+  "planModeTitle": {
+    "message": "Terv-előnézet: az agent előbb felvázolja a lépéseket, te jóváhagyod, csak utána cselekszik"
+  },
+  "silentModeTitle": {
+    "message": "Csendes mód: csak a végeredmény látszik, a lépések nem"
+  },
+  "missingKey": {
+    "message": "⚠ Hiányzik az API kulcs (⚙)"
   }
 }

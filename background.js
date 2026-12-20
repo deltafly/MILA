@@ -93,31 +93,54 @@ async function handleMessage(msg) {
       await waitForTabComplete(msg.tabId, msg.timeoutMs || 15000);
       return { ok: true };
 
-    case "RUN_JS": {
-      // A lap MAIN-world-jében futtatja a kódot (ott él a CKEDITOR, jQuery $, Chosen stb.) —
-      // a content-script IZOLÁLT világából ezekhez nem férnénk hozzá. Minden frame-ben próbálja;
-      // a jQuery/CKEDITOR nélküli frame egyszerűen hibát ad (elnyeljük), a jó frame lefuttatja.
+    case "WIDGET_SET": {
+      // CSOMAGOLT widget-műveletek a lap MAIN-world-jében (CKEditor/TinyMCE/Chosen/Select2/rejtett mezők).
+      // Nincs tetszőleges kód: csak a lenti, a csomagban szállított widgetOp fut, a modell csak
+      // a műveletet + célt + értéket adja meg. (Chrome Web Store MV3-kompatibilis.)
       try {
         const res = await chrome.scripting.executeScript({
           target: { tabId: msg.tabId, allFrames: msg.allFrames !== false },
           world: "MAIN",
-          func: (code) => {
-            try {
-              const r = (0, eval)(code);
-              const s = r === undefined ? null : (typeof r === "object" ? (() => { try { return JSON.stringify(r).slice(0, 400); } catch (e) { return String(r); } })() : String(r).slice(0, 400));
-              return { ok: true, result: s };
-            } catch (e) { return { ok: false, error: e && e.message ? e.message : String(e) }; }
-          },
-          args: [String(msg.code || "")],
+          func: widgetOp,
+          args: [String(msg.op || ""), String(msg.target || ""), msg.value === undefined ? null : msg.value],
         });
-        const okFrames = res.filter((f) => f.result && f.result.ok);
-        const errFrames = res.filter((f) => f.result && !f.result.ok);
-        if (okFrames.length) return { ok: true, ranInFrames: res.length, okFrames: okFrames.length, sample: okFrames[0].result.result };
-        return { ok: false, error: errFrames.length ? errFrames[0].result.error : "A kód egyetlen frame-ben sem futott le." };
+        const rs = res.map((f) => f.result).filter(Boolean);
+        const ok = rs.filter((r) => r.ok);
+        if (ok.length) return { ok: true, frames: ok.length, result: ok[0] };
+        const real = rs.find((r) => !r.notFound);
+        return { ok: false, error: real ? real.error : `Nem találtam a célt („${msg.target}”) egyetlen frame-ben sem.` };
       } catch (e) {
-        return { ok: false, error: "RUN_JS hiba (lehet CSP/jogosultság): " + (e && e.message ? e.message : String(e)) };
+        return { ok: false, error: "WIDGET_SET hiba (lehet CSP/jogosultság): " + (e && e.message ? e.message : String(e)) };
       }
     }
+
+    /* @dev-only:start */
+    case "RUN_JS": {
+      // A lap MAIN-world-jében futtatja a kódot (ott él a CKEDITOR, jQuery $, Chosen stb.) —
+      // a content-script IZOLÁLT világából ezekhez nem férnénk hozzá. Minden frame-ben próbálja;
+      // a jQuery/CKEDITOR nélküli frame egyszerűen hibát ad (elnyeljük), a jó frame lefuttatja.
+      try {
+        const res = await chrome.scripting.executeScript({
+          target: { tabId: msg.tabId, allFrames: msg.allFrames !== false },
+          world: "MAIN",
+          func: (code) => {
+            try {
+              const r = (0, eval)(code);
+              const s = r === undefined ? null : (typeof r === "object" ? (() => { try { return JSON.stringify(r).slice(0, 400); } catch (e) { return String(r); } })() : String(r).slice(0, 400));
+              return { ok: true, result: s };
+            } catch (e) { return { ok: false, error: e && e.message ? e.message : String(e) }; }
+          },
+          args: [String(msg.code || "")],
+        });
+        const okFrames = res.filter((f) => f.result && f.result.ok);
+        const errFrames = res.filter((f) => f.result && !f.result.ok);
+        if (okFrames.length) return { ok: true, ranInFrames: res.length, okFrames: okFrames.length, sample: okFrames[0].result.result };
+        return { ok: false, error: errFrames.length ? errFrames[0].result.error : "A kód egyetlen frame-ben sem futott le." };
+      } catch (e) {
+        return { ok: false, error: "RUN_JS hiba (lehet CSP/jogosultság): " + (e && e.message ? e.message : String(e)) };
+      }
+    }
+    /* @dev-only:end */
 
     // ====== CDP (Chrome DevTools Protocol) eszközök ======
     // Csak akkor használja az agent, ha a content script megoldás kudarcot vall
@@ -560,4 +583,120 @@ function waitForTabComplete(tabId, timeoutMs) {
       chrome.tabs.onUpdated.addListener(listener);
     });
   });
+}
+
+// ============================================================
+// widgetOp — a WIDGET_SET csomagolt műveletei. ÖNÁLLÓ függvény (executeScript a lap MAIN world-jébe
+// sorosítja), ezért nem hivatkozhat külső változóra. Visszatérés: {ok, ...} | {ok:false, notFound|error}.
+// ============================================================
+function widgetOp(op, target, value) {
+  const jq = window.jQuery || null;
+  const NF = { ok: false, notFound: true, error: "nincs ilyen cél ebben a frame-ben" };
+  const all = (sel) => { try { return Array.from(document.querySelectorAll(sel)); } catch (e) { return null; } };
+  const fire = (el, ...types) => types.forEach((t) => el.dispatchEvent(new Event(t, { bubbles: true })));
+  const setNative = (el, v) => {
+    const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype
+      : el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+    const d = Object.getOwnPropertyDescriptor(proto, "value");
+    if (d && d.set) d.set.call(el, v); else el.value = v;
+  };
+  const truthy = (v) => v === true || /^(1|true|igen|yes|on|be)$/i.test(String(v));
+  const short = (v) => String(v == null ? "" : v).slice(0, 300);
+
+  // CKEditor 4 (CKEDITOR.instances) vagy 5 (elem.ckeditorInstance) keresése név / id / name / CSS alapján.
+  const findCk = () => {
+    const C = window.CKEDITOR;
+    if (C && C.instances) {
+      if (C.instances[target]) return { v: 4, ed: C.instances[target] };
+      for (const k in C.instances) {
+        const e = C.instances[k].element && C.instances[k].element.$;
+        if (e && (e.id === target || e.name === target)) return { v: 4, ed: C.instances[k] };
+      }
+    }
+    const els = all(target) || [];
+    for (const el of els) {
+      const cand = el.ckeditorInstance ? el : (el.parentElement && el.parentElement.querySelector(".ck-editor__editable"));
+      if (cand && cand.ckeditorInstance) return { v: 5, ed: cand.ckeditorInstance };
+    }
+    return null;
+  };
+
+  switch (op) {
+    case "ckeditor": {
+      const f = findCk();
+      if (!f) return NF;
+      f.ed.setData(String(value == null ? "" : value));
+      if (f.v === 4) { try { f.ed.updateElement(); } catch (e) {} }
+      return { ok: true, set: "CKEditor " + f.v, length: String(value || "").length };
+    }
+    case "tinymce": {
+      const T = window.tinymce;
+      if (!T) return NF;
+      const ed = T.get(target) || (T.get ? (T.get() || []).find((x) => x.getElement && x.getElement() && (x.getElement().name === target)) : null);
+      if (!ed) return NF;
+      ed.setContent(String(value == null ? "" : value));
+      try { ed.save(); } catch (e) {}
+      return { ok: true, set: "TinyMCE " + ed.id };
+    }
+    case "select":
+    case "chosen":
+    case "select2": {
+      const els = all(target);
+      if (els === null) return { ok: false, error: "Érvénytelen CSS-szelektor: " + target };
+      const sels = els.filter((e) => e instanceof HTMLSelectElement);
+      if (!sels.length) return NF;
+      const wanted = (Array.isArray(value) ? value : [value]).map((v) => String(v).trim().toLowerCase());
+      const picked = [];
+      for (const sel of sels) {
+        const got = [];
+        for (const o of sel.options) {
+          const hit = wanted.includes(String(o.value).trim().toLowerCase()) || wanted.includes(String(o.text).trim().toLowerCase());
+          if (sel.multiple) o.selected = hit; else if (hit && !got.length) { sel.value = o.value; }
+          if (hit && (sel.multiple || !got.length)) got.push(o.text.trim());
+        }
+        picked.push(...got);
+        if (!got.length) {
+          const opts = Array.from(sel.options).slice(0, 25).map((o) => `${o.value}=${o.text.trim()}`).join(", ");
+          return { ok: false, error: `Nincs ilyen opció (${wanted.join("|")}). Elérhetők: ${opts}` };
+        }
+        fire(sel, "input", "change");
+        // A natív input/change a jQuery-kezelőket is eléri → csak a plugin UI-frissítő eseménye kell külön.
+        if (jq && op === "chosen") jq(sel).trigger("chosen:updated").trigger("liszt:updated");
+      }
+      return { ok: true, selected: picked.slice(0, 10) };
+    }
+    case "input": {
+      const els = all(target);
+      if (els === null) return { ok: false, error: "Érvénytelen CSS-szelektor: " + target };
+      if (!els.length) return NF;
+      for (const el of els) {
+        if (el.isContentEditable) { el.focus(); el.innerText = String(value == null ? "" : value); fire(el, "input"); continue; }
+        setNative(el, String(value == null ? "" : value));
+        fire(el, "input", "change");
+      }
+      return { ok: true, count: els.length };
+    }
+    case "checkbox": {
+      const els = all(target);
+      if (els === null) return { ok: false, error: "Érvénytelen CSS-szelektor: " + target };
+      if (!els.length) return NF;
+      const want = truthy(value);
+      for (const el of els) {
+        if (el.checked !== want) { el.checked = want; fire(el, "input", "change"); }
+      }
+      return { ok: true, checked: want, count: els.length };
+    }
+    case "read": {
+      const f = findCk();
+      if (f) return { ok: true, value: short(f.ed.getData()) };
+      const els = all(target);
+      if (!els || !els.length) return NF;
+      const el = els[0];
+      if (el instanceof HTMLSelectElement) return { ok: true, value: short(Array.from(el.selectedOptions).map((o) => o.text.trim()).join(", ")) };
+      if ("value" in el && el.value !== undefined) return { ok: true, value: short(el.type === "checkbox" ? el.checked : el.value) };
+      return { ok: true, value: short(el.innerText || el.textContent) };
+    }
+    default:
+      return { ok: false, error: "Ismeretlen widget-művelet: " + op + " (ckeditor | tinymce | select | chosen | select2 | input | checkbox | read)" };
+  }
 }

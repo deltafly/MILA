@@ -182,6 +182,7 @@ function stepHuman(s) {
   }
   if (s.action === "scroll") return `${L("Görget", "Scrolls")}: ${s.direction || ""}`;
   if (s.action === "press_key") return `${L("Billentyű", "Key")}: ${s.key || ""}`;
+  if (s.action === "widget_set") return `Widget (${s.op}): ${s.target} = ${String(s.value == null ? "" : s.value).slice(0, 40)}`;
   if (s.action === "run_js") return `JS: ${(s.code || "").slice(0, 60)}…`;
   if (s.action === "go_back") return L("Vissza", "Back");
   return s.action || "?";
@@ -303,6 +304,15 @@ async function runRoutine(routine) {
       } else if (step.action === "press_key") {
         await chrome.runtime.sendMessage({ type: "CDP_PRESS_KEY", tabId, key: step.key });
         await settle(tabId);
+      } else if (step.action === "widget_set") {
+        // Csomagolt widget-művelet (CKEditor/Chosen/Select2/rejtett mező) — {{var}} helyettesítés az értékben.
+        let value = step.value;
+        const sub = (v) => String(v).replace(/\{\{(\w+)\}\}/g, (m, k) => (values[k] != null ? String(values[k]) : m));
+        try { value = Array.isArray(value) ? value.map(sub) : (value == null ? value : sub(value)); } catch (e) {}
+        const r = await chrome.runtime.sendMessage({ type: "WIDGET_SET", tabId, op: step.op, target: step.target, value, allFrames: true });
+        if (!r || !r.ok) appendSystemMessage(L(`⚠️ ${stepNo}. lépés (widget_set) hiba: ${(r && r.error) || "ismeretlen"}`, `Step ${stepNo} (widget_set) error: ${(r && r.error) || "unknown"}`));
+        await settle(tabId);
+      /* @dev-only:start */
       } else if (step.action === "run_js") {
         // JS-injektálás a lap MAIN-world-jébe (CKEditor/Chosen/stb. widgetek beállítása).
         // A {{var}} placeholdereket a rutin-változókkal helyettesítjük.
@@ -311,6 +321,7 @@ async function runRoutine(routine) {
         const r = await chrome.runtime.sendMessage({ type: "RUN_JS", tabId, code, allFrames: step.allFrames !== false });
         if (!r || !r.ok) appendSystemMessage(L(`⚠️ ${stepNo}. lépés (run_js) hiba: ${(r && r.error) || "ismeretlen"}`, `Step ${stepNo} (run_js) error: ${(r && r.error) || "unknown"}`));
         await settle(tabId);
+      /* @dev-only:end */
       } else if (step.action === "click") {
         // write-gate: visszafordíthatatlan gyanús lépésnél jóváhagyás
         if (typeof OPT !== "undefined" && OPT.writeGate && OPT.writeGate.enabled &&
@@ -353,6 +364,9 @@ async function runRoutine(routine) {
         }
         if (step.submit) { try { await chrome.runtime.sendMessage({ type: "CDP_PRESS_KEY", tabId, key: "Enter" }); } catch (e) {} }
         await settle(tabId);
+      } else {
+        // Ismeretlen / ebben a buildben nem támogatott lépés (pl. run_js az áruházi buildben) → jelezzük, nem némán ugorjuk át.
+        appendSystemMessage(L(`⚠️ ${stepNo}. lépés (${step.action}) ebben a Mila-buildben nem támogatott — kihagyva.`, `Step ${stepNo} (${step.action}) is not supported in this Mila build — skipped.`));
       }
     } catch (e) {
       return haltRoutine(routine, stepNo, step, e.message);

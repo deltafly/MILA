@@ -30,6 +30,13 @@ const targetTitle = $("#targetTitle");
 // Frissítve 2026-12-20 — a hivatalos provider-oldalak + az OpenRouter élő /models katalógusa alapján.
 // Ez csak a KEZDŐ lista: Beállítások → „Modellek listázása" a provider élő listáját hozza,
 // az OpenRouter-katalógust (vision/ár) pedig a Mila naponta magától frissíti (lásd loadOpenRouterCatalog).
+// BUILD-FLAG: a fejlesztői (GitHub) build tartalmazza a szabad run_js eszközt; a Chrome Web Store-buildből
+// a tools/build.py kivágja a fejlesztői blokkokat (MV3: modell által írt kód nem futhat) → DEV_BUILD = false.
+let DEV_BUILD = false;
+/* @dev-only:start */
+DEV_BUILD = true;
+/* @dev-only:end */
+
 const DEFAULT_MODELS = {
   // Haiku 5.5: $0,10/$0,50 per M, vision+tool, 1M ctx → a legolcsóbb erős browser-agent-agy.
   anthropic: ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2", "claude-haiku-4-5"],
@@ -69,10 +76,10 @@ let mode = "chat"; // "chat" vagy "agent"
 // Az egyszerű user CSAK ezeket látja; a többi modell nem jelenik meg.
 const SIMPLE_MODELS = [
   // (2026-12: a gemini-2.5-flash deprecated, a Groq Llama 4 Scout megszűnt → lecserélve.)
-  { provider: "google", model: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite · ingyenes tier" },
-  { provider: "google", model: "gemini-3.1-flash-lite", label: "Gemini 3.1 Flash-Lite · ingyenes tier" },
-  { provider: "groq", model: "qwen/qwen3.8-27b", label: "Groq Qwen 3.8 27B · ingyenes tier (vision+tool)" },
-  { provider: "openrouter", model: "openrouter/free", label: "OpenRouter Free router · ingyenes (vision+tool)" },
+  { provider: "google", model: "gemini-3.5-flash-lite", label: L("Gemini 3.5 Flash-Lite · ingyenes tier", "Gemini 3.5 Flash-Lite · free tier") },
+  { provider: "google", model: "gemini-3.1-flash-lite", label: L("Gemini 3.1 Flash-Lite · ingyenes tier", "Gemini 3.1 Flash-Lite · free tier") },
+  { provider: "groq", model: "qwen/qwen3.8-27b", label: L("Groq Qwen 3.8 27B · ingyenes tier (vision+tool)", "Groq Qwen 3.8 27B · free tier (vision+tool)") },
+  { provider: "openrouter", model: "openrouter/free", label: L("OpenRouter Free router · ingyenes (vision+tool)", "OpenRouter Free router · free (vision+tool)") },
 ];
 let uiMode = "simple"; // "simple" | "advanced"
 let silentMode = false; // csendes mód: csak a végeredmény látszik, a lépések nem
@@ -497,6 +504,20 @@ const AGENT_TOOLS = [
     },
   },
   {
+    name: "widget_set",
+    description: "Komplex admin-widget beállítása a lap SAJÁT API-jával, csomagolt műveletekkel — amikor egy click/type NEM hat. op: 'ckeditor' (rich-text: target = CKEditor-példány neve vagy a textarea id/name-je), 'tinymce' (target = editor id), 'select' / 'chosen' / 'select2' (legördülő: target = a <select> CSS-szelektora, value = opció értéke VAGY látható szövege, többes választásnál tömb), 'input' (rejtett/számított/React-mező: target = CSS-szelektor, value = érték; input+change eseményt is küld), 'checkbox' (value = true/false), 'read' (ellenőrzés: kiolvassa az aktuális értéket). Minden frame-ben keres (iframe-es szerkesztők is).",
+    input_schema: {
+      type: "object",
+      required: ["op", "target"],
+      properties: {
+        op: { type: "string", enum: ["ckeditor", "tinymce", "select", "chosen", "select2", "input", "checkbox", "read"] },
+        target: { type: "string", description: "CKEditor/TinyMCE-példány neve VAGY CSS-szelektor (pl. \"#product_category\", \"textarea[name='description']\")." },
+        value: { description: "A beállítandó érték: szöveg / HTML, opció-érték vagy -szöveg (tömb is lehet), true/false. read-nél elhagyható." },
+      },
+    },
+  },
+  /* @dev-only:start */
+  {
     name: "run_js",
     description: "JavaScript futtatása a LAP saját környezetében (MAIN world) — pont a komplex admin-widgetekhez, amiket kattintással nem lehet beállítani: CKEditor (CKEDITOR.instances['x'].setData('...')), Chosen-legördülő ($('#sel').val(v).trigger('change').trigger('chosen:updated')), Select2, rejtett mezők, ár-számítás kiváltása. A lap globális objektumai (jQuery $, CKEDITOR, stb.) elérhetők. Használd ezt, ha egy click/type nem hat egy widgetre. Visszaadja a kód eredményét (rövidítve).",
     input_schema: {
@@ -507,6 +528,7 @@ const AGENT_TOOLS = [
       },
     },
   },
+  /* @dev-only:end */
   {
     name: "download",
     description: "Fájl letöltése a Letöltések mappába. Megadhatsz közvetlen URL-t (url), VAGY egy számozott elem indexét (index) — utóbbinál az elem linkjét/kép-forrását tölti le. Pl. termékkép, export CSV mentése.",
@@ -618,9 +640,9 @@ MUNKAFOLYAMAT:
 FONTOS SZABÁLYOK:
 - NE KÉRDEZZ VISSZA. Ha a feladat egyértelmű, HAJTSD VÉGRE — ne kérj megerősítést, ne kérdezz „mit csináljak?". Cselekedj tool-hívással. Csak akkor állj meg emberi lépésért (request_human), ha tényleg AZ kell: bejelentkezés, 2FA, captcha, fizetés megerősítése. Ha a feladat kész, hívd a done()-t a végeredménnyel. Tool-hívás nélküli, visszakérdező válasz NEM elfogadható, ha a feladat végrehajtható.
 - Indexek a get_page_state listából érvényesek, kattintás/írás után új get_page_state szükséges.
-- MAKACS WIDGET (komplex admin-UI): ha egy click/type NEM hat (legördülő nem áll be, rich-text mező üres marad, ár nem számolódik), NE ismételd vakon — használd a run_js-t a lap SAJÁT API-jával. Pl. CKEditor: CKEDITOR.instances['mezo'].setData('szöveg'); Chosen-legördülő: $('#sel').val('ertek').trigger('change').trigger('chosen:updated'); rejtett/számított mező közvetlen beállítás. Ez gyorsabb és megbízhatóbb, mint a kattintgatás.
+- MAKACS WIDGET (komplex admin-UI): ha egy click/type NEM hat (legördülő nem áll be, rich-text mező üres marad, ár nem számolódik), NE ismételd vakon — használd a widget_set-et, ami a lap SAJÁT API-ján keresztül állítja be: CKEditor/TinyMCE (op:'ckeditor'/'tinymce'), Chosen/Select2/sima legördülő (op:'chosen'/'select2'/'select', az opció értéke vagy látható szövege), rejtett/számított mező (op:'input'), jelölőnégyzet (op:'checkbox'); utána op:'read'-del egyszer ellenőrizheted. Ez gyorsabb és megbízhatóbb, mint a kattintgatás.${DEV_BUILD ? " Ha a widget_set nem fedi le az esetet, végső eszközként a run_js-sel a lap saját JS-API-ját is hívhatod." : ""}
 - MODÁL: ha a get_page_state-ben "modal" mező van, egy dialógus/felugró van nyitva — az elemlista elején az Ő elemei állnak, a letakart háttér kimaradt. Ilyenkor a cél többnyire a modál LEZÁRÓ gombja (kiválasztás / beszúrás / mentés / OK) a szükséges jelölés után; ne nyiss új elemeket, és ne a háttérrel próbálkozz.
-- VIZSGÁLJ EGYSZER, AZTÁN LÉPJ (anti-flailing). Egy megerősítés ELÉG: ha már láttad az oldal állapotát, ne pollozd újra ugyanazt — cselekedj. Ha egy megközelítés egyszer nem hatott, NE ismételd 3-4×, és ne kattingass végig sok hasonló elemet vakon: válts módot (run_js, deep_click, más út, scroll), vagy nézd meg, hogyan működik egy MÁR MŰKÖDŐ hasonló vezérlő UGYANEZEN az oldalon, és tükrözd. Amikor a lépésed helyes és a cél teljesült, BÍZZ benne és zárd le done()-nal — ne körözz tovább, ne ellenőrizgesd túl.
+- VIZSGÁLJ EGYSZER, AZTÁN LÉPJ (anti-flailing). Egy megerősítés ELÉG: ha már láttad az oldal állapotát, ne pollozd újra ugyanazt — cselekedj. Ha egy megközelítés egyszer nem hatott, NE ismételd 3-4×, és ne kattingass végig sok hasonló elemet vakon: válts módot (widget_set, deep_click, más út, scroll), vagy nézd meg, hogyan működik egy MÁR MŰKÖDŐ hasonló vezérlő UGYANEZEN az oldalon, és tükrözd. Amikor a lépésed helyes és a cél teljesült, BÍZZ benne és zárd le done()-nal — ne körözz tovább, ne ellenőrizgesd túl.
 - CHAT/ÜZENET-MEZŐ (pl. AI-chat, üzenetküldő): üzenet beírásakor MINDIG add meg a type-nak a submit:true-t (különben beírja, de NEM küldi el). Elküldés UTÁN hívd EGYSZER a wait-et a válasz bevárására, és csak AZUTÁN olvass — a friss választ a read_text-tel és tail:true-val (a legújabb üzenet a lap VÉGÉN van; az eleje-olvasás régi, levágott szöveget ad). NE pollozz ismételt get_page_state-tel a válaszra várva; a wait megvárja helyetted.
 - LASSÚ VÁLASZ: ha a wait azt jelzi, hogy a lap MÉG DOLGOZIK (⏳ / _note: Stop-gomb látszik), a válasz még készül — NE olvass végeredményt, hanem hívj get_page_state-et with_screenshot:true-val (a chat vizuálisan mutatja, hogy generál), és ha tényleg dolgozik, hívj wait-et ÚJRA. Egy hosszú válasz több wait-kört is igényelhet — ez NEM beragadás.
 - Magyar oldalakon magyarul gondolkodj, magyar UI feliratokat keress.
@@ -682,9 +704,9 @@ WORKFLOW:
 IMPORTANT RULES:
 - DON'T ASK BACK. If the task is clear, DO IT — don't ask for confirmation, don't ask "what should I do?". Act with a tool call. Stop for a human step (request_human) only when it's truly needed: login, 2FA, captcha, payment confirmation. When the task is done, call done() with the result. A reply that asks back without a tool call is NOT acceptable if the task is executable.
 - Indices from the get_page_state list are valid; after a click/type a new get_page_state is required.
-- STUBBORN WIDGET (complex admin UI): if a click/type has NO effect (a dropdown won't set, a rich-text field stays empty, a price won't recalculate), DON'T repeat blindly — use run_js with the page's OWN API. E.g. CKEditor: CKEDITOR.instances['field'].setData('text'); Chosen dropdown: $('#sel').val('value').trigger('change').trigger('chosen:updated'); set a hidden/computed field directly. This is faster and more reliable than clicking.
+- STUBBORN WIDGET (complex admin UI): if a click/type has NO effect (a dropdown won't set, a rich-text field stays empty, a price won't recalculate), DON'T repeat blindly — use widget_set, which sets it through the page's OWN API: CKEditor/TinyMCE (op:'ckeditor'/'tinymce'), Chosen/Select2/plain dropdown (op:'chosen'/'select2'/'select', the option value or its visible text), hidden/computed field (op:'input'), checkbox (op:'checkbox'); then verify once with op:'read'. This is faster and more reliable than clicking.${DEV_BUILD ? " If widget_set doesn't cover the case, as a last resort you may call the page's own JS API with run_js." : ""}
 - MODAL: if get_page_state has a "modal" field, a dialog/popup is open — its elements come first in the list and the covered background is omitted. The goal is usually the modal's CLOSING button (select / insert / save / OK) after the needed selection; don't open new items and don't poke at the background.
-- INVESTIGATE ONCE, THEN ACT (anti-flailing). One confirmation is ENOUGH: once you've seen the page state, don't re-poll the same thing — act. If an approach didn't work once, DON'T repeat it 3-4×, and don't blindly click through many similar elements: switch tactics (run_js, deep_click, another route, scroll), or look at how an ALREADY-WORKING similar control on the SAME page behaves and mirror it. When your step is correct and the goal is met, TRUST it and close with done() — don't keep circling or over-verifying.
+- INVESTIGATE ONCE, THEN ACT (anti-flailing). One confirmation is ENOUGH: once you've seen the page state, don't re-poll the same thing — act. If an approach didn't work once, DON'T repeat it 3-4×, and don't blindly click through many similar elements: switch tactics (widget_set, deep_click, another route, scroll), or look at how an ALREADY-WORKING similar control on the SAME page behaves and mirror it. When your step is correct and the goal is met, TRUST it and close with done() — don't keep circling or over-verifying.
 - CHAT/MESSAGE FIELD (e.g. AI chat, messenger): when typing a message ALWAYS pass submit:true to type (otherwise it types but does NOT send). AFTER sending, call wait ONCE to await the response, and only THEN read — read the fresh response with read_text and tail:true (the newest message is at the END of the page; reading the start gives old, truncated text). DON'T poll with repeated get_page_state waiting for the response; wait does it for you.
 - SLOW RESPONSE: if wait indicates the page is STILL WORKING (⏳ / _note: a Stop button is visible), the response is still being produced — DON'T read a final result, instead call get_page_state with with_screenshot:true (the chat visually shows it generating), and if it's really working, call wait AGAIN. A long response may need several wait rounds — this is NOT a stuck state.
 - Match the page's language; look for UI labels in the page's language.
@@ -1146,7 +1168,7 @@ function updateStatus(text) {
   const p = providerSelect.value;
   const key = getApiKey(p);
   if (!key && p !== "custom") {
-    statusEl.textContent = "⚠ Hiányzik az API kulcs (⚙)";
+    statusEl.textContent = t("missingKey");
     statusEl.style.color = "var(--danger)";
   } else {
     statusEl.textContent = "";
@@ -1861,7 +1883,7 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
   let waitTimeoutStreak = 0;         // egymás utáni EREDMÉNYTELEN (timeout) wait-ek — a lap nem válaszol
   let noToolNudges = 0;              // hányszor nudge-oltuk vissza a "nem hívott toolt, visszakérdez" esetet
   // KATTINTÁS-SOROZAT: egymás utáni kattintás-jellegű akciók UGYANAZON az URL-en, "érdemi" lépés nélkül
-  // (gépelés / navigáció / feltöltés / run_js). A Shoprenter média-kezelőn 80 körig kattintgatott KÜLÖNBÖZŐ
+  // (gépelés / navigáció / feltöltés / widget_set / run_js). A Shoprenter média-kezelőn 80 körig kattintgatott KÜLÖNBÖZŐ
   // fájlokra — ezt az azonos-akció-detektor nem fogta, mert minden kattintás "más" volt.
   let clickStreak = 0, clickStreakUrl = null, clickStreakNudged = false;
   const CLICKY_TOOLS = new Set(["click", "deep_click", "press_key", "scroll"]);
@@ -1871,7 +1893,7 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
   // A wait / read_text / get_page_state (megfigyelő eszközök) SOHA nem váltanak ki beragadás-leállást.
   const STATE_CHANGING_TOOLS = new Set([
     "click", "type", "scroll", "navigate", "go_back",
-    "deep_click", "deep_type", "press_key", "upload_file", "run_js",
+    "deep_click", "deep_type", "press_key", "upload_file", "run_js", "widget_set",
   ]);
 
   try {
@@ -2184,7 +2206,7 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
       const clickNudgeAt = OPT.clickStreakNudge || 12, clickStopAt = OPT.clickStreakStop || 30;
       if (clickStreak >= clickNudgeAt && !clickStreakNudged && lastStateChangeResult) {
         clickStreakNudged = true;
-        const nudge = `FIGYELEM: ${clickStreak} kattintás ugyanezen az oldalon, gépelés/navigáció nélkül — valószínűleg körbe-körbe kattintgatsz hasonló elemeken. ÁLLJ MEG és válts módot: (1) get_page_state — ha "modal" mező van, a modál GOMBJA kell (pl. kiválasztás/mentés/OK), ne újabb elem; (2) makacs widgetnél (média-kezelő, Chosen, CKEditor) használd a run_js-t a lap saját API-jával; (3) ha emberi lépés kell, request_human; (4) ha a cél már teljesült, done().`;
+        const nudge = `FIGYELEM: ${clickStreak} kattintás ugyanezen az oldalon, gépelés/navigáció nélkül — valószínűleg körbe-körbe kattintgatsz hasonló elemeken. ÁLLJ MEG és válts módot: (1) get_page_state — ha "modal" mező van, a modál GOMBJA kell (pl. kiválasztás/mentés/OK), ne újabb elem; (2) makacs widgetnél (Chosen, Select2, CKEditor, rejtett mező) használd a widget_set-et; (3) ha emberi lépés kell, request_human; (4) ha a cél már teljesült, done().`;
         if (lastStateChangeResult.isError) lastStateChangeResult.result.error += " | " + nudge;
         else lastStateChangeResult.result._note = ((lastStateChangeResult.result._note || "") + " " + nudge).trim();
         onStep({ type: "thinking", text: `🔁 ${clickStreak} kattintás haladás nélkül → stratégiaváltásra szólítom fel a modellt` });
@@ -2233,6 +2255,8 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
   } catch (err) {
     agentRunning = false;
     try { await endAgentRun({ status: "error", error: err.message || String(err) }); } catch (e) {}
+    // Hibánál / megszakításnál is engedjük el a debuggert (ne maradjon kint a sárga sáv).
+    try { await chrome.runtime.sendMessage({ type: "DEBUGGER_DETACH", tabId: agentTabId }); } catch (e) {}
     throw err;
   }
 
@@ -3095,6 +3119,14 @@ async function executeAgentTool(name, input, tabId) {
       }
       return { pressed: input.key };
     }
+    case "widget_set": {
+      if (!input.op || !input.target) throw new Error("widget_set: op és target kötelező");
+      const r = await chrome.runtime.sendMessage({ type: "WIDGET_SET", tabId, op: input.op, target: input.target, value: input.value, allFrames: true });
+      if (!r || !r.ok) throw new Error("widget_set: " + ((r && r.error) || "ismeretlen hiba"));
+      if (input.op !== "read") await autoSettle(tabId);
+      return { done: true, op: input.op, ...(r.result || {}), frames: r.frames };
+    }
+    /* @dev-only:start */
     case "run_js": {
       if (!input.code) throw new Error("run_js: code kötelező");
       const r = await chrome.runtime.sendMessage({ type: "RUN_JS", tabId, code: input.code, allFrames: true });
@@ -3102,6 +3134,7 @@ async function executeAgentTool(name, input, tabId) {
       await autoSettle(tabId);
       return { ran: true, result: r.sample, frames: r.okFrames };
     }
+    /* @dev-only:end */
     case "download": {
       let url = input.url;
       if (!url && typeof input.index === "number") {
@@ -3186,7 +3219,10 @@ function recordStepForRoutine(rec, name, input) {
   else if (name === "go_back") rec.push({ action: "go_back" });
   else if (name === "scroll") rec.push({ action: "scroll", direction: input.direction || "down", amount: input.amount || "page" });
   else if (name === "press_key") rec.push({ action: "press_key", key: input.key });
+  else if (name === "widget_set" && input.op !== "read") rec.push({ action: "widget_set", op: input.op, target: input.target, value: input.value });
+  /* @dev-only:start */
   else if (name === "run_js") rec.push({ action: "run_js", code: input.code });
+  /* @dev-only:end */
   else if (name === "click") { const e = _agentIndexMap.get(input.index); if (e && e.locator) rec.push({ action: "click", locator: e.locator, text: e.text }); }
   else if (name === "type") { const e = _agentIndexMap.get(input.index); if (e && e.locator) rec.push({ action: "type", locator: e.locator, text: e.text, value: input.text || "", clear: input.clear !== false, submit: !!input.submit }); }
 }
