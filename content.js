@@ -195,7 +195,12 @@
       "[contenteditable]:not([contenteditable=false])",
     ];
 
-    const all = Array.from(document.querySelectorAll(selectors.join(",")));
+    let all = Array.from(document.querySelectorAll(selectors.join(",")));
+    // MODÁL-FÓKUSZ: ha nyitott modál/dialógus van, az ő elemei kerülnek ELŐRE (a modálok jellemzően a
+    // <body> végén vannak → a 150-es keretből kiszorultak), a háttérben TAKART elemek pedig kimaradnak
+    // (úgysem kattinthatók). Ez a komplex admin-modálokon (média-kezelő, fancybox) a flailing fő oka volt.
+    const modal = findTopModal();
+    if (modal) all = orderForModal(all, modal, includeOffscreen);
     const elements = [];
     const seen = new Set(); // a már felvett elemek (a 2. pass duplikátum-szűréséhez)
     let idx = startIndex;
@@ -220,7 +225,8 @@
     // KELLENEK (Shoprenter termék-fülek: Adatok / További képek / stb.). Korlátozott jelölt-halmaz
     // + cursor:pointer + rövid szöveg → fülek/nav-elemek, kevés zaj.
     if ((idx - startIndex) < maxElements) {
-      const cand = document.querySelectorAll('a, li, [role=tab], [class*="tab" i], [class*="nav" i], [class*="menu" i], [class*="btn" i]');
+      let cand = Array.from(document.querySelectorAll('a, li, [role=tab], [class*="tab" i], [class*="nav" i], [class*="menu" i], [class*="btn" i]'));
+      if (modal) cand = orderForModal(cand, modal, includeOffscreen);
       for (const el of cand) {
         if ((idx - startIndex) >= maxElements) break;
         if (seen.has(el)) continue;
@@ -252,6 +258,82 @@
         viewportHeight: window.innerHeight,
       },
       elements,
+      ...(modal ? { modal: describeModal(modal) } : {}),
+    };
+  }
+
+  // A legfelső NYITOTT modál/dialógus (vagy null). Előbb a szemantikus/ismert jelölők, aztán egy óvatos
+  // általános minta: fix pozíciós, magas z-indexű, a viewport ≥25%-át fedő, látható réteg.
+  function findTopModal() {
+    const known = [
+      "dialog[open]", "[aria-modal=true]", "[role=dialog]", "[role=alertdialog]",
+      ".modal.show", ".modal.in", ".fancybox-wrap", ".fancybox-container", ".fancybox__container",
+      ".ui-dialog", ".swal2-popup", ".mfp-wrap", ".featherlight", ".MuiDialog-root", ".ReactModal__Content",
+    ];
+    const vis = (el) => {
+      const st = window.getComputedStyle(el);
+      if (st.display === "none" || st.visibility === "hidden" || st.opacity === "0") return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 40 && r.height > 40 && r.bottom > 0 && r.top < window.innerHeight;
+    };
+    const zOf = (el) => {
+      let z = 0;
+      for (let n = el; n && n !== document.body; n = n.parentElement) {
+        const v = parseInt(window.getComputedStyle(n).zIndex, 10);
+        if (Number.isFinite(v)) z = Math.max(z, v);
+      }
+      return z;
+    };
+    let cands = [];
+    try { cands = Array.from(document.querySelectorAll(known.join(","))).filter(vis); } catch (e) {}
+    if (!cands.length) {
+      const vw = window.innerWidth, vh = window.innerHeight;
+      for (const el of document.body ? document.body.querySelectorAll("div, section, aside") : []) {
+        const st = window.getComputedStyle(el);
+        if (st.position !== "fixed") continue;
+        const z = parseInt(st.zIndex, 10);
+        if (!(z >= 100)) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width * r.height < 0.25 * vw * vh) continue;
+        if (!vis(el)) continue;
+        // legyen benne valami kezelhető (ne egy üres dekor-réteg legyen)
+        if (!el.querySelector("button, a[href], input, select, textarea, iframe, [role=button]")) continue;
+        cands.push(el);
+      }
+    }
+    if (!cands.length) return null;
+    // Egymásba ágyazott jelöltekből a legbelsőt tartjuk meg? Nem: a KÜLSŐ konténer kell (benne a gombok);
+    // ezért a más jelöltet tartalmazó belsőket elhagyjuk, és a legmagasabb z-indexűt / DOM-ban utolsót választjuk.
+    cands = cands.filter((c) => !cands.some((o) => o !== c && o.contains(c)));
+    cands.sort((a, b) => (zOf(a) - zOf(b)) || (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+    return cands[cands.length - 1];
+  }
+
+  // Modál esetén: a modálon belüli elemek elöl; a háttérből csak azok maradnak, amiket NEM takar a modál
+  // (középpont-hit-test). A viewporton kívüli háttérelemet (nincs mit hit-testelni) kihagyjuk.
+  function orderForModal(list, modal, includeOffscreen) {
+    const inside = [], outside = [];
+    for (const el of list) {
+      if (modal.contains(el)) { inside.push(el); continue; }
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) continue;
+      let hit = null;
+      try { hit = document.elementFromPoint(x, y); } catch (e) {}
+      if (hit && (hit === el || el.contains(hit) || hit.contains(el))) outside.push(el);
+    }
+    return inside.concat(outside);
+  }
+
+  function describeModal(modal) {
+    const head = modal.querySelector("h1, h2, h3, h4, .modal-title, .ui-dialog-title, [class*=title i]");
+    const label = modal.getAttribute("aria-label") || (head && (head.innerText || "").trim()) || modal.getAttribute("title") || "";
+    return {
+      open: true,
+      label: label.replace(/\s+/g, " ").slice(0, 80),
+      has_iframe: !!modal.querySelector("iframe"),
+      note: "Nyitott modál/dialógus: a benne lévő elemek vannak elöl, a letakart háttér kimaradt. Fejezd be vagy zárd be a modált, mielőtt a háttérhez nyúlsz." +
+        (modal.querySelector("iframe") ? " A modál tartalma iframe-ben van (a frame elemei is a listában)." : ""),
     };
   }
 

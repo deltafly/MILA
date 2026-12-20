@@ -99,6 +99,8 @@ const OPT = {
   rotateModels: true,        // 429-nél ELŐSZÖR egy szabad modellre vált (azonos provider, per-modell kvóta!)
   patientRateLimit: true,    // 429-nél (free-tier kvóta) NEM ad fel: kivárja az ablak ürülését és folytat
   autoWait: true,            // akció után MAGÁTÓL megvárja a DOM megnyugvását (nem AI-wait)
+  clickStreakNudge: 12,      // ennyi kattintás egy URL-en érdemi lépés nélkül → stratégiaváltó nudge (+ route-fallback)
+  clickStreakStop: 30,       // ennyi → kontrollált leállás (a per-futás vészfék előtt, olcsóbban)
   settleQuietMs: 450,        // ennyi mozdulatlan DOM után "kész"
   settleMaxMs: 4000,         // kemény plafon a csendesedés-várásra
   // MODELL-ROUTE (managed motor, OpenRouter): olcsó alap → GUI-nehéz fallback.
@@ -617,6 +619,7 @@ FONTOS SZABÁLYOK:
 - NE KÉRDEZZ VISSZA. Ha a feladat egyértelmű, HAJTSD VÉGRE — ne kérj megerősítést, ne kérdezz „mit csináljak?". Cselekedj tool-hívással. Csak akkor állj meg emberi lépésért (request_human), ha tényleg AZ kell: bejelentkezés, 2FA, captcha, fizetés megerősítése. Ha a feladat kész, hívd a done()-t a végeredménnyel. Tool-hívás nélküli, visszakérdező válasz NEM elfogadható, ha a feladat végrehajtható.
 - Indexek a get_page_state listából érvényesek, kattintás/írás után új get_page_state szükséges.
 - MAKACS WIDGET (komplex admin-UI): ha egy click/type NEM hat (legördülő nem áll be, rich-text mező üres marad, ár nem számolódik), NE ismételd vakon — használd a run_js-t a lap SAJÁT API-jával. Pl. CKEditor: CKEDITOR.instances['mezo'].setData('szöveg'); Chosen-legördülő: $('#sel').val('ertek').trigger('change').trigger('chosen:updated'); rejtett/számított mező közvetlen beállítás. Ez gyorsabb és megbízhatóbb, mint a kattintgatás.
+- MODÁL: ha a get_page_state-ben "modal" mező van, egy dialógus/felugró van nyitva — az elemlista elején az Ő elemei állnak, a letakart háttér kimaradt. Ilyenkor a cél többnyire a modál LEZÁRÓ gombja (kiválasztás / beszúrás / mentés / OK) a szükséges jelölés után; ne nyiss új elemeket, és ne a háttérrel próbálkozz.
 - VIZSGÁLJ EGYSZER, AZTÁN LÉPJ (anti-flailing). Egy megerősítés ELÉG: ha már láttad az oldal állapotát, ne pollozd újra ugyanazt — cselekedj. Ha egy megközelítés egyszer nem hatott, NE ismételd 3-4×, és ne kattingass végig sok hasonló elemet vakon: válts módot (run_js, deep_click, más út, scroll), vagy nézd meg, hogyan működik egy MÁR MŰKÖDŐ hasonló vezérlő UGYANEZEN az oldalon, és tükrözd. Amikor a lépésed helyes és a cél teljesült, BÍZZ benne és zárd le done()-nal — ne körözz tovább, ne ellenőrizgesd túl.
 - CHAT/ÜZENET-MEZŐ (pl. AI-chat, üzenetküldő): üzenet beírásakor MINDIG add meg a type-nak a submit:true-t (különben beírja, de NEM küldi el). Elküldés UTÁN hívd EGYSZER a wait-et a válasz bevárására, és csak AZUTÁN olvass — a friss választ a read_text-tel és tail:true-val (a legújabb üzenet a lap VÉGÉN van; az eleje-olvasás régi, levágott szöveget ad). NE pollozz ismételt get_page_state-tel a válaszra várva; a wait megvárja helyetted.
 - LASSÚ VÁLASZ: ha a wait azt jelzi, hogy a lap MÉG DOLGOZIK (⏳ / _note: Stop-gomb látszik), a válasz még készül — NE olvass végeredményt, hanem hívj get_page_state-et with_screenshot:true-val (a chat vizuálisan mutatja, hogy generál), és ha tényleg dolgozik, hívj wait-et ÚJRA. Egy hosszú válasz több wait-kört is igényelhet — ez NEM beragadás.
@@ -680,6 +683,7 @@ IMPORTANT RULES:
 - DON'T ASK BACK. If the task is clear, DO IT — don't ask for confirmation, don't ask "what should I do?". Act with a tool call. Stop for a human step (request_human) only when it's truly needed: login, 2FA, captcha, payment confirmation. When the task is done, call done() with the result. A reply that asks back without a tool call is NOT acceptable if the task is executable.
 - Indices from the get_page_state list are valid; after a click/type a new get_page_state is required.
 - STUBBORN WIDGET (complex admin UI): if a click/type has NO effect (a dropdown won't set, a rich-text field stays empty, a price won't recalculate), DON'T repeat blindly — use run_js with the page's OWN API. E.g. CKEditor: CKEDITOR.instances['field'].setData('text'); Chosen dropdown: $('#sel').val('value').trigger('change').trigger('chosen:updated'); set a hidden/computed field directly. This is faster and more reliable than clicking.
+- MODAL: if get_page_state has a "modal" field, a dialog/popup is open — its elements come first in the list and the covered background is omitted. The goal is usually the modal's CLOSING button (select / insert / save / OK) after the needed selection; don't open new items and don't poke at the background.
 - INVESTIGATE ONCE, THEN ACT (anti-flailing). One confirmation is ENOUGH: once you've seen the page state, don't re-poll the same thing — act. If an approach didn't work once, DON'T repeat it 3-4×, and don't blindly click through many similar elements: switch tactics (run_js, deep_click, another route, scroll), or look at how an ALREADY-WORKING similar control on the SAME page behaves and mirror it. When your step is correct and the goal is met, TRUST it and close with done() — don't keep circling or over-verifying.
 - CHAT/MESSAGE FIELD (e.g. AI chat, messenger): when typing a message ALWAYS pass submit:true to type (otherwise it types but does NOT send). AFTER sending, call wait ONCE to await the response, and only THEN read — read the fresh response with read_text and tail:true (the newest message is at the END of the page; reading the start gives old, truncated text). DON'T poll with repeated get_page_state waiting for the response; wait does it for you.
 - SLOW RESPONSE: if wait indicates the page is STILL WORKING (⏳ / _note: a Stop button is visible), the response is still being produced — DON'T read a final result, instead call get_page_state with with_screenshot:true (the chat visually shows it generating), and if it's really working, call wait AGAIN. A long response may need several wait rounds — this is NOT a stuck state.
@@ -1856,6 +1860,11 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
   let lastObsHash = null;            // a legutóbbi megfigyelt tartalom hash-e (haladás-jel: változott-e a tartalom)
   let waitTimeoutStreak = 0;         // egymás utáni EREDMÉNYTELEN (timeout) wait-ek — a lap nem válaszol
   let noToolNudges = 0;              // hányszor nudge-oltuk vissza a "nem hívott toolt, visszakérdez" esetet
+  // KATTINTÁS-SOROZAT: egymás utáni kattintás-jellegű akciók UGYANAZON az URL-en, "érdemi" lépés nélkül
+  // (gépelés / navigáció / feltöltés / run_js). A Shoprenter média-kezelőn 80 körig kattintgatott KÜLÖNBÖZŐ
+  // fájlokra — ezt az azonos-akció-detektor nem fogta, mert minden kattintás "más" volt.
+  let clickStreak = 0, clickStreakUrl = null, clickStreakNudged = false;
+  const CLICKY_TOOLS = new Set(["click", "deep_click", "press_key", "scroll"]);
   const TOOL_TIMEOUT_MS = 60000;
   const MODEL_TIMEOUT_MS = 90000;    // a modellhívás se fagyjon be örökre
   // Csak ezek számítanak "akciónak" a beragadás-/ismétlés-detektorban.
@@ -2163,7 +2172,29 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
         if (sig === lastActionSig) repeatCount++; else { repeatCount = 0; lastActionSig = sig; }
       }
 
+      // Kattintás-sorozat számlálása (lásd fent). Bármely érdemi akció vagy URL-váltás nulláz.
+      {
+        const acts = toolCalls.filter((c) => STATE_CHANGING_TOOLS.has(c.name));
+        const productive = acts.some((c) => !CLICKY_TOOLS.has(c.name));
+        if (productive || (curUrl && curUrl !== clickStreakUrl)) {
+          clickStreak = 0; clickStreakNudged = false; clickStreakUrl = curUrl || clickStreakUrl;
+        }
+        if (!productive) clickStreak += acts.filter((c) => CLICKY_TOOLS.has(c.name)).length;
+      }
+      const clickNudgeAt = OPT.clickStreakNudge || 12, clickStopAt = OPT.clickStreakStop || 30;
+      if (clickStreak >= clickNudgeAt && !clickStreakNudged && lastStateChangeResult) {
+        clickStreakNudged = true;
+        const nudge = `FIGYELEM: ${clickStreak} kattintás ugyanezen az oldalon, gépelés/navigáció nélkül — valószínűleg körbe-körbe kattintgatsz hasonló elemeken. ÁLLJ MEG és válts módot: (1) get_page_state — ha "modal" mező van, a modál GOMBJA kell (pl. kiválasztás/mentés/OK), ne újabb elem; (2) makacs widgetnél (média-kezelő, Chosen, CKEditor) használd a run_js-t a lap saját API-jával; (3) ha emberi lépés kell, request_human; (4) ha a cél már teljesült, done().`;
+        if (lastStateChangeResult.isError) lastStateChangeResult.result.error += " | " + nudge;
+        else lastStateChangeResult.result._note = ((lastStateChangeResult.result._note || "") + " " + nudge).trim();
+        onStep({ type: "thinking", text: `🔁 ${clickStreak} kattintás haladás nélkül → stratégiaváltásra szólítom fel a modellt` });
+      }
+
       // Kemény leállítás: ne pörögjön a végtelenségig
+      if (clickStreak >= clickStopAt) {
+        finalAnswer = `⚠️ Úgy tűnik, beragadtam: ${clickStreak} kattintás ugyanazon az oldalon, érdemi előrelépés (gépelés, navigáció, mentés) nélkül. Leállítottam, hogy ne égjen tovább. Valószínűleg egy bonyolult felület (pl. modál vagy média-kezelő) állította meg — nézd meg a run-logot, vagy vedd fel kézzel rutinként a működő lépéseket.`;
+        break;
+      }
       if (repeatCount >= 4 || stateOnlyRounds >= 3 || waitTimeoutStreak >= 3) {
         finalAnswer = "⚠️ Úgy tűnik, beragadtam: " +
           (repeatCount >= 4
@@ -2185,7 +2216,7 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
       // Beragadásnál: ha a route aktív, EGYSZER erősebb (GUI-nehéz) fallback modellre váltunk.
       if (routeEnabled && OPT.route.fallbackOnStuck && !routedFallbackUsed &&
           OPT.route.fallback && OPT.route.fallback !== currentModel &&
-          (repeatCount >= 2 || stateOnlyRounds >= 2)) {
+          (repeatCount >= 2 || stateOnlyRounds >= 2 || clickStreak >= (OPT.clickStreakNudge || 12))) {
         routedFallbackUsed = true;
         currentModel = OPT.route.fallback; _agentModel = currentModel;
         onStep({ type: "thinking", text: `⚙️ Nincs látható haladás → erősebb fallback modellre váltok: ${currentModel}` });
@@ -2700,6 +2731,7 @@ async function executeAgentTool(name, input, tabId) {
         });
       } catch (e) {}
       const subFrames = (allFramesResp?.results || []).filter((r) => r.frameId !== 0);
+      let subModal = null; // ha a modál egy iframe-ben nyílt (a top frame-ben nincs)
 
       for (const f of subFrames) {
         try {
@@ -2718,6 +2750,7 @@ async function executeAgentTool(name, input, tabId) {
               allElements.push(el);
             }
             startIndex += els.length;
+            if (st.modal && !subModal) subModal = { ...st.modal, frame_url: (st.url || "").slice(0, 80) };
             framesInfo.push({ frameId: f.frameId, url: st.url, isTop: false, elementCount: els.length });
           }
         } catch (e) { /* skip */ }
@@ -2730,6 +2763,7 @@ async function executeAgentTool(name, input, tabId) {
         elements: allElements,
         frames: framesInfo,
       };
+      if (topState.modal || subModal) mergedState.modal = topState.modal || subModal;
       mergedState.challenge = detectCloudflareChallenge(mergedState);
       // Pittyen, ha MOST bukkant fel egy kihívás (ne ismételten polling közben)
       if (mergedState.challenge && !_lastChallengeActive) beep(1);
@@ -3414,7 +3448,7 @@ function buildAnthropicToolResultBlock({ id, name, result, isError }) {
   if (name === "get_page_state") {
     const content = [];
     const state = result.state || {};
-    const compactState = { url: state.url, title: state.title, scroll: state.scroll, elements: state.elements };
+    const compactState = { url: state.url, title: state.title, scroll: state.scroll, ...(state.modal ? { modal: state.modal } : {}), elements: state.elements };
     content.push({ type: "text", text: "PAGE_STATE:\n" + JSON.stringify(compactState) });
     if (result.screenshotDataUrl) {
       const m = result.screenshotDataUrl.match(/^data:(.*?);base64,(.*)$/);
@@ -3665,7 +3699,7 @@ function openAIToolResultText({ name, result, isError }) {
   if (name === "get_page_state") {
     const s = result.state || {};
     return JSON.stringify({
-      url: s.url, title: s.title, scroll: s.scroll, elements: s.elements,
+      url: s.url, title: s.title, scroll: s.scroll, ...(s.modal ? { modal: s.modal } : {}), elements: s.elements,
       note: result.screenshotDataUrl ? "(screenshot a következő user üzenetben)" : undefined,
     });
   }
@@ -3773,7 +3807,7 @@ function geminiToolResultResponse({ name, result, isError }) {
   if (isError) return { error: result.error || "ismeretlen hiba" };
   if (name === "get_page_state") {
     const s = result.state || {};
-    return { url: s.url, title: s.title, scroll: s.scroll, elements: s.elements };
+    return { url: s.url, title: s.title, scroll: s.scroll, ...(s.modal ? { modal: s.modal } : {}), elements: s.elements };
   }
   // Gemini elvárja, hogy a response objektum legyen
   if (typeof result === "string") return { text: result };
