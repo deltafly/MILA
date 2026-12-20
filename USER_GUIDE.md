@@ -17,7 +17,7 @@ If a page shows a Cloudflare check, the agent handles it automatically. For the 
 
 ## Simple and Advanced view
 
-The extension starts in **Simple view** by default: the model picker shows only three free, agent-ready models — **Gemini 2.5 Flash**, **Gemini 3.5 Flash** and **Groq Llama 4 Scout** (vision + tool). All other providers/models are hidden to avoid clutter. Use the button at the right of the model bar to switch to **Advanced** view, where every provider and model is available.
+The extension starts in **Simple view** by default: the model picker shows only free-tier, agent-ready models — **Gemini 3.5 Flash-Lite**, **Gemini 3.1 Flash-Lite**, **Groq Qwen 3.8 27B** (vision + tool) and the **OpenRouter Free router**. All other providers/models are hidden to avoid clutter. Use the button at the right of the model bar to switch to **Advanced** view, where every provider and model is available.
 
 **First run (onboarding):** if you have no API key yet, a guided panel helps you: pick Gemini or Groq, open the keys page via the link, create a free key, paste it, and you're set.
 
@@ -57,7 +57,7 @@ Eight providers + a custom endpoint. You supply the key; several can be configur
 | **DeepSeek** | ❌ Paid (but cheap) | ✅ | ✅ | ❌ | ❌ |
 | **Custom endpoint** (LM Studio / Ollama) | ✅ Local = free | ✅ | model-dependent | model-dependent | ❌ |
 
-> **Tip to get started:** both **Gemini 2.5 Flash** and **Groq** are free and support agent mode. Flash 2.5 works well for agent tasks — a good entry point at no cost.
+> **Tip to get started:** **Gemini Flash-Lite**, **Groq** and the **OpenRouter Free router** all start on a free tier and support agent mode. For more reliability at pennies: **Claude Haiku 5.5** ($0.10/$0.50 per M tokens) or **GLM 5.3 Flash** on OpenRouter.
 
 ---
 

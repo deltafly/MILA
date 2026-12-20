@@ -17,7 +17,7 @@ Ha egy oldal Cloudflare-ellenőrzést kér, az agent automatikusan kezeli. A mag
 
 ## Egyszerű és Haladó nézet
 
-A bővítmény alapból **Egyszerű nézetben** indul: a modellválasztóban csak három ingyenes, agent-képes modell jelenik meg — **Gemini 2.5 Flash**, **Gemini 3.5 Flash** és **Groq Llama 4 Scout** (vision + tool). A többi szolgáltató/modell nem látszik, hogy ne legyen zavaró. A model-bar jobb szélén lévő gombbal bármikor **Haladó** nézetre válthatsz, ahol minden szolgáltató és modell elérhető.
+A bővítmény alapból **Egyszerű nézetben** indul: a modellválasztóban csak ingyenes tierrel induló, agent-képes modellek jelennek meg — **Gemini 3.5 Flash-Lite**, **Gemini 3.1 Flash-Lite**, **Groq Qwen 3.8 27B** (vision + tool) és az **OpenRouter Free router**. A többi szolgáltató/modell nem látszik, hogy ne legyen zavaró. A model-bar jobb szélén lévő gombbal bármikor **Haladó** nézetre válthatsz, ahol minden szolgáltató és modell elérhető.
 
 **Első indítás (onboarding):** ha még nincs API-kulcsod, egy vezetett panel segít: válassz Gemini vagy Groq szolgáltatót, nyisd meg a kulcs-oldalt a linkkel, hozz létre egy ingyenes kulcsot, illeszd be, és kész.
 
@@ -57,7 +57,7 @@ Nyolc szolgáltató + saját végpont. A kulcsot te add meg; több is beállíth
 | **DeepSeek** | ❌ Fizetős (de olcsó) | ✅ | ✅ | ❌ | ❌ |
 | **Saját végpont** (LM Studio / Ollama) | ✅ Helyi = ingyen | ✅ | modellfüggő | modellfüggő | ❌ |
 
-> **Tipp kezdéshez:** a **Gemini 2.5 Flash** és a **Groq** is ingyenes és támogatja az agent-módot. A Flash 2.5 jól bevált az agent-feladatokhoz — jó belépő költség nélkül.
+> **Tipp kezdéshez:** a **Gemini Flash-Lite**, a **Groq** és az **OpenRouter Free router** ingyenes tierrel indul, és támogatja az agent-módot. Ha fillérekért megbízhatóbbat szeretnél: **Claude Haiku 5.5** ($0,10/$0,50 per M token) vagy OpenRouteren a **GLM 5.3 Flash**.
 
 ---
 

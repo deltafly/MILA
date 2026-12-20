@@ -85,15 +85,15 @@
 
       <label><span data-i18n="optKeyGroq">Groq API key</span>
         <input type="password" id="key-groq" placeholder="gsk_..." autocomplete="off" />
-        <small><a href="https://console.groq.com/keys" target="_blank">console.groq.com/keys</a> – Agent módhoz: llama-3.3-70b-versatile</small></label>
+        <small><a href="https://console.groq.com/keys" target="_blank">console.groq.com/keys</a> – Agent: qwen/qwen3.8-27b (vision+tool) vagy openai/gpt-oss-120b (text)</small></label>
 
       <label><span data-i18n="optKeyXai">xAI Grok API key</span>
         <input type="password" id="key-xai" placeholder="xai-..." autocomplete="off" />
-        <small><a href="https://console.x.ai/" target="_blank">console.x.ai</a> – Agent: grok-2-1212+ (tool use). Vision: grok-2-vision</small></label>
+        <small><a href="https://console.x.ai/" target="_blank">console.x.ai</a> – Agent: grok-4.3 (olcsó, vision+tool) vagy grok-4.7</small></label>
 
       <label><span data-i18n="optKeyDeepseek">DeepSeek API key</span>
         <input type="password" id="key-deepseek" placeholder="sk-..." autocomplete="off" />
-        <small><a href="https://platform.deepseek.com/api_keys" target="_blank">platform.deepseek.com/api_keys</a> – Agent: deepseek-chat (a deepseek-reasoner NEM támogat tool use-t)</small></label>
+        <small><a href="https://platform.deepseek.com/api_keys" target="_blank">platform.deepseek.com/api_keys</a> – Agent: deepseek-flash (vision+tool) vagy deepseek-v4-pro (text)</small></label>
 
       <label><span data-i18n="optKeyOpenRouter">OpenRouter API key</span>
         <input type="password" id="key-openrouter" placeholder="sk-or-..." autocomplete="off" />
@@ -116,15 +116,15 @@
       <h2 data-i18n="optModelsHeader">Model lists</h2>
       <p class="hint" data-i18n="optModelsIntro">One model name per line. Leave empty to use the built-in list. The Fetch button queries the provider's API for available models (API key required).</p>
       <div class="model-list-row">
-        <label><span>Anthropic</span><textarea id="models-anthropic" rows="4" placeholder="claude-opus-4-5"></textarea></label>
+        <label><span>Anthropic</span><textarea id="models-anthropic" rows="4" placeholder="claude-haiku-5-5"></textarea></label>
         <button class="btn-fetch" data-provider="anthropic" data-i18n="optBtnFetch">Fetch</button>
       </div>
       <div class="model-list-row">
-        <label><span>OpenAI</span><textarea id="models-openai" rows="4" placeholder="gpt-4o"></textarea></label>
+        <label><span>OpenAI</span><textarea id="models-openai" rows="4" placeholder="gpt-5.6-luna"></textarea></label>
         <button class="btn-fetch" data-provider="openai" data-i18n="optBtnFetch">Fetch</button>
       </div>
       <div class="model-list-row">
-        <label><span>Google Gemini</span><textarea id="models-google" rows="4" placeholder="gemini-2.5-flash"></textarea></label>
+        <label><span>Google Gemini</span><textarea id="models-google" rows="4" placeholder="gemini-3.5-flash-lite"></textarea></label>
         <button class="btn-fetch" data-provider="google" data-i18n="optBtnFetch">Fetch</button>
       </div>
       <div class="model-list-row">
@@ -132,15 +132,15 @@
         <button class="btn-fetch" data-provider="groq" data-i18n="optBtnFetch">Fetch</button>
       </div>
       <div class="model-list-row">
-        <label><span>xAI Grok</span><textarea id="models-xai" rows="3" placeholder="grok-2-1212"></textarea></label>
+        <label><span>xAI Grok</span><textarea id="models-xai" rows="3" placeholder="grok-4.3"></textarea></label>
         <button class="btn-fetch" data-provider="xai" data-i18n="optBtnFetch">Fetch</button>
       </div>
       <div class="model-list-row">
-        <label><span>DeepSeek</span><textarea id="models-deepseek" rows="3" placeholder="deepseek-chat"></textarea></label>
+        <label><span>DeepSeek</span><textarea id="models-deepseek" rows="3" placeholder="deepseek-flash"></textarea></label>
         <button class="btn-fetch" data-provider="deepseek" data-i18n="optBtnFetch">Fetch</button>
       </div>
       <div class="model-list-row">
-        <label><span>OpenRouter</span><textarea id="models-openrouter" rows="4" placeholder="anthropic/claude-3.5-sonnet"></textarea></label>
+        <label><span>OpenRouter</span><textarea id="models-openrouter" rows="4" placeholder="anthropic/claude-haiku-5.5"></textarea></label>
         <button class="btn-fetch" data-provider="openrouter" data-i18n="optBtnFetch">Fetch</button>
       </div>
       <div class="model-list-row">

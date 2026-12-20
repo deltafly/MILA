@@ -27,31 +27,37 @@ const attachmentsEl = $("#attachments");
 const agentTargetInfo = $("#agentTargetInfo");
 const targetTitle = $("#targetTitle");
 
+// Frissítve 2026-12-20 — a hivatalos provider-oldalak + az OpenRouter élő /models katalógusa alapján.
+// Ez csak a KEZDŐ lista: Beállítások → „Modellek listázása" a provider élő listáját hozza,
+// az OpenRouter-katalógust (vision/ár) pedig a Mila naponta magától frissíti (lásd loadOpenRouterCatalog).
 const DEFAULT_MODELS = {
-  anthropic: ["claude-opus-4-5", "claude-sonnet-4-5", "claude-haiku-4-5", "claude-3-5-sonnet-latest"],
-  openai: ["gpt-4o", "gpt-4o-mini", "gpt-4.1"],
+  // Haiku 5.5: $0,10/$0,50 per M, vision+tool, 1M ctx → a legolcsóbb erős browser-agent-agy.
+  anthropic: ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2", "claude-haiku-4-5"],
+  openai: ["gpt-5.6-luna", "gpt-5.4-mini", "gpt-5.4-nano", "gpt-5.5"],
   google: [
-    "gemini-2.5-flash",
-    "gemini-2.5-pro",
-    "gemini-2.5-flash-lite",
-    "gemini-3-pro-preview",
-    "gemini-3-flash-preview",
+    "gemini-3.5-flash-lite",
+    "gemini-3.6-flash",
+    "gemini-3.8-flash",
+    "gemini-3.1-flash-lite",
     "gemini-3.1-pro-preview",
-    "gemini-3.1-flash-lite-preview",
   ],
-  groq: ["llama-3.3-70b-versatile", "qwen-2.5-32b", "llama-3.1-8b-instant"],
-  xai: ["grok-2-1212", "grok-2-vision-1212", "grok-beta"],
-  deepseek: ["deepseek-chat", "deepseek-reasoner"],
+  // qwen3.8-27b: vision + tool (preview); gpt-oss: text-only + tool (production).
+  groq: ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"],
+  xai: ["grok-4.3", "grok-4.7", "grok-4.20-0309-reasoning"],
+  // deepseek-flash = V4.1-Flash (vision + tool); deepseek-v4-pro = text-only reasoning.
+  deepseek: ["deepseek-flash", "deepseek-v4-pro"],
   openrouter: [
-    "z-ai/glm-4.6v",        // olcsó GLM vision (kép+szöveg+videó) + tool-calling → browser-agentnek ideális (lát is)
-    "z-ai/glm-5.2",         // erős, olcsó GLM reasoning-agy, 1M ctx, tool-calling — text-only → DOM-first
-    "qwen/qwen3-vl-235b",
-    "google/gemini-2.5-flash",
-    "anthropic/claude-3.5-sonnet",
-    "openai/gpt-4o",
-    "meta-llama/llama-3.3-70b-instruct:free",
-    "deepseek/deepseek-chat:free",
-    "nousresearch/hermes-4-70b",
+    "anthropic/claude-haiku-5.5", // $0,10/$0,50, vision+tool — megbízható és olcsó
+    "z-ai/glm-5.3-flash",         // $0,042/$0,184, vision+tool — a legolcsóbb látó GLM
+    "deepseek/deepseek-v4.1-flash", // ~$0,05/$0,48, vision+tool
+    "openai/gpt-5.6-luna",        // $0,20/$1,20, vision+tool
+    "google/gemini-3.5-flash-lite",
+    "z-ai/glm-4.6v",              // olcsó GLM vision (kép+szöveg+videó) + tool-calling
+    "z-ai/glm-5.2",               // GLM reasoning-agy, text-only → DOM-first
+    "qwen/qwen3.5-35b-a3b",
+    "openrouter/free",            // OpenRouter ingyenes router: a kéréshez (kép/tool) illő free modellt választ
+    "google/gemma-4-31b-it:free",
+    "nvidia/nemotron-3.5-super-vl:free",
   ],
   custom: ["custom-model"],
 };
@@ -62,9 +68,11 @@ let mode = "chat"; // "chat" vagy "agent"
 // Egyszerű nézet engedélyezett modelljei (ingyenes + agent-képes: vision + tool).
 // Az egyszerű user CSAK ezeket látja; a többi modell nem jelenik meg.
 const SIMPLE_MODELS = [
-  { provider: "google", model: "gemini-2.5-flash", label: "Gemini 2.5 Flash · ingyenes" },
-  { provider: "google", model: "gemini-3.5-flash", label: "Gemini 3.5 Flash · ingyenes" },
-  { provider: "groq", model: "meta-llama/llama-4-scout-17b-16e-instruct", label: "Groq Llama 4 Scout · ingyenes (vision+tool)" },
+  // (2026-12: a gemini-2.5-flash deprecated, a Groq Llama 4 Scout megszűnt → lecserélve.)
+  { provider: "google", model: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite · ingyenes tier" },
+  { provider: "google", model: "gemini-3.1-flash-lite", label: "Gemini 3.1 Flash-Lite · ingyenes tier" },
+  { provider: "groq", model: "qwen/qwen3.8-27b", label: "Groq Qwen 3.8 27B · ingyenes tier (vision+tool)" },
+  { provider: "openrouter", model: "openrouter/free", label: "OpenRouter Free router · ingyenes (vision+tool)" },
 ];
 let uiMode = "simple"; // "simple" | "advanced"
 let silentMode = false; // csendes mód: csak a végeredmény látszik, a lépések nem
@@ -123,7 +131,17 @@ const OPT = {
       "gemini-2.5-flash-lite": { in: 0.10, out: 0.40 },
       "glm-4.6v": { in: 0.30, out: 0.90 },   // olcsó GLM vision (OpenRouter, 2026-06)
       "glm-4.5v": { in: 0.60, out: 1.80 },
-      "glm-5.2": { in: 0.94, out: 3.00 },    // GLM reasoning-agy
+      "glm-5.2": { in: 0.62, out: 2.42 },    // GLM reasoning-agy (OpenRouter, 2026-12)
+      "glm-5.3-flash": { in: 0.042, out: 0.184 },
+      "claude-haiku-5": { in: 0.10, out: 0.50 },
+      "claude-sonnet-5": { in: 2.00, out: 10.00 },
+      "claude-opus-5": { in: 4.00, out: 20.00 },
+      "claude-fable-5": { in: 8.00, out: 40.00 },
+      "gpt-5.6-luna": { in: 0.20, out: 1.20 },
+      "v4.1-flash": { in: 0.05, out: 0.48 },
+      "deepseek-flash": { in: 0.30, out: 1.20 }, // DeepSeek direkt, csúcsidős ár (off-peak a fele)
+      ":free": { in: 0, out: 0 },
+      "openrouter/free": { in: 0, out: 0 },
       "_default": { in: 0.20, out: 0.80 },
     },
   },
@@ -167,6 +185,7 @@ function isPro() {
 }
 
 // A settings.opt alkalmazása az OPT-ra (init + options-változáskor → élő hatás).
+let _userPricing = {}; // settings.opt.creditFek.pricing (kulcs: model-ID substring)
 function applyOptFromSettings() {
   if (settings.opt && typeof settings.opt === "object") {
     const { route, creditFek, ...rest } = settings.opt;
@@ -174,7 +193,11 @@ function applyOptFromSettings() {
     if (route && typeof route === "object") Object.assign(OPT.route, route);
     if (creditFek && typeof creditFek === "object") {
       Object.assign(OPT.creditFek, creditFek);
-      if (creditFek.pricing) Object.assign(OPT.creditFek.pricing, creditFek.pricing);
+      if (creditFek.pricing) {
+        Object.assign(OPT.creditFek.pricing, creditFek.pricing);
+        _userPricing = { ...creditFek.pricing }; // a user kifejezett árai elsőbbséget kapnak a katalógussal szemben
+        delete _userPricing._default;
+      }
     }
   }
 }
@@ -677,6 +700,10 @@ async function init() {
   uiMode = settings.uiMode === "advanced" ? "advanced" : "simple";
   silentMode = !!settings.silentMode;
   applyOptFromSettings();
+  // OpenRouter élő katalógus (vision/ár) — nem blokkol; ha megjött, frissítjük a 👁/📝 jelölést.
+  loadOpenRouterCatalog().then(() => {
+    if (providerSelect.value === "openrouter") populateModels("openrouter");
+  });
   if (silentToggle) silentToggle.checked = silentMode;
   try { if (typeof pdfjsLib !== "undefined") pdfjsLib.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL("lib/pdf.worker.min.js"); } catch (e) {}
   planMode = !!settings.planMode;
@@ -1006,8 +1033,9 @@ function renderOnboarding() {
   const keyLinks = {
     google: "https://aistudio.google.com/apikey",
     groq: "https://console.groq.com/keys",
+    openrouter: "https://openrouter.ai/settings/keys",
   };
-  const provLabel = { google: "Google Gemini", groq: "Groq" };
+  const provLabel = { google: "Google Gemini", groq: "Groq", openrouter: "OpenRouter" };
   chatEl.innerHTML = `
     <div class="onboarding">
       <h2>${L("Üdv! 👋 Két perc az egész", "Welcome! 👋 Two-minute setup")}</h2>
@@ -1018,6 +1046,7 @@ function renderOnboarding() {
       <div class="onb-providers">
         <button class="onb-prov" data-prov="google">${L("Google Gemini · ingyenes", "Google Gemini · free")}</button>
         <button class="onb-prov" data-prov="groq">${L("Groq · ingyenes", "Groq · free")}</button>
+        <button class="onb-prov" data-prov="openrouter">${L("OpenRouter · ingyenes modellek", "OpenRouter · free models")}</button>
       </div>
       <div class="onb-step hidden" id="onbStep">
         <p class="onb-howto" id="onbHowto"></p>
@@ -1955,6 +1984,10 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
       // Parse-olt válasz
       const parsed = adapter.parseResponse(response);
       const { textContent, toolCalls, rawAssistantMessage } = parsed;
+      if (parsed.refusal && !toolCalls.length) {
+        finalAnswer = textContent;
+        break;
+      }
 
       if (textContent && textContent.trim()) {
         onStep({ type: "thinking", text: textContent });
@@ -2449,8 +2482,16 @@ async function addCredit(ft, inTok, outTok) {
 function estimateCostFt(model, inTok, outTok) {
   const p = OPT.creditFek.pricing || {};
   const m = (model || "").toLowerCase();
-  const key = Object.keys(p).find((k) => k !== "_default" && m.includes(k)) || "_default";
-  const price = p[key] || { in: 0.2, out: 0.8 };
+  // Sorrend: a user saját ár-felülírása → az OpenRouter élő katalógusa (pontos ID) → a beépített táblázat.
+  const userKey = Object.keys(_userPricing).find((k) => m.includes(k));
+  const cat = !userKey && _orCatalog && _orCatalog[m];
+  let price;
+  if (userKey) price = _userPricing[userKey];
+  else if (cat && cat.in != null && cat.out != null) price = { in: cat.in, out: cat.out };
+  else {
+    const key = Object.keys(p).find((k) => k !== "_default" && m.includes(k)) || "_default";
+    price = p[key] || { in: 0.2, out: 0.8 };
+  }
   const usd = ((inTok || 0) * price.in + (outTok || 0) * price.out) / 1e6;
   return usd * (OPT.creditFek.usdHuf || 305);
 }
@@ -3186,17 +3227,64 @@ let _bgHintShown = false; // a Free háttérfutás-figyelmeztetés egyszer jelen
 // — az hibát adna / tokent pazarolna.) Név- és provider-minták alapján, óvatos default.
 function modelSupportsVision(provider, model) {
   const m = (model || "").toLowerCase();
+  // 1) ÉLŐ forrás: az OpenRouter-katalógus input_modalities mezője (napi frissítés) — ez nem avul el.
+  const cat = openRouterCatalogEntry(provider, m);
+  if (cat) return cat.vis;
+  // 2) Névminták (közvetlen providerek / katalógus nélkül). Előbb a vision-jelek, aztán a text-jelek.
   const visionMark = ["vision", "-vl", "vl-", "llava", "pixtral", "scout", "maverick",
     "gpt-4o", "gpt-4.1", "gpt-4-turbo", "gpt-4-vision", "gpt-5", "o1", "o3", "o4",
-    "gemini", "claude", "grok-2-vision", "grok-3", "grok-4"];
+    "gemini", "gemma-4", "claude", "grok-2-vision", "grok-3", "grok-4",
+    "kimi-k", "muse-spark", "qwen3.5", "qwen3.6", "qwen3.8",
+    "deepseek-flash", "v4.1-flash", "flash-vision", "glm-5.3-flash", "glm-5.4", "omni"];
   if (visionMark.some((s) => m.includes(s))) return true;
+  if (m === "openrouter/free" || m === "openrouter/auto") return true; // a router képes modellt választ, ha kép van
   if (provider === "anthropic" || provider === "google") return true; // multimodális családok
-  // GLM: csak a "v" utótagos variáns vision (glm-4.5v / glm-4.6v / glm-5v…), a sima glm-5.2 NEM.
+  // GLM: a "v" utótagos variáns vision (glm-4.5v / glm-4.6v / glm-5v…), a sima glm-5.2 NEM.
   if (m.includes("glm")) return /glm-[\d.]+v/.test(m);
-  const textMark = ["hermes", "deepseek", "mixtral", "gemma", "llama-3", "llama3", "grok-beta"];
+  const textMark = ["hermes", "deepseek", "mixtral", "gemma", "llama-3", "llama3", "grok-beta", "gpt-oss"];
   if (textMark.some((s) => m.includes(s))) return false;
-  if (m.includes("qwen")) return m.includes("vl"); // qwen: csak a -vl variáns vision
+  if (m.includes("qwen")) return m.includes("vl"); // régebbi qwen: csak a -vl variáns vision
   return false; // ismeretlen (pl. local/custom): óvatos — ne küldjünk képet
+}
+
+// ---------- OPENROUTER ÉLŐ KATALÓGUS ----------
+// A https://openrouter.ai/api/v1/models nyilvános (kulcs nélkül), és modellenként megadja a
+// bemeneti modalitást (kép?), a tool-támogatást és az árat. Naponta egyszer frissítjük, cache a
+// storage-ban. Ebből jön a 👁/📝 jelölés és a kredit-fék ára → a beégetett listák nem avulnak el.
+let _orCatalog = null; // { id: { vis, tools, in, out } }  (ár: $/M token)
+const OR_CATALOG_TTL_MS = 24 * 3600 * 1000;
+async function loadOpenRouterCatalog(force) {
+  try {
+    const d = await chrome.storage.local.get("orCatalog");
+    const c = d.orCatalog;
+    if (c && c.models) _orCatalog = c.models;
+    if (!force && c && c.ts && Date.now() - c.ts < OR_CATALOG_TTL_MS) return _orCatalog;
+    const res = await fetch("https://openrouter.ai/api/v1/models");
+    if (!res.ok) return _orCatalog;
+    const j = await res.json();
+    const models = {};
+    for (const x of (j.data || [])) {
+      const mods = (x.architecture && x.architecture.input_modalities) || [];
+      const pr = x.pricing || {};
+      const pin = parseFloat(pr.prompt), pout = parseFloat(pr.completion);
+      models[(x.id || "").toLowerCase()] = {
+        vis: mods.includes("image"),
+        tools: (x.supported_parameters || []).includes("tools"),
+        // negatív ár = dinamikus (router) → nincs fix ár
+        in: pin >= 0 ? pin * 1e6 : null,
+        out: pout >= 0 ? pout * 1e6 : null,
+      };
+    }
+    if (Object.keys(models).length) {
+      _orCatalog = models;
+      await chrome.storage.local.set({ orCatalog: { ts: Date.now(), models } });
+    }
+  } catch (e) { /* offline / blokkolt: marad a cache és a névminta */ }
+  return _orCatalog;
+}
+function openRouterCatalogEntry(provider, modelLower) {
+  if (!_orCatalog || provider !== "openrouter") return null;
+  return _orCatalog[modelLower] || null;
 }
 
 function getAgentAdapter(provider) {
@@ -3216,21 +3304,36 @@ const ANTHROPIC_ADAPTER = {
     return [{ role: "user", content }];
   },
   async call({ model, apiKey, system, messages, tools, signal }) {
-    const body = { model, max_tokens: 4096, messages };
-    if (system) body.system = system;
-    if (tools) body.tools = tools;
-    const res = await fetchRetry("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
+    // max_tokens 16000: az 5-ös Claude-ok mindig gondolkodnak, és a gondolkodás is ebből fogy.
+    const base = { model, max_tokens: 16000, messages };
+    if (system) base.system = system;
+    if (tools) base.tools = tools;
+    const extras = anthropicModelExtras(model);
+    const send = async (useExtras) => {
+      const body = useExtras ? { ...base, ...extras.body } : base;
+      const headers = {
         "Content-Type": "application/json",
         "x-api-key": apiKey,
         "anthropic-version": "2023-06-01",
         "anthropic-dangerous-direct-browser-access": "true",
-      },
-      body: JSON.stringify(body),
-      signal,
-    }, { label: "Anthropic" });
-    return await res.json();
+      };
+      if (useExtras && extras.betas.length) headers["anthropic-beta"] = extras.betas.join(",");
+      const res = await fetchRetry("https://api.anthropic.com/v1/messages", {
+        method: "POST", headers, body: JSON.stringify(body), signal,
+      }, { label: "Anthropic" });
+      return await res.json();
+    };
+    if (!extras.betas.length) return await send(false);
+    try {
+      return await send(true);
+    } catch (e) {
+      // Ha a béta-mezőket (block_binding / fallbacks) az adott fiók/endpoint nem fogadja, egyszer nélkülük próbáljuk.
+      if (e.status === 400 && /block_binding|fallbacks|anthropic-beta|Extra inputs/i.test(e.message || "")) {
+        console.warn("[agent] Anthropic béta-mezők elutasítva → újrapróbálom nélkülük:", e.message);
+        return await send(false);
+      }
+      throw e;
+    }
   },
   parseResponse(response) {
     let textContent = "";
@@ -3241,10 +3344,22 @@ const ANTHROPIC_ADAPTER = {
       else if (block.type === "tool_use") {
         toolCalls.push({ id: block.id, name: block.name, input: block.input || {} });
       }
+      // thinking-blokkok: nem mutatjuk, de a rawAssistantMessage-ben VÁLTOZATLANUL visszamennek.
+    }
+    // A Claude biztonsági osztályozója elutasíthatja a kérést (HTTP 200, stop_reason: "refusal").
+    // Ilyenkor nincs mit nudge-olni: a futás tiszta üzenettel álljon le.
+    const refusal = response.stop_reason === "refusal";
+    if (refusal && !textContent.trim()) {
+      const cat = response.stop_details && response.stop_details.category;
+      textContent = L(
+        `⛔ A modell elutasította ezt a lépést${cat ? ` (kategória: ${cat})` : ""}. Fogalmazd át a feladatot, vagy válassz másik modellt.`,
+        `⛔ The model declined this step${cat ? ` (category: ${cat})` : ""}. Rephrase the task or pick another model.`
+      );
     }
     return {
       textContent,
       toolCalls,
+      refusal,
       rawAssistantMessage: { role: "assistant", content },
     };
   },
@@ -3273,6 +3388,24 @@ const ANTHROPIC_ADAPTER = {
     return u ? { in: u.input_tokens || 0, out: u.output_tokens || 0 } : null;
   },
 };
+
+// Az 5-ös Claude-családnál két API-sajátosság kezelése (forrás: Anthropic migrációs útmutató, 2026-11):
+//  1) A thinking-blokkok a beszélgetés-előzményhez kötöttek ("history-editing check"). A Mila takarékossági
+//     okból utólag nyírja a régi screenshotokat/elemlistákat → ez megsértené az ellenőrzést (400 lehet).
+//     "drop_block": a sérült régi gondolkodás-blokkokat az API csendben eldobja, a futás megy tovább.
+//  2) Szerveroldali fallback: ha az osztályozó egy kérést elutasít, az API maga próbálja egy másik modellel.
+function anthropicModelExtras(model) {
+  const m = (model || "").toLowerCase();
+  const out = { body: {}, betas: [] };
+  if (!/claude-(opus|sonnet|haiku|fable|mythos)-5/.test(m)) return out; // régebbi modellek: változatlan kérés
+  out.body.thinking = { type: "adaptive", block_binding: { prefix_mismatch_behavior: "drop_block" } };
+  out.betas.push("thinking-binding-controls-2026-08-01");
+  if (/claude-(opus-5|sonnet-5-5|fable-5)/.test(m)) {
+    out.body.fallbacks = "default";
+    out.betas.push("server-side-fallback-2026-07-01");
+  }
+  return out;
+}
 
 function buildAnthropicToolResultBlock({ id, name, result, isError }) {
   if (isError) {
@@ -3726,7 +3859,7 @@ async function streamAnthropicChat({ model, apiKey, messages, systemPrompt, onCh
   }));
 
   const body = {
-    model, max_tokens: 4096, stream: true,
+    model, max_tokens: 16000, stream: true,
     messages: apiMessages,
   };
   if (systemPrompt) body.system = systemPrompt;
