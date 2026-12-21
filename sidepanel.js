@@ -174,15 +174,19 @@ function isDestructiveText(text) {
 // Kétnyelvű szöveg-helper (nem kell minden új stringhez messages.json kulcs)
 function L(hu, en) {
   try {
-    return (chrome.i18n.getUILanguage() || "en").toLowerCase().startsWith("hu") ? hu : en;
+    return isHuUI() ? hu : en;
   } catch (e) { return en; }
 }
 
 // Az agent kommunikációs nyelve (a system prompthoz) — a UI-nyelvet követi, mint az L().
 // Magyar böngésző → magyar Mila; minden más → angol (a globális terjedéshez).
 function isHuUI() {
-  try { return (chrome.i18n.getUILanguage() || "en").toLowerCase().startsWith("hu"); }
-  catch (e) { return false; }
+  // Az a nyelv számít, amelyen a bővítmény szövegei TÉNYLEG megjelennek (@@ui_locale) — a
+  // getUILanguage() egyes rendszereken (pl. Linux) eltérhet tőle.
+  try {
+    const loc = chrome.i18n.getMessage("@@ui_locale") || chrome.i18n.getUILanguage() || "en";
+    return loc.toLowerCase().startsWith("hu");
+  } catch (e) { return false; }
 }
 
 // EGYETLEN TIER (2026-06-12): nincs Free/Pro split — MINDEN felszabadítva (890 Ft/hó).
@@ -4146,7 +4150,7 @@ function addMsgActions(el, text) {
       const synth = window.speechSynthesis; if (!synth) return;
       if (synth.speaking) { synth.cancel(); return; }
       const u = new SpeechSynthesisUtterance(String(text).replace(/[#*`>_~]/g, " ").slice(0, 4000));
-      u.lang = (chrome.i18n.getUILanguage() || "en").toLowerCase().startsWith("hu") ? "hu-HU" : "en-US";
+      u.lang = isHuUI() ? "hu-HU" : "en-US";
       synth.speak(u);
     } catch (e) {}
   });
