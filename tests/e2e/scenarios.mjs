@@ -43,6 +43,7 @@ export async function routineBulkCheck({ page, panel, base, requests, expect }, 
     [`${base}/bulk.html?sku=A3`, "\"Oak table; large\"", "120000"],
   ];
   if (variantRow) rows.push([`${base}/bulk.html?sku=A4&v=2`, "Brass lamp", "30000"]);
+  else rows.push([`${base}/bulk.html?sku=A4&err=1`, "Refused lamp", "1"]); // the page refuses the save: the check must catch it
   const csv = rows.map((r) => r.join(";")).join("\r\n");
   await panel.evaluate(`(async () => {
     const r = (await getRoutines())[0];
@@ -72,8 +73,10 @@ export async function routineBulkCheck({ page, panel, base, requests, expect }, 
     try { (await import("node:fs")).writeFileSync(new URL("./live-logs/bulk-chat.txt", import.meta.url), chat); } catch (e) {}
   } else {
     expect(requests.length === callsBefore, `bulk run made no model calls (made ${requests.length - callsBefore})`);
+    expect(/\(2 (checked|ellenőrizve)\)/.test(report), `report counts 2 checked rows: ${report.replace(/\s+/g, " ").slice(0, 160)}`);
+    expect(/1 (got stuck|elakadt)/.test(report) && /price is required/.test(report), "the refused save is reported as stuck with the page's error");
   }
-  expect(saves.length === rows.length - 1, `one save per row (got ${saves.length}): ${report.replace(/\s+/g, " ").slice(0, 200)}`);
+  expect(saves.length === rows.length - (variantRow ? 1 : 2), `one save per row (got ${saves.length}): ${report.replace(/\s+/g, " ").slice(0, 200)}`);
 }
 
 export const scenarios = [
@@ -437,6 +440,24 @@ export const scenarios = [
       expect(sk.ids.length === 4, `4 built-in webshop skills load (got ${JSON.stringify(sk.ids)})`);
       expect(sk.sr.includes("builtin-shoprenter") && sk.sr.length === 1, `a Shoprenter admin URL picks only the Shoprenter skill (got ${JSON.stringify(sk.sr)})`);
       expect(sk.mcos, "an MCOS admin URL puts the MCOS notes into the prompt");
+      const tpl = await panel.evaluate(`(async () => {
+        const all = await loadBuiltinTemplates();
+        const t = all.find((x) => x.id === "sr-price");
+        const p = useTemplate(t);
+        await new Promise((r) => setTimeout(r, 200));
+        const box = [...document.querySelectorAll(".tpl-form")].pop();
+        const ins = box ? [...box.querySelectorAll("input[data-k]")] : [];
+        ins[0].value = "SKU-42"; ins[1].value = "9990";
+        box.querySelector('[data-act="ok"]').click();
+        await p;
+        await openPromptsPanel();
+        const heads = [...document.querySelectorAll("#promptsList .tpl-head")].map((h) => h.textContent);
+        document.getElementById("promptsPanel").classList.add("hidden");
+        return { n: all.length, fields: ins.length, input: inputEl.value, mode, heads };
+      })()`);
+      expect(tpl.n >= 10 && tpl.fields === 2, `templates load and ask for 2 values (got ${JSON.stringify({ n: tpl.n, f: tpl.fields })})`);
+      expect(/SKU-42/.test(tpl.input) && /9990/.test(tpl.input) && !/\{\{/.test(tpl.input) && tpl.mode === "agent", `the filled task lands in the input in Agent mode (got ${tpl.input.slice(0, 80)} / ${tpl.mode})`);
+      expect(tpl.heads.length === 2, `panel shows "saved" and "any page" sections on a non-shop page (got ${JSON.stringify(tpl.heads)})`);
       expect((await page.evaluate(`document.getElementById("out").textContent`)) === "Saved: Arbor sofa", "the stronger model finished the task");
     },
   },
@@ -459,6 +480,63 @@ export const scenarios = [
       expect(/lean mode|takarékos|Takarékos/i.test(chatText), "switched to lean mode after the 413");
       expect(!/\b413\b/.test(chatText), "no raw 413 error in the chat");
       expect((await page.evaluate(`document.getElementById("out").textContent`)) === "Saved: Arbor sofa", "the task finished");
+    },
+  },
+  {
+    name: "MCP companion: Claude Code drives Mila (tools, site notes, routines), foreign origins are refused",
+    fixture: "form.html",
+    task: "Say hi.",
+    next() { return { tool: "done", args: { summary: "hi" } }; },
+    async check({ page, panel, expect, base }) {
+      const { spawn } = await import("node:child_process");
+      const http = await import("node:http");
+      const port = 18766 + Math.floor(Math.random() * 500);
+      const srv = spawn(process.execPath, [new URL("../../companion/server.js", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")], { env: { ...process.env, MILA_BRIDGE_PORT: String(port) }, stdio: ["pipe", "pipe", "pipe"] });
+      let buf = ""; const waiters = new Map();
+      srv.stdout.on("data", (d) => { buf += d; let k; while ((k = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, k); buf = buf.slice(k + 1); try { const m = JSON.parse(line); waiters.get(m.id)?.(m); } catch (e) {} } });
+      let seq = 0;
+      const rpc = (method, params) => new Promise((res, rej) => { const id = ++seq; waiters.set(id, res); srv.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n"); setTimeout(() => rej(new Error("rpc timeout " + method)), 60000); });
+      const status = (path, headers) => new Promise((res) => { const q = http.request({ host: "127.0.0.1", port, path, method: "GET", headers }, (r) => { res(r.statusCode); r.destroy(); }); q.on("error", () => res(0)); q.end(); });
+      let errLog = ""; srv.stderr.on("data", (d) => { errLog += d; });
+      try {
+        await sleepMs(600);
+        const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "claude-code", version: "test" } });
+        expect(init.result?.protocolVersion === "2025-06-18" && /get_site_notes/.test(init.result?.instructions || ""), "initialize answers with the client's protocol version and usage instructions");
+        const names = ((await rpc("tools/list", {})).result?.tools || []).map((t) => t.name);
+        expect(["get_page_state", "fill_form", "widget_set", "get_site_notes", "save_site_note", "list_routines", "run_routine", "save_routine"].every((n) => names.includes(n)), `tools/list has the new tools (got ${names.join(",")})`);
+        expect((await status("/bridge/events", { Origin: "https://evil.example", "Sec-Fetch-Site": "cross-site" })) === 403
+          && (await status("/bridge/events", { "Sec-Fetch-Site": "same-site" })) === 403, "a web page cannot subscribe to the bridge");
+        await panel.evaluate(`(async () => {
+          await chrome.storage.local.set({ routines: [{ id: "rt_mcp", name: "Rename product", startUrl: "${base}/form.html", matchUrl: "127.0.0.1", variables: [{ key: "name", label: "Product name", value: "Default" }], steps: [{ action: "type", locator: { id: "name" }, value: { var: "name" } }, { action: "click", locator: { id: "save" }, text: "Save" }], createdAt: Date.now(), updatedAt: Date.now(), version: 1, stats: {} }] });
+          settings.mcpBridgePort = ${port};
+          milaMcpBridge.connect();
+          for (let i = 0; i < 40 && !milaMcpBridge.isConnected(); i++) await new Promise((r) => setTimeout(r, 150));
+        })()`);
+        const conn = await panel.evaluate(`({ c: milaMcpBridge.isConnected(), port: settings.mcpBridgePort })`);
+        if (!conn.c) {
+          const dbg = await panel.evaluate(`(async () => { const out = {}; try { const r = await fetch("http://127.0.0.1:${port}/bridge/health"); out.health = r.status + " " + (await r.text()); } catch (e) { out.healthErr = e.message; }
+            await new Promise((res) => { const e = new EventSource("http://127.0.0.1:${port}/bridge/events"); e.onopen = () => { out.open = true; }; e.addEventListener("ready", () => { out.ready = true; e.close(); res(); }); e.onerror = () => { out.err = e.readyState; e.close(); res(); }; setTimeout(res, 3000); });
+            return out; })()`);
+          console.log("   bridge debug:", JSON.stringify(conn), JSON.stringify(dbg), errLog.slice(-400));
+        }
+        expect(conn.c, "the extension side panel connects to the bridge");
+        const fromPage = await page.evaluate(`new Promise((res) => { const e = new EventSource("http://127.0.0.1:${port}/bridge/events"); e.addEventListener("ready", () => { e.close(); res("connected"); }); e.onerror = () => { e.close(); res("refused"); }; setTimeout(() => res("timeout"), 4000); })`);
+        expect(fromPage === "refused", `an open web page cannot connect to the bridge (got ${fromPage})`);
+        expect(await panel.evaluate(`milaMcpBridge.isConnected()`), "the page's attempt did not take over the extension's connection");
+        const call = async (name, args) => { const r = await rpc("tools/call", { name, arguments: args || {} }); return { err: !!r.result?.isError, text: r.result?.content?.[0]?.text || "" }; };
+        const st = await call("get_page_state");
+        expect(!st.err && /Product name/.test(st.text), `get_page_state over MCP sees the page (got ${st.text.slice(0, 120)})`);
+        const lr = await call("list_routines");
+        expect(/Rename product/.test(lr.text) && /"default":"Default"/.test(lr.text), `list_routines returns the saved routine (got ${lr.text.slice(0, 160)})`);
+        const rr = await call("run_routine", { routine: "Rename product", values: { name: "Via MCP" } });
+        expect(!rr.err && /"ok":true/.test(rr.text) && /"checked":true/.test(rr.text), `run_routine replays and checks the save (got ${rr.text.slice(0, 200)})`);
+        const sn = await call("save_site_note", { notes: ["The Save button is labelled Save and shows Saved: <name>."] });
+        const gn = await call("get_site_notes");
+        expect(/Saved 1 note/.test(sn.text) && /labelled Save/.test(gn.text), `save_site_note writes and get_site_notes reads it back (got ${sn.text} / ${gn.text.slice(0, 100)})`);
+      } finally {
+        try { await panel.evaluate(`milaMcpBridge.disconnect()`); } catch (e) {}
+        srv.kill();
+      }
     },
   },
 ];

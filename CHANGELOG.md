@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.30.0 — Ellenőrzött mentés, feladat-sablonok, MCP Claude Code-hoz
+- **🟢 Ellenőrzött mentés a rutinoknál.** Az utolsó mentés-kattintás előtt pillanatkép a lap szövegéről; a végén új siker- vagy hibaüzenet keresése és a beírt mezők visszaolvasása, modellhívás nélkül. Az oldal hibaüzenete (pl. „kötelező”) elakadásnak számít. A tömeges riport „N ellenőrizve” számot mutat, az eredmény-CSV-ben új `mila_check` oszlop van; kézi, ütemezett és MCP-futásnál az üzenet és az előzmények is jelzik.
+- **🟢 Feladat-sablonok** (📋, a ✨ prompt-könyvtár helyén): oldalhoz illő kész feladatok Shoprenterhez, UNAS-hoz, WooCommerce-hez és MCOS-hoz (ár, készlet, leírás, rendelés-export), a saját promptok és általános feladatok; `{{változó}}` bekérése űrlapon, a feladat Agent módban az inputba kerül, a felhasználó indítja (`templates.json`).
+- **🟢 MCP-companion 0.2 Claude Code-hoz** (forrás a repóban: `companion/`): új eszközök `fill_form`, `widget_set`, `get_site_notes`, `save_site_note`, `list_routines`, `run_routine`; a kliens kérte protokollverzió; használati utasítás az initialize-ban. Automatikus csatlakozás és port a Beállításokban.
+- **🔒 Biztonsági javítás a helyi hídon:** eddig bármelyik megnyitott weboldal rácsatlakozhatott a 127.0.0.1-es hídra (CORS `*`), elvehette a tool-hívásokat és hamis eredményt küldhetett. Most a weboldal-kérések (`Origin` vagy `Sec-Fetch-Site` alapján) 403-at kapnak; teszt ellenőrzi egy valódi weboldalból is.
+- **Felület keskeny oldalsávban:** a rutinlistában a hosszú név nem vágódik 5 betűre (két sorban fér ki), az ütemezés jelölőnégyzetei a szövegük mellett vannak, a modellválasztó nem lóg ki.
+- **Tesztfuttató:** ha a böngésző menet közben összeomlott, a futtató eddig csendben, 0-s kóddal lépett ki (a CI-ben hamis zöld); most 3-as kóddal leáll és kiírja az okát. Ez magyarázza a 4.29-es „üres” tesztkört is.
+- Tesztek: MCP-forgatókönyv (companion indítása, initialize/tools/list, oldalállapot, rutinlista, rutin futtatása ellenőrzéssel, skill-jegyzet írása és olvasása, weboldal elutasítása), elutasított mentés a tömeges tesztben, sablon-kitöltés.
+
 ## 4.29.0 — Olcsó-először, webshop-skillek, rutin-előzmények
 - **🟢 Olcsó-először minden szolgáltatónál.** A futás a szolgáltató legolcsóbb, ismert árú modelljével indul, ha az legalább 3× olcsóbb a kiválasztottnál (és lát képet, ha a kiválasztott is). Elakadásnál, rate-limitnél vagy 14 modellhívás után a kiválasztott modell veszi át. Ismeretlen árú modellt nem választ. A token-mérleg mutatja a váltást. Eddig ez csak OpenRouteren, kézi beállítással ment. Kikapcsolható (Beállítások → Agent).
 - **🟢 Beépített webshop-skillek:** Shoprenter, UNAS, WordPress/WooCommerce, MCOS, a `skills/<név>/SKILL.md` fájlokban, gyakorlati tapasztalatból (navigációs címek, CKEditor/Chosen/TipTap mezők, mentés és sikerüzenet, adatvesztő csapdák). Csak olvashatók, kikapcsolhatók (Beállítások → Skillek). A skill Match mezője `|`-lel több URL-részletet is elfogad.

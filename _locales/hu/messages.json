@@ -609,7 +609,7 @@
     "message": "Beszélgetés exportálása (.md)"
   },
   "promptsTitle": {
-    "message": "Prompt-könyvtár"
+    "message": "Feladat-sablonok és mentett promptok"
   },
   "modelLabel": {
     "message": "Modell"
@@ -630,7 +630,7 @@
     "message": "📤 Export mind"
   },
   "promptsHeading": {
-    "message": "✨ Promptok"
+    "message": "📋 Feladat-sablonok"
   },
   "promptSaveCurrent": {
     "message": "➕ Aktuális mentése"
@@ -753,5 +753,17 @@
   },
   "optBuiltinSkills": {
     "message": "Beépített webshop-skillek (Shoprenter, UNAS, WooCommerce, MCOS admin)"
+  },
+  "optBridgeHeader": {
+    "message": "🔌 Mila vezérlése Claude Code-ból vagy Claude Desktopból"
+  },
+  "optBridgeIntro": {
+    "message": "Az MCP-companiont (<code>companion/server.js</code>, Node 18+) az MCP-kliensed indítja, utána az oldalsávban kapcsold be a 🔌 hidat. Claude Code: <code>claude mcp add mila -- node /útvonal/companion/server.js</code>"
+  },
+  "optMcpAuto": {
+    "message": "Automatikus csatlakozás, amíg az oldalsáv nyitva van"
+  },
+  "optMcpPort": {
+    "message": "Híd portja"
   }
 }

@@ -54,6 +54,8 @@ Start with Gemini Flash-Lite or Groq. When a task is too hard for a free model, 
 
 ## 4. Chat
 
+**📋 Task templates** (top bar) lists ready tasks for the site you are on (for example "Shoprenter: change a price"), your saved prompts and tasks for any page. Parts written as `{{name}}` are asked for in a small form, then the task lands in the input in Agent mode; you start it with Send. **➕ Save current** saves the input as your own prompt; it can contain `{{name}}` parts too.
+
 1. Pick the provider and model at the top.
 2. Attach files with 📎, by dragging them in or pasting from the clipboard (image, PDF, TXT, MD, CSV, JSON).
 3. 📄 adds the current page's text to the chat.
@@ -143,6 +145,7 @@ After a successful agent run a **💾 Save as routine** button appears. A saved 
   - No model is called unless you tick **AI fix when a step gets stuck**. Delete/send-like steps are skipped unless you allow them in the form.
   - **▶ Test run now** runs it the same way right away, without changing the schedule.
   - It only runs while Chrome is open. If Chrome was closed at the scheduled time, it catches up once at the next start (within 12 hours). The library shows the schedule and the last result.
+- **Checked saves:** before the last save click Mila snapshots the page text; after the run it looks for a new success or error message and reads the typed fields back. If the page reports an error (for example "the price is required"), the run counts as stuck; otherwise the message says whether the save was **checked**. In a bulk run the report and the result CSV (`mila_check` column) show which rows were checked.
 - **History:** **📜 History** in the library lists every manual, bulk, scheduled and test run (the last 300): when, whether it got through, where it stopped, how many AI calls it needed and roughly what they cost, plus a per-routine summary. **⬇ CSV** downloads it. A routine that got stuck twice or more in a row is marked with ⚠️ in the list and in the notification, because the page has probably changed and the routine needs re-recording.
 
 ## 7. Skills: knowledge for a specific site
@@ -246,7 +249,11 @@ Routines export separately from the 🔁 library.
 
 ## 10. Let Claude or another MCP client drive Mila
 
-`mila-mcp-companion.zip`, attached to the releases, is a small local server. When it runs (`node server.js`) and you turn on the 🔌 MCP bridge in the side panel, an MCP client (for example Claude Desktop or Claude Code) can work in your browser with Mila's tools. At the end of the session the `save_routine` tool saves the steps as a routine. Setup steps are in the README inside the companion folder.
+The MCP companion (`companion/` in the repo, `mila-mcp-companion.zip` with the releases) is a small local server. Your MCP client starts it; you turn on the 🔌 bridge in the side panel (or tick **Settings → 🤖 Agent → Connect automatically while the side panel is open**). Then the client works in your browser with Mila's tools.
+
+- **Claude Code:** `claude mcp add mila -- node C:\MILA\companion\server.js`. **Claude Desktop:** add the server in its config and restart it.
+- Besides the page tools (`get_page_state`, `fill_form`, `widget_set`…), the client gets Mila's saved knowledge: `get_site_notes` returns the skills for the current site, `save_site_note` adds a note to your skill, `list_routines` and `run_routine` run your saved routines without a model, with the save check. `save_routine` saves the session as a routine.
+- Web pages cannot connect to the local bridge. Details: `companion/README.md`.
 
 ## 11. Tips
 

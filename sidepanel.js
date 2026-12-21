@@ -1180,27 +1180,75 @@ function domainAllowed(url) {
 async function getPrompts() { const d = await chrome.storage.local.get("prompts"); return d.prompts || []; }
 async function savePromptObj(p) { const list = await getPrompts(); const i = list.findIndex((x) => x.id === p.id); if (i >= 0) list[i] = p; else list.push(p); await chrome.storage.local.set({ prompts: list }); }
 async function deletePromptObj(id) { const list = (await getPrompts()).filter((x) => x.id !== id); await chrome.storage.local.set({ prompts: list }); }
+// FELADAT-SABLONOK: a csomag templates.json-ja (oldalhoz kötött + bárhol használható) és a saját
+// mentett promptok egy listában. {{változó}} esetén előbb egy kis űrlap kéri az értékeket; a kész
+// feladat az inputba kerül Agent módban, és a felhasználó indítja (semmi nem fut magától).
+let _builtinTemplatesP = null;
+function loadBuiltinTemplates() {
+  if (!_builtinTemplatesP) _builtinTemplatesP = fetch(chrome.runtime.getURL("templates.json")).then((r) => r.json()).catch(() => []);
+  return _builtinTemplatesP;
+}
+const tplText = (x) => (x && typeof x === "object") ? (isHuUI() ? (x.hu || x.en || "") : (x.en || x.hu || "")) : String(x || "");
+function templateVars(text, declared) {
+  const keys = [...new Set([...String(text).matchAll(/\{\{([\w.-]+)\}\}/g)].map((m) => m[1]))];
+  return keys.map((k) => { const d = (declared || []).find((v) => v.key === k) || {}; return { key: k, label: tplText(d.label) || k, value: d.value || "" }; });
+}
+function askTemplateValues(title, vars) {
+  if (!vars.length) return Promise.resolve({});
+  return new Promise((resolve) => {
+    const wrap = document.createElement("div");
+    wrap.className = "msg system";
+    wrap.innerHTML = `<div class="rt-form tpl-form"><strong>📋 ${escapeHtml(title)}</strong>
+      ${vars.map((v) => `<label class="rt-var">${escapeHtml(v.label)}<input data-k="${escapeHtml(v.key)}" type="text" value="${escapeHtml(v.value)}" /></label>`).join("")}
+      <div class="rt-row"><button class="btn-primary" data-act="ok">${L("Feladat beírása", "Fill in the task")}</button><button class="btn-secondary" data-act="no">${L("Mégse", "Cancel")}</button></div></div>`;
+    chatEl.appendChild(wrap);
+    chatEl.scrollTop = chatEl.scrollHeight;
+    const first = wrap.querySelector("input"); if (first) first.focus();
+    const done = (val) => { wrap.remove(); resolve(val); };
+    wrap.querySelector('[data-act="no"]').addEventListener("click", () => done(null));
+    wrap.querySelector('[data-act="ok"]').addEventListener("click", () => {
+      const out = {}; wrap.querySelectorAll("input[data-k]").forEach((i) => { out[i.dataset.k] = i.value.trim(); }); done(out);
+    });
+    wrap.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); wrap.querySelector('[data-act="ok"]').click(); } });
+  });
+}
+async function useTemplate(t) {
+  const text = tplText(t.task || t.text);
+  const vals = await askTemplateValues(tplText(t.name) || t.title || "", templateVars(text, t.vars));
+  if (vals === null) return;
+  inputEl.value = text.replace(/\{\{([\w.-]+)\}\}/g, (m, k) => (vals[k] != null && vals[k] !== "" ? vals[k] : m));
+  if (t.agent !== false && typeof setMode === "function" && mode !== "agent") setMode("agent");
+  autoResize(); inputEl.focus();
+}
 async function openPromptsPanel() {
   const panel = document.getElementById("promptsPanel");
   const listEl = document.getElementById("promptsList");
   if (!panel || !listEl) return;
+  let url = "";
+  try { const r = await chrome.runtime.sendMessage({ type: "GET_ACTIVE_TAB" }); url = (r && r.ok && r.tab && r.tab.url) || ""; } catch (e) {}
+  const builtin = await loadBuiltinTemplates();
+  const here = builtin.filter((t) => t.match !== "*" && skillMatchesUrl(t.match, url));
+  const anywhere = builtin.filter((t) => t.match === "*");
   const prompts = await getPrompts();
   listEl.innerHTML = "";
+  const section = (title) => { const h = document.createElement("li"); h.className = "tpl-head"; h.textContent = title; listEl.appendChild(h); };
+  const item = (label, onClick, onDelete) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="history-title tpl-title">${escapeHtml(label)}</span>${onDelete ? `<button class="history-delete" title="${L("Törlés", "Delete")}">✕</button>` : ""}`;
+    li.addEventListener("click", (e) => { if (e.target.classList.contains("history-delete")) return; panel.classList.add("hidden"); onClick(); });
+    if (onDelete) li.querySelector(".history-delete").addEventListener("click", async (e) => { e.stopPropagation(); await onDelete(); openPromptsPanel(); });
+    listEl.appendChild(li);
+  };
+  if (here.length) { section(L("Ehhez az oldalhoz", "For this site")); here.forEach((t) => item("📋 " + tplText(t.name), () => useTemplate(t))); }
+  section(L("Saját mentett promptok", "My saved prompts"));
   if (!prompts.length) {
-    listEl.innerHTML = `<li class="empty-state">${L("Nincs mentett prompt. Írj az inputba, majd „Aktuális mentése”.", "No saved prompts. Type something, then 'Save current'.")}</li>`;
-  } else {
-    for (const p of prompts) {
-      const li = document.createElement("li");
-      li.innerHTML = `<span class="history-title">✨ ${escapeHtml(p.title)}</span><button class="history-delete" data-id="${p.id}" title="${L("Törlés", "Delete")}">✕</button>`;
-      li.addEventListener("click", (e) => {
-        if (e.target.classList.contains("history-delete")) return;
-        inputEl.value = p.text; autoResize(); inputEl.focus();
-        panel.classList.add("hidden");
-      });
-      li.querySelector(".history-delete").addEventListener("click", async (e) => { e.stopPropagation(); await deletePromptObj(p.id); openPromptsPanel(); });
-      listEl.appendChild(li);
-    }
+    const li = document.createElement("li"); li.className = "tpl-empty";
+    li.textContent = L("Még nincs. Írj az inputba, majd „Aktuális mentése”. A {{név}} formájú részeket használatkor bekéri.", "None yet. Type in the input, then 'Save current'. Parts like {{name}} are asked for when you use it.");
+    listEl.appendChild(li);
   }
+  for (const p of prompts) item("✨ " + p.title, () => useTemplate({ text: p.text, title: p.title, agent: false }), () => deletePromptObj(p.id));
+  section(L("Bármely oldalon", "On any page"));
+  anywhere.forEach((t) => item("📋 " + tplText(t.name), () => useTemplate(t)));
   panel.classList.remove("hidden");
 }
 async function saveCurrentPrompt() {

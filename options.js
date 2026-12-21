@@ -30,6 +30,8 @@ async function load() {
   setChk("optCap", o.capScreenshot !== false);
   setChk("optAssumeVision", !!o.assumeVision);
   setChk("optLearn", o.learnSkills !== false);
+  setChk("optMcpAuto", !!s.mcpAutoConnect);
+  setVal("optMcpPort", s.mcpBridgePort || "");
   setChk("optCheapFirst", o.cheapFirst !== false);
   setChk("optRouteEnabled", !!(o.route && o.route.enabled));
   setVal("optRoutePrimary", (o.route && o.route.primary) || "");
@@ -122,6 +124,8 @@ async function save() {
       return (name && url) ? { name, url, enabled: true } : null;
     }).filter(Boolean),
   };
+  settings.mcpAutoConnect = gChk("optMcpAuto");
+  { const port = parseInt(gVal("optMcpPort"), 10); if (port >= 1024 && port <= 65535) settings.mcpBridgePort = port; else delete settings.mcpBridgePort; }
   // Motor / optimalizálás (settings.opt) — a meglévő opt mezőket megőrizzük.
   const prevOpt = prev.opt || {};
   settings.opt = {

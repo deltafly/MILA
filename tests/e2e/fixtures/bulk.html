@@ -17,6 +17,7 @@
   document.write('<p id="out"></p>');
   const btn = document.getElementById(v2 ? "upd" : "save");
   btn.addEventListener("click", () => {
+    if (q.get("err") === "1") { document.getElementById("out").textContent = "Error: the price is required"; return; } // the save is refused
     const name = document.getElementById(v2 ? "ttl" : "name").value;
     const price = document.getElementById(v2 ? "amt" : "price").value;
     const saves = JSON.parse(localStorage.getItem("saves") || "[]");

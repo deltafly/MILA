@@ -79,9 +79,24 @@ def build(variant: str) -> Path:
     return out
 
 
+def build_companion():
+    """Az MCP-companion külön zipben (a release-hez): companion/server.js + README.md."""
+    out = ROOT / "dist" / "mila-mcp-companion.zip"
+    out.parent.mkdir(exist_ok=True)
+    if out.exists():
+        out.unlink()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for name in ("server.js", "README.md"):
+            z.write(ROOT / "companion" / name, name)
+    print(f"OK  {out.relative_to(ROOT)}  ({out.stat().st_size // 1024} KB)")
+
+
 if __name__ == "__main__":
-    variants = sys.argv[1:] or ["store", "dev"]
+    variants = sys.argv[1:] or ["store", "dev", "companion"]
     for v in variants:
+        if v == "companion":
+            build_companion()
+            continue
         if v not in ("store", "dev"):
-            sys.exit(f"ismeretlen variáns: {v} (store | dev)")
+            sys.exit(f"ismeretlen variáns: {v} (store | dev | companion)")
         build(v)

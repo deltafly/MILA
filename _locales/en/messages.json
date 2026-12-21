@@ -609,7 +609,7 @@
     "message": "Export chat (.md)"
   },
   "promptsTitle": {
-    "message": "Prompt library"
+    "message": "Task templates and saved prompts"
   },
   "modelLabel": {
     "message": "Model"
@@ -630,7 +630,7 @@
     "message": "📤 Export all"
   },
   "promptsHeading": {
-    "message": "✨ Prompts"
+    "message": "📋 Task templates"
   },
   "promptSaveCurrent": {
     "message": "➕ Save current"
@@ -753,5 +753,17 @@
   },
   "optBuiltinSkills": {
     "message": "Built-in webshop skills (Shoprenter, UNAS, WooCommerce, MCOS admin)"
+  },
+  "optBridgeHeader": {
+    "message": "🔌 Drive Mila from Claude Code or Claude Desktop"
+  },
+  "optBridgeIntro": {
+    "message": "Run the MCP companion (<code>companion/server.js</code>, Node 18+) from your MCP client, then turn on the 🔌 bridge in the side panel. Claude Code: <code>claude mcp add mila -- node /path/to/companion/server.js</code>"
+  },
+  "optMcpAuto": {
+    "message": "Connect automatically while the side panel is open"
+  },
+  "optMcpPort": {
+    "message": "Bridge port"
   }
 }

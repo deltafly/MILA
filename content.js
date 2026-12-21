@@ -89,6 +89,17 @@
         return { ok: true, found: true, ...(await doClickEl(el)) };
       }
 
+      case "LOCATOR_READ": {
+        // Ellenőrzéshez: a rutin-lépés elemének jelenlegi értéke (mentés utáni visszaolvasás).
+        const el = resolveLocator(msg.locator);
+        if (!el) return { ok: true, found: false };
+        let value = "";
+        if (el instanceof HTMLSelectElement) value = Array.from(el.selectedOptions).map((o) => o.text.trim()).join(", ");
+        else if ("value" in el && typeof el.value === "string") value = el.value;
+        else value = el.innerText || el.textContent || "";
+        return { ok: true, found: true, value: String(value).slice(0, 2000) };
+      }
+
       case "LOCATOR_TYPE": {
         const el = resolveLocator(msg.locator);
         if (!el) return { ok: true, found: false };

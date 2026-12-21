@@ -54,6 +54,8 @@ Kezdéshez a Gemini Flash-Lite vagy a Groq ajánlott. Ha egy feladat ingyenes mo
 
 ## 4. Chat
 
+**📋 Feladat-sablonok** (felső sáv): az aktuális oldalhoz illő kész feladatok (pl. „Shoprenter: ár átírása”), a mentett promptjaid és a bármely oldalon használható feladatok. A `{{név}}` formájú részeket egy kis űrlap kéri be, utána a feladat Agent módban az inputba kerül; a Küldéssel indítod. A **➕ Aktuális mentése** az inputot saját promptként menti, ebben is lehet `{{név}}`.
+
 1. Fent válaszd ki a szolgáltatót és a modellt.
 2. Csatolhatsz fájlt a 📎 gombbal, behúzással vagy vágólapról (kép, PDF, TXT, MD, CSV, JSON).
 3. A 📄 gomb az aktuális lap szövegét adja a beszélgetéshez.
@@ -143,6 +145,7 @@ Egy sikeres agent-futás után megjelenik a **💾 Mentés rutinként** gomb. A 
   - Modellt csak akkor hív, ha bepipálod az **AI-javítás, ha egy lépés elakad** kapcsolót. A törlés/küldés jellegű lépéseket kihagyja, hacsak az űrlapon nem engedélyezed őket.
   - A **▶ Próbafutás most** ugyanígy azonnal lefuttatja, az ütemezés módosítása nélkül.
   - Csak akkor fut, ha a Chrome nyitva van. Ha az időpontban zárva volt, a következő indításkor egyszer pótolja (12 órán belül). A könyvtár mutatja az ütemezést és az utolsó eredményt.
+- **Ellenőrzött mentés:** az utolsó mentés-kattintás előtt a Mila pillanatképet vesz a lap szövegéről, a futás végén új siker- vagy hibaüzenetet keres, és visszaolvassa a beírt mezőket. Ha az oldal hibát jelez (pl. „az ár kötelező”), a futás elakadtnak számít; különben az üzenet jelzi, hogy a mentés **ellenőrizve** van-e. Tömeges futásnál a riport és az eredmény-CSV (`mila_check` oszlop) mutatja, mely sorok ellenőrzöttek.
 - **Előzmények:** a könyvtárban a **📜 Előzmények** gomb listázza a kézi, tömeges, ütemezett és próbafutásokat (az utolsó 300-at): mikor futott, végigment-e, hol akadt el, hány AI-hívás kellett és nagyjából mennyibe került, rutinonként összesítve is. A **⬇ CSV** letölti. Ha egy rutin legalább kétszer egymás után elakadt, a listában és az értesítésben ⚠️ jelzi: az oldal valószínűleg megváltozott, érdemes újra felvenni.
 
 ## 7. Skillek: tudás egy-egy oldalhoz
@@ -247,7 +250,11 @@ A rutinokat a 🔁 könyvtárban külön exportálhatod.
 
 ## 10. Claude vagy más MCP-kliens vezérelheti a Milát
 
-A kiadások mellé csomagolt `mila-mcp-companion.zip` egy kis helyi szerver. Ha fut (`node server.js`), és az oldalsávban bekapcsolod a 🔌 MCP-hidat, akkor egy MCP-kliens (például a Claude Desktop vagy a Claude Code) a Mila eszközeivel dolgozhat a böngésződben. A munkamenet végén a `save_routine` eszköz rutinként menti a lépéseket. A beállítás lépései a companion mappájában lévő README-ben vannak.
+Az MCP-companion (a repóban `companion/`, a kiadások mellett `mila-mcp-companion.zip`) egy kis helyi szerver. Az MCP-kliensed indítja; te az oldalsávban bekapcsolod a 🔌 hidat (vagy bepipálod: **Beállítások → 🤖 Agent → Automatikus csatlakozás, amíg az oldalsáv nyitva van**). Ezután a kliens a Mila eszközeivel dolgozik a böngésződben.
+
+- **Claude Code:** `claude mcp add mila -- node C:\MILA\companion\server.js`. **Claude Desktop:** a szerver a konfigurációba, utána újraindítás.
+- Az oldaleszközök (`get_page_state`, `fill_form`, `widget_set`…) mellett a kliens a Mila mentett tudását is megkapja: a `get_site_notes` az aktuális oldal skilljeit adja, a `save_site_note` jegyzetet ír a skilledbe, a `list_routines` és a `run_routine` a mentett rutinjaidat modell nélkül futtatja, mentés-ellenőrzéssel. A `save_routine` rutinként menti a munkamenetet.
+- Weboldal nem tud a helyi hídra csatlakozni. Részletek: `companion/README.md`.
 
 ## 11. Tippek
 

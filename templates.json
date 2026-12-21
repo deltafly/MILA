@@ -1,0 +1,74 @@
+[
+  {
+    "id": "sr-price", "match": "myshoprenter.hu/admin|/admin/productlist|/admin/spa/#|/admin/index.php?route=catalog",
+    "name": { "en": "Shoprenter: change a price", "hu": "Shoprenter: ár átírása" },
+    "vars": [{ "key": "sku", "label": { "en": "SKU or product name", "hu": "Cikkszám vagy terméknév" } }, { "key": "price", "label": { "en": "New gross price", "hu": "Új bruttó ár" } }],
+    "task": { "en": "In the Shoprenter admin, find the product {{sku}} in the product list, open its editor, set the gross price (gross_price) to {{price}}, press Mentés, and confirm that the success message appeared.", "hu": "A Shoprenter adminban keresd meg a(z) {{sku}} terméket a terméklistában, nyisd meg a szerkesztőjét, állítsd a bruttó árat (gross_price) {{price}}-ra/re, nyomd meg a Mentés gombot, és ellenőrizd, hogy megjelent-e a sikerüzenet." }
+  },
+  {
+    "id": "sr-stock", "match": "myshoprenter.hu/admin|/admin/productlist|/admin/spa/#|/admin/index.php?route=catalog",
+    "name": { "en": "Shoprenter: set stock", "hu": "Shoprenter: készlet beállítása" },
+    "vars": [{ "key": "sku", "label": { "en": "SKU or product name", "hu": "Cikkszám vagy terméknév" } }, { "key": "qty", "label": { "en": "Stock quantity", "hu": "Készlet (db)" } }],
+    "task": { "en": "In the Shoprenter admin, open the product {{sku}}, set its stock (quantity) to {{qty}}, press Mentés and confirm the success message.", "hu": "A Shoprenter adminban nyisd meg a(z) {{sku}} terméket, állítsd a készletét {{qty}} darabra, nyomd meg a Mentés gombot, és ellenőrizd a sikerüzenetet." }
+  },
+  {
+    "id": "sr-desc", "match": "myshoprenter.hu/admin|/admin/productlist|/admin/spa/#|/admin/index.php?route=catalog",
+    "name": { "en": "Shoprenter: improve a product description", "hu": "Shoprenter: termékleírás javítása" },
+    "vars": [{ "key": "sku", "label": { "en": "SKU or product name", "hu": "Cikkszám vagy terméknév" } }],
+    "task": { "en": "In the Shoprenter admin, open the product {{sku}} and read its description. Write a clearer, search-friendly version in the shop's language: keep every fact, 150–250 words, with 3–5 bullet points. Show me the new text with request_human and wait for my OK; only then set it with widget_set (ckeditor, description1) and press Mentés.", "hu": "A Shoprenter adminban nyisd meg a(z) {{sku}} terméket, és olvasd el a leírását. Írj belőle érthetőbb, keresőbarát változatot a bolt nyelvén: minden tény maradjon, 150–250 szó, 3–5 felsoroláspont. Az új szöveget mutasd meg request_human-nel, és várd meg, hogy jóváhagyjam; csak utána állítsd be widget_set-tel (ckeditor, description1), és nyomd meg a Mentés gombot." }
+  },
+  {
+    "id": "sr-orders", "match": "myshoprenter.hu/admin|/admin/order/#|/admin/productlist|/admin/spa/#",
+    "name": { "en": "Shoprenter: export recent orders", "hu": "Shoprenter: friss rendelések exportja" },
+    "vars": [{ "key": "days", "label": { "en": "Last how many days", "hu": "Az utolsó hány nap" }, "value": "7" }],
+    "task": { "en": "Open the Shoprenter order list (/admin/order/#/list?page=1). Read the orders of the last {{days}} days: order number, date, customer, total, status. Do not open or change any order. Save them with save_data as CSV.", "hu": "Nyisd meg a Shoprenter rendeléslistát (/admin/order/#/list?page=1). Olvasd ki az utolsó {{days}} nap rendeléseit: rendelésszám, dátum, vásárló, végösszeg, állapot. Rendelést ne nyiss meg és ne módosíts. Mentsd őket save_data-val CSV-be." }
+  },
+  {
+    "id": "unas-price", "match": "unas.hu|/admin_product|/admin_config_",
+    "name": { "en": "UNAS: change a price", "hu": "UNAS: ár átírása" },
+    "vars": [{ "key": "sku", "label": { "en": "SKU (Cikkszám)", "hu": "Cikkszám" } }, { "key": "price", "label": { "en": "New gross price", "hu": "Új bruttó ár" } }],
+    "task": { "en": "In the UNAS admin, under Termékek › Termékek kezelése, find the product with SKU {{sku}}, open it for editing, set the gross price to {{price}} and save (Ment). Confirm the save worked. Never follow logout or delete links.", "hu": "Az UNAS adminban a Termékek › Termékek kezelése alatt keresd meg a(z) {{sku}} cikkszámú terméket, nyisd meg szerkesztésre, állítsd a bruttó árat {{price}}-ra/re, és mentsd (Ment). Ellenőrizd, hogy a mentés sikerült. Kijelentkezés- vagy törlés-linkre soha ne kattints." }
+  },
+  {
+    "id": "woo-price", "match": "/wp-admin/",
+    "name": { "en": "WooCommerce: change a price", "hu": "WooCommerce: ár átírása" },
+    "vars": [{ "key": "sku", "label": { "en": "SKU or product name", "hu": "Cikkszám vagy terméknév" } }, { "key": "price", "label": { "en": "New regular price", "hu": "Új normál ár" } }],
+    "task": { "en": "In wp-admin, open Products (/wp-admin/edit.php?post_type=product), search for {{sku}}, open the product, set the Regular price in the Product data › General tab to {{price}}, press Update and confirm the notice at the top.", "hu": "A wp-adminban nyisd meg a Termékeket (/wp-admin/edit.php?post_type=product), keresd meg: {{sku}}, nyisd meg a terméket, a Termékadatok › Általános fülön állítsd a normál árat {{price}}-ra/re, nyomd meg a Frissítés gombot, és ellenőrizd a fenti értesítést." }
+  },
+  {
+    "id": "woo-orders", "match": "/wp-admin/",
+    "name": { "en": "WooCommerce: export recent orders", "hu": "WooCommerce: friss rendelések exportja" },
+    "vars": [{ "key": "days", "label": { "en": "Last how many days", "hu": "Az utolsó hány nap" }, "value": "7" }],
+    "task": { "en": "Open the WooCommerce orders (/wp-admin/admin.php?page=wc-orders). Read the orders of the last {{days}} days: number, date, customer, total, status. Do not change any order. Save them with save_data as CSV.", "hu": "Nyisd meg a WooCommerce rendeléseket (/wp-admin/admin.php?page=wc-orders). Olvasd ki az utolsó {{days}} nap rendeléseit: szám, dátum, vásárló, végösszeg, állapot. Rendelést ne módosíts. Mentsd őket save_data-val CSV-be." }
+  },
+  {
+    "id": "mcos-price", "match": "adminview=",
+    "name": { "en": "MCOS: change a price", "hu": "MCOS: ár átírása" },
+    "vars": [{ "key": "sku", "label": { "en": "Product name or SKU", "hu": "Terméknév vagy cikkszám" } }, { "key": "price", "label": { "en": "New price", "hu": "Új ár" } }],
+    "task": { "en": "In the MCOS admin, open ?adminView=products, find {{sku}}, open it, set its price to {{price}} on the Árak és akció tab, press Közzététel and confirm the Közzétéve message.", "hu": "Az MCOS adminban nyisd meg a ?adminView=products nézetet, keresd meg: {{sku}}, nyisd meg, az Árak és akció fülön állítsd az árát {{price}}-ra/re, nyomd meg a Közzététel gombot, és ellenőrizd a Közzétéve üzenetet." }
+  },
+  {
+    "id": "mcos-orders", "match": "adminview=",
+    "name": { "en": "MCOS: export recent orders", "hu": "MCOS: friss rendelések exportja" },
+    "vars": [{ "key": "days", "label": { "en": "Last how many days", "hu": "Az utolsó hány nap" }, "value": "7" }],
+    "task": { "en": "Open the MCOS orders view (?adminView=orders). Read the orders of the last {{days}} days: number, date, customer, total, status. Do not change any order. Save them with save_data as CSV.", "hu": "Nyisd meg az MCOS rendelések nézetet (?adminView=orders). Olvasd ki az utolsó {{days}} nap rendeléseit: szám, dátum, vásárló, végösszeg, állapot. Rendelést ne módosíts. Mentsd őket save_data-val CSV-be." }
+  },
+  {
+    "id": "any-table", "match": "*",
+    "name": { "en": "Any page: tables to CSV", "hu": "Bármely oldal: táblázat CSV-be" },
+    "vars": [],
+    "task": { "en": "Read every table on this page with read_structured and save them with save_data as CSV. Do not click anything that changes data.", "hu": "Olvasd ki az oldal összes táblázatát read_structured-del, és mentsd save_data-val CSV-be. Adatot módosító elemre ne kattints." }
+  },
+  {
+    "id": "any-fill", "match": "*",
+    "name": { "en": "Any page: fill this form", "hu": "Bármely oldal: űrlap kitöltése" },
+    "vars": [{ "key": "data", "label": { "en": "The data to fill in", "hu": "A kitöltendő adatok" } }],
+    "task": { "en": "Fill the form on this page with the following data, leave fields not mentioned unchanged, and stop before submitting so I can check it: {{data}}", "hu": "Töltsd ki az oldalon lévő űrlapot a következő adatokkal, a nem említett mezőkhöz ne nyúlj, és a beküldés előtt állj meg, hogy ellenőrizhessem: {{data}}" }
+  },
+  {
+    "id": "any-find", "match": "*",
+    "name": { "en": "Any page: list items under a price", "hu": "Bármely oldal: adott ár alatti tételek" },
+    "vars": [{ "key": "limit", "label": { "en": "Price limit", "hu": "Árhatár" } }],
+    "task": { "en": "List every product or row on this page whose price is below {{limit}}, with name, price and link if there is one. Read only; change nothing.", "hu": "Sorold fel az oldalon minden terméket vagy sort, aminek az ára {{limit}} alatt van, névvel, árral és linkkel, ha van. Csak olvass, semmit ne módosíts." }
+  }
+]

@@ -133,8 +133,8 @@ function openScheduleForm(r) {
     </div>
     <div class="rt-row"><label>${L("Időpont", "Time")} <input type="time" id="scTime" value="${escapeHtml(s.time)}"></label></div>
     <div class="rt-row sched-days">${DAY_ORDER.map((d) => `<label><input type="checkbox" data-day="${d}" ${s.days.includes(d) ? "checked" : ""}> ${labels[d]}</label>`).join("")}</div>
-    <label class="rt-var"><input type="checkbox" id="scAi" ${s.aiFallback ? "checked" : ""}> ${L("AI-javítás, ha egy lépés elakad (modellhívás, költséggel jár)", "AI fix when a step gets stuck (model call, costs money)")}</label>
-    <label class="rt-var"><input type="checkbox" id="scDestr" ${s.allowDestructive ? "checked" : ""}> ${L("Törlés/küldés jellegű lépés is lefuthat jóváhagyás nélkül", "Delete/send-like steps may run without approval")}</label>
+    <label class="sched-opt"><input type="checkbox" id="scAi" ${s.aiFallback ? "checked" : ""}> ${L("AI-javítás, ha egy lépés elakad (modellhívás, költséggel jár)", "AI fix when a step gets stuck (model call, costs money)")}</label>
+    <label class="sched-opt"><input type="checkbox" id="scDestr" ${s.allowDestructive ? "checked" : ""}> ${L("Törlés/küldés jellegű lépés is lefuthat jóváhagyás nélkül", "Delete/send-like steps may run without approval")}</label>
     <div class="rt-hint">${L("A változók a mentett alapértéküket kapják. A rutin egy háttérlapon fut, a végén értesítést kapsz; ha elakad, a lap nyitva marad. Csak akkor fut, ha a Chrome nyitva van; ha az időpontban zárva volt, a következő indításkor (12 órán belül) pótolja.", "Variables use their saved default. The routine runs in a background tab and you get a notification at the end; if it gets stuck, the tab stays open. It only runs while Chrome is open; if Chrome was closed at that time, it catches up at the next start (within 12 hours).")}</div>
     <div class="rt-row">
       <button class="btn-primary" id="scSave">${L("Mentés", "Save")}</button>
@@ -218,12 +218,12 @@ async function runScheduledRoutine(id) {
   });
   let streak = 0;
   try {
-    const runs = await logRoutineRun({ routineId: id, name: r0.name, kind: q.get("test") === "1" ? "test" : "scheduled", at: started, secs: Math.round((Date.now() - started) / 1000), ok: !!res.ok, stepNo: res.ok ? 0 : res.stepNo, error: res.ok ? "" : String(res.error || "").slice(0, 200), url });
+    const runs = await logRoutineRun({ routineId: id, name: r0.name, kind: q.get("test") === "1" ? "test" : "scheduled", check: res.check || "", at: started, secs: Math.round((Date.now() - started) / 1000), ok: !!res.ok, stepNo: res.ok ? 0 : res.stepNo, error: res.ok ? "" : String(res.error || "").slice(0, 200), url });
     streak = routineFailStreak(runs, id);
   } catch (e) {}
   const streakTxt = streak >= 2 ? L(` ${streak}. egymás utáni elakadás: az oldal valószínűleg megváltozott, érdemes a rutint újra felvenni.`, ` Stuck ${streak} times in a row: the page probably changed; consider re-recording the routine.`) : "";
   notifyUser(res.ok ? L(`✓ Rutin lefutott: ${r0.name}`, `✓ Routine done: ${r0.name}`) : L(`⚠️ Rutin elakadt: ${r0.name}`, `⚠️ Routine stuck: ${r0.name}`),
-    res.ok ? L("Minden lépés végrehajtva. Szúrópróbával ellenőrizd az eredményt.", "Every step was carried out. Spot-check the result.")
+    res.ok ? (res.check === "verified" ? L(`Ellenőrizve: ${res.checkDetail}`, `Checked: ${res.checkDetail}`) : L("Minden lépés végrehajtva, a mentést nem lehetett ellenőrizni. Szúrópróbával nézd meg.", "Every step was carried out; the save could not be checked. Spot-check the result."))
       : L(`${res.stepNo}. lépés: ${res.error}. A lap nyitva maradt.`, `Step ${res.stepNo}: ${res.error}. The tab was left open.`) + streakTxt, { force: true });
   if (res.ok && tab) { try { await chrome.tabs.remove(tab.id); } catch (e) {} }
   setTimeout(async () => { try { const me = await chrome.tabs.getCurrent(); if (me) await chrome.tabs.remove(me.id); else window.close(); } catch (e) { window.close(); } }, 1500);
@@ -270,7 +270,7 @@ function routineFailStreak(list, routineId) {
   }
   return n;
 }
-const RT_KIND = () => ({ manual: L("kézi", "manual"), bulk: L("tömeges", "bulk"), scheduled: L("ütemezett", "scheduled"), test: L("próba", "test") });
+const RT_KIND = () => ({ manual: L("kézi", "manual"), bulk: L("tömeges", "bulk"), scheduled: L("ütemezett", "scheduled"), test: L("próba", "test"), mcp: "MCP" });
 
 async function showRoutineHistory(onlyId) {
   let runs = await getRoutineRuns();
@@ -295,7 +295,7 @@ async function showRoutineHistory(onlyId) {
   }).join("");
   const rows = runs.slice(-25).reverse().map((x) => `<tr>
       <td>${fmt(x.at)}</td><td>${escapeHtml(x.name || "")}</td><td>${kinds[x.kind] || x.kind}</td>
-      <td>${x.ok ? "✓" : `⚠️ ${x.stepNo ? L(`${x.stepNo}. lépés`, `step ${x.stepNo}`) : ""}`}${x.rows ? ` · ${x.okRows}/${x.rows}` : ""}</td>
+      <td>${x.ok ? (x.check === "verified" || (x.rows && x.verifiedRows === x.okRows) ? "✓✓" : "✓") : `⚠️ ${x.stepNo ? L(`${x.stepNo}. lépés`, `step ${x.stepNo}`) : ""}`}${x.rows ? ` · ${x.okRows}/${x.rows}` : ""}</td>
       <td>${x.secs != null ? x.secs + " s" : ""}</td><td>${x.aiCalls ? x.aiCalls + " AI · ~" + x.costFt + " Ft" : "–"}</td></tr>`).join("");
   wrap.innerHTML = `<div class="rt-form rt-history">
     <strong>📜 ${L("Rutin-előzmények", "Routine history")}</strong>
@@ -307,8 +307,8 @@ async function showRoutineHistory(onlyId) {
   chatEl.scrollTop = chatEl.scrollHeight;
   wrap.querySelector('[data-act="close"]').addEventListener("click", () => wrap.remove());
   wrap.querySelector('[data-act="csv"]').addEventListener("click", () => {
-    const head = ["time", "routine", "kind", "ok", "step", "error", "rows", "ok_rows", "seconds", "ai_calls", "cost_huf", "url"];
-    const lines = [head.join(";")].concat(runs.map((x) => [new Date(x.at).toISOString(), x.name, x.kind, x.ok ? 1 : 0, x.stepNo || "", x.error || "", x.rows || "", x.okRows || "", x.secs || "", x.aiCalls || 0, x.costFt || 0, x.url || ""].map((v) => csvCell(v, ";")).join(";")));
+    const head = ["time", "routine", "kind", "ok", "checked", "step", "error", "rows", "ok_rows", "seconds", "ai_calls", "cost_huf", "url"];
+    const lines = [head.join(";")].concat(runs.map((x) => [new Date(x.at).toISOString(), x.name, x.kind, x.ok ? 1 : 0, x.check === "verified" ? 1 : (x.rows ? (x.verifiedRows || 0) : 0), x.stepNo || "", x.error || "", x.rows || "", x.okRows || "", x.secs || "", x.aiCalls || 0, x.costFt || 0, x.url || ""].map((v) => csvCell(v, ";")).join(";")));
     const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = "mila-routine-history.csv"; a.click();
@@ -333,10 +333,11 @@ async function openRoutinesPanel() {
       const li = document.createElement("li");
       const streak = routineFailStreak(runsAll, r.id);
       const heal = streak >= 2 ? ` <span class="rt-warn" title="${L("egymás után elakadt", "stuck in a row")}">⚠️ ${streak}×</span>` : ((r.stats && r.stats.healNeeded) ? " ⚠️" : "");
-      const sched = r.schedule ? `<br><span class="rt-sched-line">${escapeHtml(scheduleSummary(r.schedule))}</span>` : "";
+      const sched = r.schedule ? ` · <span class="rt-sched-line">${escapeHtml(scheduleSummary(r.schedule))}</span>` : "";
+      li.className = "rt-li";
       li.innerHTML = `
-        <span class="history-title">🔁 ${escapeHtml(r.name)}${heal}</span>
-        <span class="history-date">${(r.steps || []).length} ${L("lépés", "steps")}${sched}</span>
+        <span class="rt-main"><span class="rt-title">${escapeHtml(r.name)}${heal}</span>
+        <span class="history-date">${(r.steps || []).length} ${L("lépés", "steps")}${sched}</span></span>
         <button class="rt-sched-btn history-delete" data-id="${r.id}" title="${L("Ütemezés", "Schedule")}">⏰</button>
         <button class="rt-export-btn history-delete" data-id="${r.id}" title="Export .json">📤</button>
         <button class="history-delete" data-id="${r.id}" title="${L("Törlés", "Delete")}">✕</button>`;
@@ -533,10 +534,22 @@ async function replaySteps(routine, values, tabId, ctx = {}) {
     return null;
   };
 
+  // ELLENŐRZÉS: az utolsó állapotváltó lépés (mentés) előtt pillanatkép a lap szövegéről;
+  // a végén ebből látszik az új siker- vagy hibaüzenet, és visszaolvassuk a beírt mezőket.
+  const saveIdx = (() => {
+    for (let i = routine.steps.length - 1; i >= 0; i--) {
+      const s = routine.steps[i];
+      if (s.action === "click" || s.action === "press_key" || (s.action === "type" && s.submit)) return i;
+    }
+    return -1;
+  })();
+  let beforeText = null;
+
   let stepNo = 0;
   for (const step of routine.steps) {
     stepNo++;
     if (ctx.abort && ctx.abort()) return { ...fail(stepNo, step, L("leállítva", "stopped")), stopped: true };
+    if (stepNo - 1 === saveIdx && ctx.verify !== false) beforeText = await pageTextForCheck(tabId);
     if (ctx.skipFirst && stepNo === 1) continue;
     try {
       if (step.action === "navigate") {
@@ -626,7 +639,46 @@ async function replaySteps(routine, values, tabId, ctx = {}) {
       return fail(stepNo, step, e.message);
     }
   }
-  return { ok: true, heals };
+  if (ctx.verify === false || beforeText === null) return { ok: true, heals, check: "none" };
+  const chk = await verifyAfterRun(tabId, routine.steps, values, beforeText);
+  if (chk.status === "failed") return { ...fail(saveIdx + 1, routine.steps[saveIdx], L("ellenőrzés: ", "check: ") + chk.detail), heals, check: "failed" };
+  return { ok: true, heals, check: chk.status, checkDetail: chk.detail };
+}
+
+// ---- Mentés utáni ellenőrzés (modellhívás nélkül) ----
+const CHECK_OK_RE = /(mentve|elmentve|megtörtént|sikeres|sikerült|frissítve|módosítva|közzétéve|saved|updated|success|published)/i;
+const CHECK_ERR_RE = /(hiba|sikertelen|nem sikerült|kötelező|érvénytelen|nem menthető|error|failed|required|invalid|could not)/i;
+async function pageTextForCheck(tabId) {
+  try {
+    const r = await chrome.runtime.sendMessage({ type: "RUN_IN_TAB", tabId, frameId: 0, payload: { type: "READ_TEXT", maxChars: 30000 } });
+    return (r && r.ok && r.result && r.result.text) || "";
+  } catch (e) { return ""; }
+}
+function normCheck(v) {
+  const s = String(v == null ? "" : v).replace(/\s+/g, " ").trim().toLowerCase();
+  const digits = s.replace(/[\s\u00a0.,]|ft|huf|eur|€|\$/g, "");
+  return /^-?\d+$/.test(digits) ? digits : s;
+}
+async function verifyAfterRun(tabId, steps, values, beforeText) {
+  const before = new Set(beforeText.split("\n").map((l) => l.trim()).filter(Boolean));
+  const after = await pageTextForCheck(tabId);
+  const fresh = after.split("\n").map((l) => l.trim()).filter((l) => l.length >= 3 && l.length <= 200 && !before.has(l));
+  const errLine = fresh.find((l) => CHECK_ERR_RE.test(l) && !/\b0 (hiba|error)/i.test(l));
+  if (errLine) return { status: "failed", detail: L(`az oldal hibát jelzett: „${errLine.slice(0, 120)}”`, `the page reported: "${errLine.slice(0, 120)}"`) };
+  const okLine = fresh.find((l) => CHECK_OK_RE.test(l));
+  let confirmed = 0, mismatch = null;
+  for (const step of steps) {
+    if (step.action !== "type" || step.submit) continue;
+    const want = (step.value && step.value.var) ? String(values[step.value.var] ?? "") : (typeof step.value === "string" ? String(step.value).replace(/\{\{([\w.-]+)\}\}/g, (m, k) => (values[k] != null ? String(values[k]) : m)) : (step.text || ""));
+    if (!want.trim()) continue;
+    const r = await replayResolveAct(tabId, { type: "LOCATOR_READ" }, step);
+    if (!r.found || !String(r.value || "").trim()) continue; // új oldal vagy kiürült űrlap: nem dönt
+    if (normCheck(r.value) === normCheck(want)) confirmed++;
+    else if (!mismatch) mismatch = { want, got: String(r.value).slice(0, 80) };
+  }
+  if (mismatch && !okLine) return { status: "failed", detail: L(`a mező „${mismatch.got}” értéket mutat, nem „${mismatch.want}”-t`, `the field shows "${mismatch.got}", not "${mismatch.want}"`) };
+  if (okLine || confirmed) return { status: "verified", detail: okLine ? okLine.slice(0, 120) : L(`${confirmed} mező visszaolvasva`, `${confirmed} field(s) read back`) };
+  return { status: "unverified", detail: "" };
 }
 
 // A rutin kezdőpontja: ha az első lépés nem navigáció, és a lap nem a rutin oldalán áll,
@@ -665,7 +717,7 @@ async function runRoutine(routine) {
 
   const res = await replaySteps(routine, values, tabId, {});
   try { await chrome.runtime.sendMessage({ type: "RUN_IN_TAB", tabId, frameId: 0, payload: { type: "HIGHLIGHT_OFF" } }); } catch (e) {}
-  try { await logRoutineRun({ routineId: routine.id, name: routine.name, kind: "manual", at: t0, secs: Math.round((Date.now() - t0) / 1000), ok: !!res.ok, stepNo: res.ok ? 0 : res.stepNo, error: res.ok ? "" : String(res.error || "").slice(0, 200), url: await getTabUrl(tabId) }); } catch (e) {}
+  try { await logRoutineRun({ routineId: routine.id, name: routine.name, kind: "manual", at: t0, secs: Math.round((Date.now() - t0) / 1000), ok: !!res.ok, check: res.check || "", stepNo: res.ok ? 0 : res.stepNo, error: res.ok ? "" : String(res.error || "").slice(0, 200), url: await getTabUrl(tabId) }); } catch (e) {}
   if (!res.ok) return haltRoutine(routine, res.stepNo, res.step, res.error);
 
   routine.stats = routine.stats || {};
@@ -686,7 +738,8 @@ async function runRoutine(routine) {
   }
 
   try { await saveRoutineObj(routine); } catch (e) {}
-  appendSystemMessage(`✓ ${L("Rutin kész", "Routine done")}: ${routine.name} (${routine.steps.length} ${L("lépés", "steps")}${pendingHeals.length ? ", " + pendingHeals.length + " " + L("AI-javítás", "AI-fix") : ""})`);
+  const chkTxt = res.check === "verified" ? ` · ✓ ${L("ellenőrizve", "checked")}: ${res.checkDetail}` : (res.check === "unverified" ? ` · ${L("mentés nem ellenőrizhető, nézd meg az oldalon", "save could not be checked, look at the page")}` : "");
+  appendSystemMessage(`✓ ${L("Rutin kész", "Routine done")}: ${routine.name} (${routine.steps.length} ${L("lépés", "steps")}${pendingHeals.length ? ", " + pendingHeals.length + " " + L("AI-javítás", "AI-fix") : ""})${chkTxt}`);
 }
 
 async function settle(tabId, loadMs) {
@@ -943,7 +996,7 @@ async function runRoutineBulk(routine, parsed, opts, limit, fileName) {
         applyHeals(res.heals);
         heals.push(...res.heals);
       }
-      results.push({ row, ok: res.ok, error: res.ok ? "" : `${L("lépés", "step")} ${res.stepNo}: ${res.error || ""}` });
+      results.push({ row, ok: res.ok, check: res.check || "", error: res.ok ? "" : `${L("lépés", "step")} ${res.stepNo}: ${res.error || ""}` });
       stat(i + 1);
     }
   } finally {
@@ -952,7 +1005,8 @@ async function runRoutineBulk(routine, parsed, opts, limit, fileName) {
   }
 
   const okN = results.filter((r) => r.ok).length, badN = results.length - okN;
-  try { await logRoutineRun({ routineId: routine.id, name: routine.name, kind: "bulk", at: t0, secs: Math.round((Date.now() - t0) / 1000), ok: badN === 0 && results.length > 0, rows: results.length, okRows: okN, error: badN ? (results.find((r) => !r.ok) || {}).error || "" : "" }); } catch (e) {}
+  const verN = results.filter((r) => r.ok && r.check === "verified").length;
+  try { await logRoutineRun({ routineId: routine.id, name: routine.name, kind: "bulk", verifiedRows: verN, at: t0, secs: Math.round((Date.now() - t0) / 1000), ok: badN === 0 && results.length > 0, rows: results.length, okRows: okN, error: badN ? (results.find((r) => !r.ok) || {}).error || "" : "" }); } catch (e) {}
   routine.stats = routine.stats || {};
   routine.stats.runs = (routine.stats.runs || 0) + okN;
   routine.stats.lastRun = Date.now();
@@ -971,18 +1025,18 @@ async function runRoutineBulk(routine, parsed, opts, limit, fileName) {
   const secs = Math.round((Date.now() - t0) / 1000);
   const fails = results.filter((r) => !r.ok).slice(0, 5)
     .map((r) => `<li>${escapeHtml(Object.values(r.row).slice(0, 2).join(" · ").slice(0, 60))}: ${escapeHtml(r.error.slice(0, 120))}</li>`).join("");
-  const headers = parsed.headers.concat(["mila_status", "mila_error"]);
+  const headers = parsed.headers.concat(["mila_status", "mila_check", "mila_error"]);
   const d = parsed.delim;
   const csvOut = "\uFEFF" + [headers.map((h) => csvCell(h, d)).join(d)]
-    .concat(results.map((r) => parsed.headers.map((h) => csvCell(r.row[h], d)).concat([r.ok ? "ok" : "error", csvCell(r.error, d)]).join(d)))
+    .concat(results.map((r) => parsed.headers.map((h) => csvCell(r.row[h], d)).concat([r.ok ? "ok" : "error", r.ok ? (r.check === "verified" ? "verified" : "unverified") : "", csvCell(r.error, d)]).join(d)))
     .join("\r\n");
   const notRun = rows.length - results.length;
   box.innerHTML = `
     <div class="rt-form">
       <strong>${badN || notRun ? "⚠️" : "✓"} ${L("Tömeges futtatás kész", "Bulk run finished")}: ${escapeHtml(routine.name)}</strong>
-      <div class="rt-hint" id="bkStat">${L(`${okN} sor lefutott, ${badN} elakadt`, `${okN} rows ran through, ${badN} got stuck`)}${notRun ? L(`, ${notRun} nem indult el (leállítva)`, `, ${notRun} not started (stopped)`) : ""} · ${secs} s</div>
+      <div class="rt-hint" id="bkStat">${L(`${okN} sor lefutott (${verN} ellenőrizve), ${badN} elakadt`, `${okN} rows ran through (${verN} checked), ${badN} got stuck`)}${notRun ? L(`, ${notRun} nem indult el (leállítva)`, `, ${notRun} not started (stopped)`) : ""} · ${secs} s</div>
       ${fails ? `<ul style="margin:4px 0 0 16px;padding:0;font-size:12px">${fails}</ul>` : ""}
-      <div class="rt-hint">${L("A „lefutott” azt jelenti, hogy minden lépés végrehajtódott. Az eredményt az oldalon érdemes szúrópróbával megnézni.", "\"Ran through\" means every step was carried out. Spot-check the result on the site.")}</div>
+      <div class="rt-hint">${L("„Ellenőrizve”: mentés után megjelent a sikerüzenet, vagy a beírt érték visszaolvasva. A többi sornál minden lépés lefutott, de a mentést nem lehetett ellenőrizni: ott érdemes szúrópróbát tenni.", "\"Checked\": a success message appeared after saving, or the typed value was read back. The other rows ran every step but the save could not be checked: spot-check those.")}</div>
       <div class="rt-row"><button class="btn-secondary" id="bkDl">⬇ ${L("Eredmény (CSV)", "Results (CSV)")}</button></div>
     </div>`;
   box.querySelector("#bkDl").addEventListener("click", () => {

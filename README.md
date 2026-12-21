@@ -6,7 +6,7 @@
 
 **Free. Everything unlocked. No subscription, no middleman. Your keys, your models, your data.**
 
-![version](https://img.shields.io/badge/version-4.29.0-orange) ![license](https://img.shields.io/badge/license-MIT-blue) ![manifest](https://img.shields.io/badge/manifest-v3-green)
+![version](https://img.shields.io/badge/version-4.30.0-orange) ![license](https://img.shields.io/badge/license-MIT-blue) ![manifest](https://img.shields.io/badge/manifest-v3-green)
 
 > Mascot: a white French bulldog. Full guide: [English](USER_GUIDE.md) · [Magyar](FELHASZNALOI_KEZIKONYV.md)
 
@@ -56,6 +56,14 @@ Every model call resends the tool descriptions and the system prompt, so Mila ke
 
 On every provider, Mila starts a task on the provider's cheapest model that has a known price, is at least 3× cheaper than the one you selected and can see the page if yours can. If it gets stuck, or the run passes 14 model calls, your selected model takes over for the rest of the run. The token report shows which models ran. Turn it off under Settings → Agent.
 
+### Task templates
+
+📋 in the side panel lists ready tasks for the site you are on (Shoprenter, UNAS, WooCommerce, MCOS: change a price, set stock, improve a description, export recent orders), your own saved prompts, and tasks for any page (tables to CSV, fill a form, list items under a price). `{{name}}` parts are asked for in a small form; the task lands in the input in Agent mode and you start it. Your saved prompts can use `{{name}}` too.
+
+### Checked saves
+
+Routines (manual, bulk, scheduled, MCP) check the save without a model: before the last save click Mila snapshots the page text, then looks for a new success or error message and reads the typed fields back. A page error (for example "the price is required") stops the row as failed; the bulk report and CSV say which rows were **checked**.
+
 ### Built-in webshop skills
 
 Skills for the Shoprenter, UNAS, WordPress/WooCommerce and MCOS admins ship with Mila (`skills/<name>/SKILL.md`). They are written from hands-on work on these admins: navigation URLs, which fields are CKEditor/Chosen/TipTap, save buttons and success messages, and the traps that cost data before. Your own notes go into your own skills.
@@ -80,7 +88,7 @@ Anthropic (Claude), Google Gemini, Groq, OpenRouter, OpenAI, xAI Grok, DeepSeek,
 
 ### Drive Mila from your subscription (MCP companion)
 
-The optional **MCP companion** lets **Claude Desktop** (or any MCP client) drive Mila using your **flat subscription** — no token cost. Zero dependencies (just Node), no hosted server, no URL to manage: `Claude Desktop --MCP/stdio--> server.js --local SSE--> Mila extension --> the page`. At the end the model can call `save_routine` → the session becomes a ~0-token replay. It ships as a separate **`mila-mcp-companion.zip`** on the [Releases](../../releases) page (zero dependencies — just `node server.js`).
+The optional **MCP companion** lets **Claude Desktop** (or any MCP client) drive Mila using your **flat subscription** — no token cost. Zero dependencies (just Node), no hosted server, no URL to manage: `Claude Desktop --MCP/stdio--> server.js --local SSE--> Mila extension --> the page`. At the end the model can call `save_routine` → the session becomes a ~0-token replay. The client also gets Mila's saved knowledge: `get_site_notes` (built-in and your own skills for the site), `save_site_note`, `list_routines` and `run_routine` (a model-free replay with the save check). **Claude Code:** `claude mcp add mila -- node /path/to/companion/server.js`. Web pages cannot connect to the local bridge (requests with a web page's `Origin` or `Sec-Fetch-Site` are refused). Source in [`companion/`](companion/); also a separate **`mila-mcp-companion.zip`** on the [Releases](../../releases) page.
 
 ### Install
 
@@ -91,7 +99,7 @@ The optional **MCP companion** lets **Claude Desktop** (or any MCP client) drive
 
 **Two builds.** The repo (and the `mila-dev` release zip) is the developer build: it includes `run_js`, which lets the model run its own JavaScript on the page as a last resort. The `mila-store` zip is the Chrome Web Store build: `run_js` is removed (store policy forbids model-written code) and stubborn widgets are handled by the packaged `widget_set` tool. Build both with `python tools/build.py`; the store submission kit is in `store/LISTING.md`.
 
-**Companion (optional, for subscription-driven control)** — see the README inside the companion folder: install Node 18+, add the server to your Claude Desktop config, restart, then click the 🔌 button in Mila.
+**Companion (optional, for subscription-driven control)** — see [`companion/README.md`](companion/README.md): Node 18+, add the server to Claude Code (`claude mcp add`) or Claude Desktop, then click 🔌 in Mila or turn on auto-connect.
 
 ### Security & privacy
 
@@ -154,6 +162,14 @@ Minden modellhívás újraküldi az eszközleírásokat és a rendszerpromptot, 
 
 Minden szolgáltatónál a Mila a feladatot a szolgáltató legolcsóbb, ismert árú modelljével kezdi, ha az legalább 3× olcsóbb a kiválasztottnál, és látja az oldalt, ha a kiválasztott is. Ha elakad, vagy a futás 14 modellhívás fölé megy, a kiválasztott modell veszi át. A token-mérleg mutatja, melyik modell futott. Kikapcsolható: Beállítások → Agent.
 
+### Feladat-sablonok
+
+Az oldalsáv 📋 gombja az aktuális oldalhoz illő kész feladatokat mutatja (Shoprenter, UNAS, WooCommerce, MCOS: ár átírása, készlet, termékleírás javítása, friss rendelések exportja), a saját mentett promptjaidat és a bármely oldalon használható feladatokat (táblázat CSV-be, űrlap kitöltése, adott ár alatti tételek). A `{{név}}` részeket egy kis űrlap kéri be; a kész feladat Agent módban az inputba kerül, és te indítod. A saját promptokban is lehet `{{név}}`.
+
+### Ellenőrzött mentés
+
+A rutinok (kézi, tömeges, ütemezett, MCP) modell nélkül ellenőrzik a mentést: az utolsó mentés-kattintás előtt a Mila pillanatképet vesz a lap szövegéről, utána új siker- vagy hibaüzenetet keres, és visszaolvassa a beírt mezőket. Ha az oldal hibát jelez (pl. „az ár kötelező”), a sor elakadtként jelenik meg; a tömeges riport és a CSV jelzi, mely sorok **ellenőrzöttek**.
+
 ### Beépített webshop-skillek
 
 A Shoprenter, UNAS, WordPress/WooCommerce és MCOS adminhoz skillek jönnek a Milával (`skills/<név>/SKILL.md`), valódi munkából írva: navigációs címek, melyik mező CKEditor/Chosen/TipTap, mentés-gomb és sikerüzenet, és a csapdák, amelyek korábban adatot vittek el. A saját jegyzeteid a saját skilljeidbe kerülnek.
@@ -184,7 +200,7 @@ Anthropic, Google Gemini, Groq, OpenRouter, OpenAI, xAI Grok, DeepSeek, és **b�
 
 ### Vezéreld Milát az előfizetésedből (MCP-companion)
 
-Az opcionális **MCP-companion**nel a **Claude Desktop** (vagy bármely MCP-kliens) a **flat előfizetéseddel** vezérli Milát — token-költség nélkül. Zéró függőség (csak Node), nincs hosztolt szerver, nincs URL, amit kezelni kell: `Claude Desktop --MCP/stdio--> server.js --lokális SSE--> Mila extension --> a lap`. A végén a modell meghívhatja a `save_routine`-t → a munkamenet ~0-token replay lesz. Külön **`mila-mcp-companion.zip`** a [Releases](../../releases) oldalon (zéró függőség — csak `node server.js`).
+Az opcionális **MCP-companion**nel a **Claude Desktop** (vagy bármely MCP-kliens) a **flat előfizetéseddel** vezérli Milát — token-költség nélkül. Zéró függőség (csak Node), nincs hosztolt szerver, nincs URL, amit kezelni kell: `Claude Desktop --MCP/stdio--> server.js --lokális SSE--> Mila extension --> a lap`. A végén a modell meghívhatja a `save_routine`-t → a munkamenet ~0-token replay lesz. A kliens a Mila mentett tudását is megkapja: `get_site_notes` (az oldal beépített és saját skilljei), `save_site_note`, `list_routines` és `run_routine` (modell nélküli visszajátszás mentés-ellenőrzéssel). **Claude Code:** `claude mcp add mila -- node /útvonal/companion/server.js`. Weboldal nem tud a helyi hídra csatlakozni. Forrás: [`companion/`](companion/); külön **`mila-mcp-companion.zip`** is a [Releases](../../releases) oldalon.
 
 ### Telepítés
 
@@ -192,7 +208,7 @@ Az opcionális **MCP-companion**nel a **Claude Desktop** (vagy bármely MCP-klie
 
 **Két build.** A repó (és a `mila-dev` release-zip) a fejlesztői build: benne van a `run_js`, amellyel a modell végső esetben saját JavaScriptet futtathat a lapon. A `mila-store` zip a Chrome Web Store-build: abból a `run_js` ki van véve (az áruház szabálya tiltja a modell által írt kódot), a makacs widgeteket a csomagolt `widget_set` eszköz kezeli. Mindkettő: `python tools/build.py`; az áruházi beküldési csomag: `store/LISTING.md`.
 
-**Companion (opcionális, előfizetés-vezérléshez):** lásd a companion mappa README-jét — Node 18+, a szerver a Claude Desktop configba, újraindítás, majd a 🔌 gomb a Milában.
+**Companion (opcionális, előfizetés-vezérléshez):** lásd [`companion/README.md`](companion/README.md): Node 18+, a szerver a Claude Code-ba (`claude mcp add`) vagy a Claude Desktopba, utána 🔌 a Milában, vagy automatikus csatlakozás.
 
 ### Biztonság & adatvédelem
 

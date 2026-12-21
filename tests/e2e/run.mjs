@@ -95,6 +95,16 @@ const proc = spawn(findChrome(), [
   ...(process.env.CI ? ["--no-sandbox", "--disable-dev-shm-usage"] : []),
 ], { stdio: process.env.CI ? ["ignore", "ignore", "pipe"] : "ignore" });
 let chromeErr = "";
+// Ha egy CDP-hívásra soha nem jön válasz (pl. a böngésző összeomlott és a websocket bezárult), a Node
+// üres eseményhurokkal csendben, 0-s kóddal kilépne: a CI-ben ez hamis zöld lenne. Ezt fogjuk el.
+let suiteDone = false;
+process.on("beforeExit", () => {
+  if (suiteDone) return;
+  console.error("\nE2E RUNNER STALLED: the event loop emptied before the suite finished (the browser probably crashed or a CDP call never answered).");
+  if (chromeErr) console.error(chromeErr.slice(-1500));
+  process.exit(3);
+});
+proc.on("exit", (code, sig) => { if (!suiteDone) console.error(`\n(browser process exited early: code ${code}, signal ${sig})`); });
 if (proc.stderr) proc.stderr.on("data", (d) => { chromeErr = (chromeErr + d).slice(-3000); });
 
 async function j(p, o) { for (let i = 0; i < 60; i++) { try { return await (await fetch(`http://127.0.0.1:${port}${p}`, o)).json(); } catch (e) { await sleep(250); } } throw new Error("DevTools not reachable"); }
@@ -102,7 +112,8 @@ async function connect(wsUrl) {
   const ws = new WebSocket(wsUrl); await new Promise((r, x) => { ws.onopen = r; ws.onerror = x; });
   let n = 0; const pend = {}; const exceptions = [];
   ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.method === "Runtime.exceptionThrown") exceptions.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text); if (d.id && pend[d.id]) { pend[d.id](d); delete pend[d.id]; } };
-  const send = (method, params = {}) => new Promise((r) => { const i = ++n; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
+  ws.onclose = () => { for (const k of Object.keys(pend)) { pend[k]({ error: { message: "websocket closed" } }); delete pend[k]; } };
+  const send = (method, params = {}) => new Promise((r) => { const i = ++n; pend[i] = r; try { ws.send(JSON.stringify({ id: i, method, params })); } catch (e) { delete pend[i]; r({ error: { message: "websocket send failed: " + e.message } }); } });
   const evaluate = async (expression) => {
     const d = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
     if (d.result?.exceptionDetails) throw new Error(d.result.exceptionDetails.exception?.description || d.result.exceptionDetails.text);
@@ -201,4 +212,5 @@ try {
   try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) {}
 }
 console.log(failed ? `\n${failed} scenario(s) failed` : `\nall ${results.length} scenarios passed`);
+suiteDone = true;
 process.exit(failed ? 1 : 0);
