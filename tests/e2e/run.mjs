@@ -144,6 +144,7 @@ try {
       : { uiMode: "advanced", tipShown: true, userNameAsked: true, customEndpoint: `${base}/v1`, models: { custom: ["mock-agent"] }, opt: sc.opt || {} };
     await panel.c.evaluate(`chrome.storage.local.set({ settings: ${JSON.stringify(seed)}, lastUsed: { provider: ${JSON.stringify(prov)}, model: ${JSON.stringify(model)} }, ...${JSON.stringify(sc.storage || {})} })`);
     await panel.c.send("Page.enable"); await panel.c.send("Page.reload"); await sleep(1500);
+    if (sc.setup) await sc.setup({ panel: panel.c, base });
     let runError = null;
     const t0 = Date.now();
     try {

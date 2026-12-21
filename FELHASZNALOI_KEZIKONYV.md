@@ -82,7 +82,8 @@ Minden kattintás, gépelés és navigáció után rövid visszajelzést is kap:
 |---|---|
 | `get_page_state` | A lap elemlistája és szükség esetén képernyőkép |
 | `click`, `type`, `scroll` | Kattintás, gépelés, görgetés egy számozott elemen |
-| `widget_set` | Makacs mezők beállítása a lap saját motorján keresztül: szövegszerkesztők (CKEditor 4/5, TinyMCE), kibővített legördülők (Chosen, Select2), rejtett vagy React-vezérelt mezők, jelölőnégyzetek |
+| `fill_form` | Több mező kitöltése egy lépésben, utána igény szerint a Mentés gomb: mezőnkénti modellhívás helyett egy |
+| `widget_set` | Makacs mezők beállítása a lap saját motorján keresztül: szövegszerkesztők (CKEditor 4/5, TinyMCE), kibővített legördülők (Chosen, Select2), rejtett vagy React-vezérelt mezők, jelölőnégyzetek. Az oldalállapot felsorolja az ilyen rejtett szerkesztőket és legördülőket (az opcióikkal), így a Mila egy lépésben beállíthatja őket |
 | `navigate`, `go_back` | Új cím megnyitása, vissza |
 | `read_text` | A lap teljes szövege (összefoglaláshoz, adatkinyeréshez) |
 | `read_structured` | A lap táblázatai sorokként (adatkinyeréshez, exporthoz) |
@@ -93,6 +94,8 @@ Minden kattintás, gépelés és navigáció után rövid visszajelzést is kap:
 | `deep_click`, `deep_type`, `press_key` | Natív egér- és billentyűesemények nehéz oldalakhoz (más domainről beágyazott keret, Shadow DOM) |
 | `wait` | Várakozás betöltésre |
 | `request_human` | Átadás neked (bejelentkezés, ellenőrzés, döntés) |
+
+A fájl- és adateszközöket (`read_structured`, `save_data`, `download`, `upload_file`, `list_folder`) a Mila csak akkor küldi el a modellnek, ha a feladat fájlról, exportról vagy táblázatról szól, vagy ha a modell a `more_tools` eszközzel kéri őket. Minden modellhívás az összes eszköz leírását viszi, így a ritkán kellők elhagyása minden hívást olcsóbbá tesz.
 | `done` | A feladat lezárása összefoglalóval |
 | `run_js` | Saját JavaScript futtatása a lapon. **Csak a `mila-dev` csomagban**; a Web Store szabályai tiltják a modell által írt kód futtatását |
 
@@ -173,6 +176,23 @@ A skill az induló lapra illeszkedve töltődik be, és akkor is, ha a Mila fut�
 ```
 
 Írd bele a saját boltod pontos feliratait és a gyakori munkafolyamataidat. Ha a Mila valahol téved, a futásnaplóból (8. fejezet) látod, hol, és abból pontosíthatod a skillt.
+
+### Skill-mappa: skillek fájlként
+
+A **⚙ Beállítások → Skillek → 📁 Skill-mappa kiválasztása…** gombbal kijelölhetsz egy mappát a gépeden. Onnantól minden skill egy almappa, benne egy `SKILL.md` fájllal:
+
+```
+skilljeim/
+  shoprenter-admin/SKILL.md
+  wordpress/SKILL.md
+```
+
+- A mappa túléli a Mila újratelepítését és a böngésző törlését, és tarthatod szinkronizált mappában (OneDrive, Google Drive) vagy gitben is.
+- A `SKILL.md`-t bármilyen szövegszerkesztővel szerkesztheted. A Mila minden agent-futás elején beolvassa a mappát, így a módosítás a következő feladatnál már él.
+- Csatlakoztatáskor a Milában már meglévő skillek kiíródnak a mappába. Ha a Milában törölsz egy skillt, a `SKILL.md`-je is törlődik (a mappában lévő saját fájljaidhoz nem nyúl).
+- A Chrome újraindítása után újra engedélyt kérhet: kattints a Beállításokban a **🔓 Újracsatlakozás** gombra. Addig a Mila az utolsó másolattal dolgozik.
+
+A `SKILL.md` formátuma ugyanaz, mint a lenti `.md` exporté, így egy skillt a mappája átmásolásával is megoszthatsz.
 
 ### Megosztás
 

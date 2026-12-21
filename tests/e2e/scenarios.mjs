@@ -78,6 +78,63 @@ export async function routineBulkCheck({ page, panel, base, requests, expect }, 
 
 export const scenarios = [
   {
+    name: "skill folder + fill_form: folder skill reaches the agent, one call fills and saves",
+    fixture: "bulk.html?sku=A1",
+    task: "Set the product name to Arbor sofa, the price to 199000 and save.",
+    // A legacy skill only in browser storage (must be written out to the folder) …
+    storage: { agentSkills: [{ id: "user_legacy", name: "Old shop notes", match: "nomatch.example", description: "legacy", openingThought: "", content: "legacy body" }] },
+    // … and a skill that exists only as a file in the folder (the browser's private file system stands in for a real folder).
+    async setup({ panel }) {
+      await panel.evaluate(`(async () => {
+        const root = await navigator.storage.getDirectory();
+        try { await root.removeEntry("skills-e2e", { recursive: true }); } catch (e) {}
+        const d = await root.getDirectoryHandle("skills-e2e", { create: true });
+        const sub = await d.getDirectoryHandle("demo-editor", { create: true });
+        const w = await (await sub.getFileHandle("SKILL.md", { create: true })).createWritable();
+        await w.write("---\\nname: Demo editor\\nmatch: bulk.html\\ndescription: Demo product editor\\nopeningThought: Prices are whole forints.\\n---\\nFOLDER-SKILL-MARKER: save with the Save button.\\n");
+        await w.close();
+        await setSkillsDirHandle(d);
+      })()`);
+    },
+    next(req, ctx) {
+      const s = ctx.scratch;
+      s.step = (s.step || 0) + 1;
+      if (s.step === 1) return { tool: "get_page_state", args: {} };
+      if (s.step === 2) {
+        const st = lastToolResult(req);
+        return { tool: "fill_form", args: { fields: [{ index: findIndex(st, "Product name"), text: "Arbor sofa" }, { index: findIndex(st, "Price"), text: "199000" }], submit_index: findIndex(st, "Save") } };
+      }
+      if (s.step === 3) { s.afterFill = lastToolResult(req); return { tool: "done", args: { summary: "Saved." } }; }
+      return { text: "done" };
+    },
+    async check({ page, panel, requests, chatText, expect, scratch }) {
+      expect((await page.evaluate(`document.getElementById("out").textContent`)) === "Saved: Arbor sofa", "page shows Saved: Arbor sofa");
+      expect(/\(3 (steps|lépés)\)/.test(chatText), "fill_form is recorded as 3 routine steps (type, type, click)");
+      expect(requests.length === 3, `3 model calls with fill_form (got ${requests.length})`);
+      expect(/FOLDER-SKILL-MARKER/.test(requests[0].system), "the skill written only in the folder reached the agent");
+      expect((scratch.afterFill?.filled || []).length === 2 && scratch.afterFill?.clicked != null, `fill_form filled 2 fields and clicked (got ${JSON.stringify(scratch.afterFill).slice(0, 160)})`);
+      const disk = await panel.evaluate(`(async () => {
+        const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("skills-e2e");
+        const names = []; for await (const [n] of d.entries()) names.push(n);
+        const ids = (await getUserSkills()).map((s) => s.id).sort();
+        return { names: names.sort(), ids };
+      })()`);
+      expect(disk.names.includes("old-shop-notes") && disk.names.includes("demo-editor"), `folder holds both skills (got ${JSON.stringify(disk.names)})`);
+      expect(disk.ids.join(",") === "fs:demo-editor,fs:old-shop-notes", `storage mirrors the folder (got ${disk.ids})`);
+      const life = await panel.evaluate(`(async () => {
+        const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("skills-e2e");
+        const sk = (await getUserSkills()).find((s) => s.id === "fs:old-shop-notes");
+        sk.content = "edited body"; await saveUserSkill(sk);
+        const txt = await (await (await (await d.getDirectoryHandle("old-shop-notes")).getFileHandle("SKILL.md")).getFile()).text();
+        await deleteUserSkill("fs:demo-editor");
+        const names = []; for await (const [n] of d.entries()) names.push(n);
+        return { edited: txt.includes("edited body"), names };
+      })()`);
+      expect(life.edited, "editing a skill rewrites its SKILL.md");
+      expect(!life.names.includes("demo-editor"), `deleting a skill removes its folder (left: ${life.names})`);
+    },
+  },
+  {
     name: "routine: record, save, bulk run from CSV",
     fixture: "bulk.html?sku=A1",
     task: "Set the product name to Arbor sofa, the price to 199000 and save.",
@@ -111,7 +168,10 @@ export const scenarios = [
       expect(requests.length === 4, `4 model calls (got ${requests.length})`);
       const sys = requests[0].system;
       expect(/Mila/.test(sys), "system prompt names Mila");
-      for (const t of requests[0].tools) expect(sys.includes(t), `system prompt mentions tool ${t}`);
+      const tools = requests[0].tools;
+      for (const t of ["get_page_state", "click", "type", "fill_form", "widget_set", "done", "more_tools"]) expect(tools.includes(t), `tool ${t} is offered`);
+      expect(!tools.includes("upload_file") && !tools.includes("save_data"), "file tools are left out of a form task (more_tools enables them)");
+      expect(sys.length < 4600, `system prompt is lean (${sys.length} chars)`);
       expect(!/[őűáéíó]/.test(sys), "system prompt is in English (one source)");
       const lang = process.env.UI_LANG === "hu" ? "Hungarian" : "English";
       expect(sys.includes(`done() summaries and request_human reasons in ${lang}`), `user-facing language set to ${lang}`);
@@ -155,9 +215,21 @@ export const scenarios = [
     next(req, ctx) {
       const s = ctx.scratch;
       s.step = (s.step || 0) + 1;
-      if (s.step === 1) return { tool: "widget_set", args: { op: "ckeditor", target: "desc", value: "<p>Solid oak</p>" } };
-      if (s.step === 2) { s.r1 = lastToolResult(req); return { tool: "widget_set", args: { op: "select", target: "#cat", value: "Sofas" } }; }
-      if (s.step === 3) { s.r2 = lastToolResult(req); return { tool: "done", args: { summary: "Set." } }; }
+      if (s.step === 1) return { tool: "get_page_state", args: {} };
+      if (s.step === 2) {
+        // The hidden editor and dropdown are not in the element list; the state names them as widgets.
+        s.widgets = lastToolResult(req)?.widgets || [];
+        const ed = s.widgets.find((w) => w.kind === "rich-text");
+        if (!ed) throw new Error("no rich-text widget in state: " + JSON.stringify(s.widgets));
+        return { tool: "widget_set", args: { op: ed.op, target: ed.target, value: "<p>Solid oak</p>" } };
+      }
+      if (s.step === 3) {
+        s.r1 = lastToolResult(req);
+        const dd = s.widgets.find((w) => w.kind === "dropdown");
+        if (!dd || !dd.options.includes("Sofas")) throw new Error("no dropdown widget with options: " + JSON.stringify(s.widgets));
+        return { tool: "widget_set", args: { op: dd.op, target: dd.target, value: "Sofas" } };
+      }
+      if (s.step === 4) { s.r2 = lastToolResult(req); return { tool: "done", args: { summary: "Set." } }; }
       return { text: "done" };
     },
     async check({ page, expect, scratch }) {

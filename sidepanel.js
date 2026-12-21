@@ -375,11 +375,25 @@ function newConversationState() {
 // Az agent eszközei. A modell felé minden szöveg ANGOL (egy forrás, nyelvtől független
 // viselkedés); a felhasználónak szóló válasz nyelvét a rendszerprompt adja meg.
 // A rendszerprompt eszközlistája ezekből generálódik (a leírás első mondatából) → nem csúszhat el.
+// Fájl-/adat-eszközök: csak akkor mennek a modellnek, ha a feladat fájlról szól, vagy a modell
+// kéri (more_tools). Minden hívás elküldi az összes eszközleírást, ezért a ritkán kellőket
+// nem cipeljük feleslegesen (~600 token hívásonként).
+const FILE_TOOL_NAMES = new Set(["read_structured", "save_data", "download", "list_folder", "upload_file"]);
+const MORE_TOOLS_TOOL = {
+  name: "more_tools",
+  description: "Enable the file and data tools: read_structured (tables), save_data (CSV/JSON export), download, list_folder, upload_file. Call it once when the task needs files, exports or tables.",
+  input_schema: { type: "object", properties: {} },
+};
+const FILE_TASK_RE = /\b(file|files|upload|download|csv|json|export|import|folder|pdf|excel|xlsx|table|tables|image|images|photo|attachment)\b|fájl|feltölt|letölt|export|import|mapp[áa]|táblázat|kép|fotó|csatol/i;
+function agentToolsFor(fileTools) {
+  return fileTools ? AGENT_TOOLS : AGENT_TOOLS.filter((t) => !FILE_TOOL_NAMES.has(t.name)).concat([MORE_TOOLS_TOOL]);
+}
+
 const AGENT_TOOLS = [
   {
     name: "get_page_state",
     description:
-      "Read the page: URL, title, scroll position and a NUMBERED list of the visible clickable/typeable elements (iframes included, marked frame:\"iframe\"). Element indices stay valid until the page changes. No screenshot by default; set with_screenshot:true only when you need visual information (layout, image/canvas/chart content, visual check of a result). The system attaches a screenshot automatically at the start and after navigation.",
+      "Read the page: URL, title and a NUMBERED list of the visible clickable/typeable elements (iframes included). Indices stay valid until the page changes. A screenshot comes automatically at the start and after navigation; ask with with_screenshot:true only for visual questions.",
     input_schema: {
       type: "object",
       properties: {
@@ -412,6 +426,18 @@ const AGENT_TOOLS = [
     },
   },
   {
+    name: "fill_form",
+    description: "Fill several fields in ONE call, then optionally click a button (e.g. Save). Use it whenever two or more fields on the same page are known: it is one step instead of many.",
+    input_schema: {
+      type: "object",
+      required: ["fields"],
+      properties: {
+        fields: { type: "array", items: { type: "object", required: ["index", "text"], properties: { index: { type: "integer" }, text: { type: "string" } } } },
+        submit_index: { type: "integer", description: "Optional: element to click after filling (Save, Submit)." },
+      },
+    },
+  },
+  {
     name: "scroll",
     description: "Scroll the page.",
     input_schema: {
@@ -439,7 +465,7 @@ const AGENT_TOOLS = [
   },
   {
     name: "wait",
-    description: "Wait until NEW content appears on the page and settles (not a fixed sleep). Use it once after sending a message to an AI chat, or for a long generation/upload, then read. seconds is only an upper limit. reason in the result: idle_after_change = new content arrived and settled; timeout = nothing arrived. Clicks, typing and navigation already wait for the page to settle, so do not add wait after them.",
+    description: "Wait until NEW content appears and settles (after sending a chat message, a long generation or upload). reason: idle_after_change = new content settled; timeout = nothing came. Clicks, typing and navigation already wait, so do not add wait after them.",
     input_schema: {
       type: "object",
       properties: { seconds: { type: "number", description: "Upper limit in seconds (max 90). Default 60; returns earlier once the content settles." } },
@@ -586,14 +612,6 @@ const AGENT_TOOLS = [
   },
 ];
 
-// A modellnek menő eszközlista a valódi eszközdefiníciókból (név + a leírás első mondata).
-function agentToolListText(tools) {
-  return tools.map((t) => {
-    const first = String(t.description || "").split(/(?<=[.!?])\s/)[0];
-    return `- ${t.name}: ${first}`;
-  }).join("\n");
-}
-
 // Az agent rendszerpromptja. EGY forrás, ANGOLUL (a modellek így a legmegbízhatóbbak, és nem
 // csúszik el két kézi fordítás); a felhasználónak szóló szövegek nyelvét a "LANGUAGE" rész adja meg.
 // Az egykori beépített "megbízhatósági alapelvek" skill ide olvadt be, ellentmondások nélkül.
@@ -615,9 +633,6 @@ async function buildAgentSystemPrompt(tabInfo, { skillContext = null } = {}) {
 - URL: ${tabInfo.url}
 - Title: ${tabInfo.title}
 
-# Tools
-${agentToolListText(AGENT_TOOLS.concat(_mcpTools || []))}
-
 # How you see the page
 - get_page_state gives numbered elements. Use those indices with click and type.
 - Every action result (click, type, press_key, widget_set, navigate, scroll, ...) has an \`after\` field: url, title, page_changed, and modal, alerts or new_text (text lines that just appeared, such as a success message) when present.
@@ -625,12 +640,13 @@ ${agentToolListText(AGENT_TOOLS.concat(_mcpTools || []))}
   - page_changed:false → your indices are still valid; continue without calling get_page_state.
   - page_changed:true, a new modal, or a new URL → call get_page_state before using any index.
 - Never act on an element you remember from an earlier page; only the latest state counts.
+- If the state has \`widgets\`, those are hidden rich-text editors and dropdowns that the element list cannot reach: set each with one widget_set call using the given op and target (dropdown value = one of its options).
 - If \`after\` contains site_skills, a new site's notes were loaded: read and follow them.
 
 # How to work
 1. Start with get_page_state.
 2. Act directly. If the task is clear, do it; do not ask for confirmation. Mila itself asks the user before clicks that look irreversible (delete, pay, order), so you do not need to.
-3. Do one or two actions, then check the result in \`after\` (or in a fresh get_page_state when the page changed).
+3. Batch what you already know: fill several fields with one fill_form (submit_index for the Save button), or send several independent tool calls in one response. Then check the result in \`after\` (or in a fresh get_page_state when the page changed). Fewer steps are faster and cheaper.
 4. A popup, cookie banner or overlay in the way: close or accept it yourself, then continue.
 5. If a click or type has no effect (a dropdown does not change, a rich-text field stays empty, a price does not recalculate), do not repeat it: ${widgetHint}.
 6. If the state has a modal, a dialog is open: its elements come first and the covered background is left out. Make the selection inside it, then press its confirming button (select, insert, save, OK); do not reach for the background while it is open.
@@ -1603,6 +1619,9 @@ async function runChat({ provider, model, apiKey, attachments }) {
 // ============================================================
 async function runAgent({ userText, attachments, provider, model, apiKey }) {
   agentAttachments = attachments || [];
+  // Skill-mappa: ha csatlakoztatva és engedélyezve, a futás a mappa friss tartalmával indul
+  // (kívülről, szövegszerkesztővel módosított SKILL.md is azonnal él).
+  try { if (typeof syncSkillsWithFolder === "function") await syncSkillsWithFolder(); } catch (e) {}
 
   // EZ a futás SAJÁT abort-controllere. A globális `abortController`-t egy ÚJ futás indulása vagy
   // a leállítás bármikor lenullázhatja/lecserélheti (pl. ha a user közben új üzenetet küld egy
@@ -1730,7 +1749,7 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
   let finalAnswer = null;
   const agentSteps = [];
   let firstStateDone = false;          // a futás első get_page_state-je megvolt-e (akkor force-kép)
-  let runIn = 0, runOut = 0, callCount = 0; // valós token-mérés a válaszok usage mezőjéből
+  let runIn = 0, runOut = 0, runCached = 0, callCount = 0; // valós token-mérés a válaszok usage mezőjéből
   const recordedSteps = [];            // rutin-felvétel: az állapotváltó lépések locatorral
   let prevIterUrl = tabInfo.url;       // navigáció-érzékelés a felvett lépések expectNav jelöléséhez
   // MODELL-ROUTE: managed OpenRouter úton olcsó alap → szükség esetén GUI-nehéz fallback.
@@ -1806,8 +1825,10 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
   const MODEL_TIMEOUT_MS = 90000;    // a modellhívás se fagyjon be örökre
   // Csak ezek számítanak "akciónak" a beragadás-/ismétlés-detektorban.
   // A wait / read_text / get_page_state (megfigyelő eszközök) SOHA nem váltanak ki beragadás-leállást.
+  let fileTools = FILE_TASK_RE.test(userText || "") || !!(attachments && attachments.length);
+  const runTools = () => agentToolsFor(fileTools).concat(_mcpTools);
   const STATE_CHANGING_TOOLS = new Set([
-    "click", "type", "scroll", "navigate", "go_back",
+    "click", "type", "fill_form", "scroll", "navigate", "go_back",
     "deep_click", "deep_type", "press_key", "upload_file", "run_js", "widget_set",
   ]);
 
@@ -1837,7 +1858,7 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
         model: currentModel, apiKey,
         system: systemPrompt,
         messages: apiMessages,
-        tools: adapter.buildTools(AGENT_TOOLS.concat(_mcpTools)),
+        tools: adapter.buildTools(runTools()),
         signal: myAbort.signal,
       }), MODEL_TIMEOUT_MS, "modell-hívás");
       let response;
@@ -1875,7 +1896,7 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
           onStep({ type: "thinking", text: L(`⚙️ Rate-limit/torlódás (${from}) → átváltok a tartalék modellre: ${currentModel}`, `⚙️ Rate limit/overload (${from}) → switching to the fallback model: ${currentModel}`) });
           response = await withTimeout(adapter.call({
             model: currentModel, apiKey, system: systemPrompt, messages: apiMessages,
-            tools: adapter.buildTools(AGENT_TOOLS.concat(_mcpTools)), signal: myAbort.signal,
+            tools: adapter.buildTools(runTools()), signal: myAbort.signal,
           }), MODEL_TIMEOUT_MS, "modell-hívás");
         } else if (rate && (OPT.rotateModels || OPT.patientRateLimit)) {
           // ÁLTALÁNOS RATE-LIMIT RECOVERY (free-tier): ELŐSZÖR rotáció egy szabad modellre (azonnali —
@@ -1904,7 +1925,7 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
             try {
               response = await withTimeout(adapter.call({
                 model: currentModel, apiKey, system: systemPrompt, messages: apiMessages,
-                tools: adapter.buildTools(AGENT_TOOLS.concat(_mcpTools)), signal: myAbort.signal,
+                tools: adapter.buildTools(runTools()), signal: myAbort.signal,
               }), MODEL_TIMEOUT_MS, "modell-hívás");
               ok = true; updateStatus(""); break;
             } catch (e2) {
@@ -1914,7 +1935,7 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
               lastErr = e2;
             }
           }
-          if (!ok) throw new Error("Minden elérhető modell kvótája kimerült (rate-limit), a rotáció és a türelmes várakozás után is — valószínűleg a NAPI keret fogyott el. Válts másik PROVIDERre (pl. Groq) vagy fizetős kulcsra, és próbáld újra.");
+          if (!ok) throw new Error(L("Minden elérhető modell kvótája kimerült (rate-limit), a modellváltás és a várakozás után is; valószínűleg a NAPI keret fogyott el. Válts másik szolgáltatóra vagy fizetős kulcsra, és próbáld újra.", "Every available model is rate limited, even after switching models and waiting; the DAILY quota is probably used up. Switch to another provider or a paid key and try again."));
         } else {
           throw err;
         }
@@ -1924,8 +1945,8 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
       if (adapter.getUsage) {
         const u = adapter.getUsage(response);
         if (u) {
-          runIn += u.in || 0; runOut += u.out || 0; callCount++;
-          runCostFt += estimateCostFt(currentModel, u.in, u.out);
+          runIn += u.in || 0; runOut += u.out || 0; runCached += u.cached || 0; callCount++;
+          runCostFt += estimateCostFt(currentModel, u.costIn != null ? u.costIn : u.in, u.out);
           try { console.log(`[mca][usage] hívás #${callCount}: input ${u.in} / output ${u.out} token`); } catch (e) {}
         }
       }
@@ -1940,7 +1961,8 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
       // (minden provider) + Ft-alapú (managed). Bukásnál tiszta üzenet, nem néma 300 Ft-os égés.
       if ((OPT.runCapTokens && runIn >= OPT.runCapTokens) ||
           (budgetOn && OPT.runCapFt && runCostFt >= OPT.runCapFt)) {
-        finalAnswer = `⚠️ Ez a futás szokatlanul sokat fogyasztott (${callCount} hívás, ~${Math.round(runIn/1000)}k token${budgetOn ? `, ~${Math.round(runCostFt)} Ft` : ""}), de nem fejeződött be — valószínűleg elakadt egy bonyolult felületen (pl. sok elemű modál). Leállítottam, hogy ne égjen tovább. Pontosítsd a feladatot, nézd meg a logot, vagy vedd fel rutinként a működő lépéseket.`;
+        finalAnswer = L(`⚠️ Ez a futás szokatlanul sokat fogyasztott (${callCount} hívás, ~${Math.round(runIn/1000)}k token${budgetOn ? `, ~${Math.round(runCostFt)} Ft` : ""}), de nem fejeződött be, valószínűleg elakadt egy bonyolult felületen (pl. sok elemű modál). Leállítottam, hogy ne égjen tovább. Pontosítsd a feladatot, nézd meg a logot, vagy vedd fel rutinként a működő lépéseket.`,
+          `⚠️ This run used unusually much (${callCount} calls, ~${Math.round(runIn/1000)}k tokens${budgetOn ? `, ~${Math.round(runCostFt)} HUF` : ""}) without finishing, probably stuck on a complex page (e.g. a dialog with many elements). I stopped it so it does not burn more. Make the task more specific, check the log, or record the working steps as a routine.`);
         break;
       }
 
@@ -1978,7 +2000,7 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
         }
         // Keret kifutott: ha degenerált, NE garbage-et adjunk vissza, hanem érthető hibát.
         finalAnswer = isDegenerate
-          ? "⚠️ Nem tudtam befejezni a feladatot — elakadtam (a modell a lépés helyett a képet írta le). Próbáld újra, pontosítsd a feladatot, vagy válts erősebb modellre. Nézd meg a run-logot, hol akadtam el."
+          ? L("⚠️ Nem tudtam befejezni a feladatot, elakadtam (a modell a lépés helyett a képet írta le). Próbáld újra, pontosítsd a feladatot, vagy válts erősebb modellre. Nézd meg a run-logot, hol akadtam el.", "⚠️ I could not finish the task: the model described the image instead of taking a step. Try again, make the task more specific, or switch to a stronger model. The run log shows where it got stuck.")
           : (txt || t("agentDone"));
         try { if (rawAssistantMessage) apiMessages.push(rawAssistantMessage); } catch (e) {}
         break;
@@ -2008,8 +2030,15 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
 
         // STALE-INDEX ŐR: navigáció után friss get_page_state nélkül ne kattints/írj
         // elavult indexre (ez volt a "régi oldal adataiban keres" hiba forrása).
-        if ((tc.name === "click" || tc.name === "type") && pageChangedSinceState) {
-          const note = "STALE_INDICES: az oldal megváltozott a legutóbbi get_page_state óta, ezért NEM hajtottam végre ezt a műveletet. Hívj get_page_state-et friss indexekért, majd próbáld újra.";
+        if (tc.name === "more_tools") {
+          fileTools = true;
+          const r = { enabled: [...FILE_TOOL_NAMES], note: "The file and data tools are available from your next step." };
+          executedResults.push({ id: tc.id, name: tc.name, result: r, isError: false });
+          onStep({ type: "result", name: tc.name, summary: L("Fájl-eszközök bekapcsolva", "File tools enabled") });
+          continue;
+        }
+        if ((tc.name === "click" || tc.name === "type" || tc.name === "fill_form") && pageChangedSinceState) {
+          const note = "STALE_INDICES: the page changed since the last get_page_state, so this action was NOT carried out. Call get_page_state for fresh indices, then try again.";
           onStep({ type: "error", name: tc.name, error: note });
           agentSteps.push({ type: "error", name: tc.name, error: note });
           executedResults.push({ id: tc.id, name: tc.name, result: { error: note }, isError: true });
@@ -2026,8 +2055,8 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
         // Emberi interakciót igénylő eszközök NEM futnak a 60s tool-timeoutba
         // (request_human; ill. a write-gate-es kattintás, ahol jóváhagyás kell).
         const needsHuman = tc.name === "request_human" ||
-          (tc.name === "click" && OPT.writeGate && OPT.writeGate.enabled &&
-           isDestructiveText((_agentIndexMap.get(execInput.index) || {}).text));
+          ((tc.name === "click" || tc.name === "fill_form") && OPT.writeGate && OPT.writeGate.enabled &&
+           isDestructiveText((_agentIndexMap.get(tc.name === "click" ? execInput.index : execInput.submit_index) || {}).text));
         // A wait saját felső korlátja (max 90s) hosszabb lehet a 60s tool-timeoutnál →
         // a wait a SAJÁT maxMs-éhez igazított timeoutot kap (+5s puffer), különben a
         // "wait(90)" fizikailag lehetetlen (a külső timeout 60s-nál hibával lelövi).
@@ -2150,17 +2179,18 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
 
       // Kemény leállítás: ne pörögjön a végtelenségig
       if (clickStreak >= clickStopAt) {
-        finalAnswer = `⚠️ Úgy tűnik, beragadtam: ${clickStreak} kattintás ugyanazon az oldalon, érdemi előrelépés (gépelés, navigáció, mentés) nélkül. Leállítottam, hogy ne égjen tovább. Valószínűleg egy bonyolult felület (pl. modál vagy média-kezelő) állította meg — nézd meg a run-logot, vagy vedd fel kézzel rutinként a működő lépéseket.`;
+        finalAnswer = L(`⚠️ Úgy tűnik, beragadtam: ${clickStreak} kattintás ugyanazon az oldalon, érdemi előrelépés (gépelés, navigáció, mentés) nélkül. Leállítottam, hogy ne égjen tovább. Valószínűleg egy bonyolult felület (pl. modál vagy média-kezelő) állította meg; nézd meg a run-logot, vagy vedd fel kézzel rutinként a működő lépéseket.`,
+          `⚠️ I seem to be stuck: ${clickStreak} clicks on the same page without real progress (typing, navigation, saving). I stopped so it does not burn more. A complex page (e.g. a dialog or media manager) probably held it up; check the run log, or record the working steps as a routine yourself.`);
         break;
       }
       if (repeatCount >= 4 || stateOnlyRounds >= 3 || waitTimeoutStreak >= 3) {
-        finalAnswer = "⚠️ Úgy tűnik, beragadtam: " +
+        finalAnswer = L("⚠️ Úgy tűnik, beragadtam: ", "⚠️ I seem to be stuck: ") +
           (repeatCount >= 4
-            ? "ugyanazt a műveletet ismételtem eredmény nélkül."
+            ? L("ugyanazt a műveletet ismételtem eredmény nélkül.", "I repeated the same action without result.")
             : waitTimeoutStreak >= 3
-              ? "többször vártam, de az oldalon nem jött új tartalom (lehet, hogy a válasz nem készül el, vagy emberi lépés kell)."
-              : "többször ugyanazt az oldalt néztem új tartalom/haladás nélkül.") +
-          " Leállítottam a futást, hogy ne pörögjek feleslegesen. Pontosítsd a feladatot, vagy nézd meg a run-logot, hol akadtam el.";
+              ? L("többször vártam, de az oldalon nem jött új tartalom (lehet, hogy a válasz nem készül el, vagy emberi lépés kell).", "I waited several times but no new content arrived (the reply may not be coming, or a human step is needed).")
+              : L("többször ugyanazt az oldalt néztem új tartalom/haladás nélkül.", "I looked at the same page several times without new content or progress.")) +
+          L(" Leállítottam a futást, hogy ne pörögjek feleslegesen. Pontosítsd a feladatot, vagy nézd meg a run-logot, hol akadtam el.", " I stopped the run so it does not spin. Make the task more specific, or check the run log to see where I got stuck.");
         break;
       }
 
@@ -2213,7 +2243,8 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
   // MÉRÉS: a futás tényleges token-mérlege (a savings igazolásához)
   if (OPT.measure && callCount) {
     const avgIn = Math.round(runIn / callCount);
-    appendSystemMessage(L(`📊 Token-mérleg: ${callCount} modell-hívás · input ${runIn} / output ${runOut} · átlag input ${avgIn}/hívás`, `📊 Tokens: ${callCount} model calls · input ${runIn} / output ${runOut} · average input ${avgIn}/call`));
+    const cachedTxt = runCached ? L(` · ebből cache-ből ${runCached}`, ` · ${runCached} from cache`) : "";
+    appendSystemMessage(L(`📊 Token-mérleg: ${callCount} modell-hívás · input ${runIn}${cachedTxt} / output ${runOut} · átlag input ${avgIn}/hívás`, `📊 Tokens: ${callCount} model calls · input ${runIn}${cachedTxt} / output ${runOut} · average input ${avgIn}/call`));
   }
   // HAVI KERET: a futás becsült Ft-költségét hozzáadjuk + kijelezzük (csak ha van keret).
   if (budgetOn && runCostFt > 0) {
@@ -2275,7 +2306,7 @@ let _agentIndexMap = new Map();
 // az indexei érvényesek. A PAGE_SUMMARY nem számozza újra az elemeket.
 let _lastStateSig = null, _lastStateUrl = "";
 let _skillsLoaded = new Set();
-const AFTER_TOOLS = new Set(["click", "type", "press_key", "deep_click", "deep_type", "widget_set",
+const AFTER_TOOLS = new Set(["click", "type", "fill_form", "press_key", "deep_click", "deep_type", "widget_set",
   "navigate", "go_back", "scroll", "upload_file", "run_js"]);
 
 async function pageAfter(tabId) {
@@ -2803,7 +2834,7 @@ async function executeAgentTool(name, input, tabId) {
         });
       } catch (e) {}
       const subFrames = (allFramesResp?.results || []).filter((r) => r.frameId !== 0);
-      let subModal = null; // ha a modál egy iframe-ben nyílt (a top frame-ben nincs)
+      let subModal = null, subWidgets = []; // ha a modál egy iframe-ben nyílt (a top frame-ben nincs)
 
       for (const f of subFrames) {
         try {
@@ -2823,6 +2854,7 @@ async function executeAgentTool(name, input, tabId) {
             }
             startIndex += els.length;
             if (st.modal && !subModal) subModal = { ...st.modal, frame_url: (st.url || "").slice(0, 80) };
+            if (st.widgets) subWidgets.push(...st.widgets.map((w) => ({ ...w, frame_url: (st.url || "").slice(0, 80) })));
             framesInfo.push({ frameId: f.frameId, url: st.url, isTop: false, elementCount: els.length });
           }
         } catch (e) { /* skip */ }
@@ -2836,6 +2868,8 @@ async function executeAgentTool(name, input, tabId) {
         frames: framesInfo,
       };
       if (topState.modal || subModal) mergedState.modal = topState.modal || subModal;
+      const widgets = (topState.widgets || []).concat(subWidgets).slice(0, 12);
+      if (widgets.length) mergedState.widgets = widgets;
       _lastStateSig = topState.sig || null; // az akciók utáni `after.page_changed` ehhez mér
       _lastStateUrl = topState.url || "";
       mergedState.challenge = detectCloudflareChallenge(mergedState);
@@ -2882,6 +2916,23 @@ async function executeAgentTool(name, input, tabId) {
       }
       if (_leanMode) mergedState.note = "Lean mode: screenshots are off and only the first elements are listed; do not ask for screenshots.";
       return { state: mergedState, screenshotDataUrl };
+    }
+    case "fill_form": {
+      const fields = Array.isArray(input.fields) ? input.fields : [];
+      if (!fields.length) throw new Error("fields is empty: pass [{index, text}, ...].");
+      const filled = [];
+      for (const f of fields) {
+        try {
+          await executeAgentTool("type", { index: f.index, text: String(f.text ?? ""), clear: f.clear !== false }, tabId);
+          filled.push(f.index);
+        } catch (e) {
+          throw new Error(`Field #${f.index} failed: ${e.message}` + (filled.length ? ` (already filled: ${filled.join(", ")})` : ""));
+        }
+      }
+      if (input.submit_index == null) return { filled };
+      const c = await executeAgentTool("click", { index: input.submit_index }, tabId);
+      if (c && c.declined) return { filled, submit: c };
+      return { filled, clicked: input.submit_index };
     }
     case "click": {
       if (_leanMode && _leanAllowed && !_leanAllowed.has(input.index)) {
@@ -3280,6 +3331,10 @@ function recordStepForRoutine(rec, name, input) {
   else if (name === "run_js") rec.push({ action: "run_js", code: input.code });
   /* @dev-only:end */
   else if (name === "click") { const e = _agentIndexMap.get(input.index); if (e && e.locator) rec.push({ action: "click", locator: e.locator, text: e.text }); }
+  else if (name === "fill_form") {
+    for (const f of input.fields || []) recordStepForRoutine(rec, "type", { index: f.index, text: String(f.text ?? ""), clear: true });
+    if (input.submit_index != null) recordStepForRoutine(rec, "click", { index: input.submit_index });
+  }
   else if (name === "type") { const e = _agentIndexMap.get(input.index); if (e && e.locator) rec.push({ action: "type", locator: e.locator, text: e.text, value: input.text || "", clear: input.clear !== false, submit: !!input.submit }); }
 }
 
@@ -3302,6 +3357,7 @@ function summarizeToolResult(name, result) {
   const af = result.after ? (result.after.page_changed ? L(" · a lap megváltozott", " · page changed") : "") + (result.after.modal ? L(" · felugró ablak nyitva", " · dialog open") : "") : "";
   if (name === "request_human") return result.resumed ? L("Folytatás (a felhasználó jelzett)", "Continuing (the user signalled)") : L("Várakozás a felhasználóra…", "Waiting for the user…");
   if (name === "click") return L(`Kattintva: #${result.clicked} (${result.tag})`, `Clicked: #${result.clicked} (${result.tag})`) + af;
+  if (name === "fill_form") return L(`Kitöltve: ${(result.filled || []).length} mező`, `Filled ${(result.filled || []).length} field(s)`) + (result.clicked != null ? L(` · kattintva #${result.clicked}`, ` · clicked #${result.clicked}`) : "") + af;
   if (name === "type") return L(`Beírva #${result.typed}: `, `Typed #${result.typed}: `) + (result.text || "").slice(0, 60) + af;
   if (name === "scroll") return L("Görgetve", "Scrolled");
   if (name === "navigate") return L(`Navigáció: ${result.navigated_to}`, `Navigated: ${result.navigated_to}`);
@@ -3434,7 +3490,11 @@ const ANTHROPIC_ADAPTER = {
   async call({ model, apiKey, system, messages, tools, signal }) {
     // max_tokens 16000: az 5-ös Claude-ok mindig gondolkodnak, és a gondolkodás is ebből fogy.
     const base = { model, max_tokens: 16000, messages };
-    if (system) base.system = system;
+    // PROMPT-CACHE: a felső szintű cache_control a beszélgetés végét cache-eli (a következő hívás
+    // az előzményt ~10%-os áron olvassa vissza); a rendszerprompton lévő töréspont az eszközöket
+    // és a promptot akkor is megtartja, ha a régi elemlisták nyírása az előzményt átírja.
+    base.cache_control = { type: "ephemeral" };
+    if (system) base.system = [{ type: "text", text: system, cache_control: { type: "ephemeral" } }];
     if (tools) base.tools = tools;
     const extras = anthropicModelExtras(model);
     const send = async (useExtras) => {
@@ -3513,7 +3573,10 @@ const ANTHROPIC_ADAPTER = {
   },
   getUsage(r) {
     const u = r && r.usage;
-    return u ? { in: u.input_tokens || 0, out: u.output_tokens || 0 } : null;
+    if (!u) return null;
+    const read = u.cache_read_input_tokens || 0, write = u.cache_creation_input_tokens || 0, fresh = u.input_tokens || 0;
+    // Költséghez: cache-olvasás 0,1×, cache-írás 1,25× (5 perces TTL) az alapárhoz képest.
+    return { in: fresh + read + write, out: u.output_tokens || 0, cached: read, costIn: fresh + read * 0.1 + write * 1.25 };
   },
 };
 
@@ -3542,7 +3605,7 @@ function buildAnthropicToolResultBlock({ id, name, result, isError }) {
   if (name === "get_page_state") {
     const content = [];
     const state = result.state || {};
-    const compactState = { url: state.url, title: state.title, scroll: state.scroll, ...(state.modal ? { modal: state.modal } : {}), elements: state.elements, ...(state.note ? { note: state.note } : {}) };
+    const compactState = { url: state.url, title: state.title, scroll: state.scroll, ...(state.modal ? { modal: state.modal } : {}), elements: state.elements, ...(state.widgets ? { widgets: state.widgets } : {}), ...(state.note ? { note: state.note } : {}) };
     content.push({ type: "text", text: "PAGE_STATE:\n" + JSON.stringify(compactState) });
     if (result.screenshotDataUrl) {
       const m = result.screenshotDataUrl.match(/^data:(.*?);base64,(.*)$/);
@@ -3622,7 +3685,7 @@ function makeOpenAIAdapter(provider) {
         }
 
         // Groq tool_use_failed: a Llama néha rossz tool formátumot ad ki, próbáljuk megint
-        if (res.status === 400 && errText.includes("tool_use_failed") && attempt < maxRetries) {
+        if (res.status === 400 && /tool_use_failed|output_parse_failed/.test(errText) && attempt < maxRetries) {
           console.warn(`[agent] ${provider} tool_use_failed, retry ${attempt + 1}/${maxRetries}`);
           // Hozzáadunk egy szigorítást a system promptba a következő körre
           if (attempt === 0) {
@@ -3754,7 +3817,9 @@ function makeOpenAIAdapter(provider) {
     },
     getUsage(r) {
       const u = r && r.usage;
-      return u ? { in: u.prompt_tokens || 0, out: u.completion_tokens || 0 } : null;
+      if (!u) return null;
+      const cached = (u.prompt_tokens_details && u.prompt_tokens_details.cached_tokens) || u.prompt_cache_hit_tokens || 0;
+      return { in: u.prompt_tokens || 0, out: u.completion_tokens || 0, cached };
     },
   };
 }
@@ -3803,7 +3868,7 @@ function openAIToolResultText({ name, result, isError }) {
   if (name === "get_page_state") {
     const s = result.state || {};
     return JSON.stringify({
-      url: s.url, title: s.title, scroll: s.scroll, ...(s.modal ? { modal: s.modal } : {}), elements: s.elements,
+      url: s.url, title: s.title, scroll: s.scroll, ...(s.modal ? { modal: s.modal } : {}), elements: s.elements, ...(s.widgets ? { widgets: s.widgets } : {}),
       note: [s.note, result.screenshotDataUrl ? "(screenshot in the next user message)" : ""].filter(Boolean).join(" ") || undefined,
     });
   }
@@ -3903,7 +3968,7 @@ const GEMINI_ADAPTER = {
   },
   getUsage(r) {
     const u = r && r.usageMetadata;
-    return u ? { in: u.promptTokenCount || 0, out: u.candidatesTokenCount || 0 } : null;
+    return u ? { in: u.promptTokenCount || 0, out: u.candidatesTokenCount || 0, cached: u.cachedContentTokenCount || 0 } : null;
   },
 };
 
@@ -3911,7 +3976,7 @@ function geminiToolResultResponse({ name, result, isError }) {
   if (isError) return { error: result.error || "ismeretlen hiba" };
   if (name === "get_page_state") {
     const s = result.state || {};
-    return { url: s.url, title: s.title, scroll: s.scroll, ...(s.modal ? { modal: s.modal } : {}), elements: s.elements, ...(s.note ? { note: s.note } : {}) };
+    return { url: s.url, title: s.title, scroll: s.scroll, ...(s.modal ? { modal: s.modal } : {}), elements: s.elements, ...(s.widgets ? { widgets: s.widgets } : {}), ...(s.note ? { note: s.note } : {}) };
   }
   // Gemini elvárja, hogy a response objektum legyen
   if (typeof result === "string") return { text: result };

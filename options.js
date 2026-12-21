@@ -36,8 +36,42 @@ async function load() {
   setVal("mcpServers", (s.mcpServers || []).map((x) => `${x.name}|${x.url}`).join("\n"));
   setVal("optMaxIter", s.maxAgentIterations || 80);
   await renderUsage();
+  try { await syncSkillsWithFolder(); } catch (e) {}
+  await renderSkillsFolder();
   await renderSkills();
   await renderLogs();
+}
+
+// Skill-mappa állapota és gombjai (csatlakoztatás, újraengedélyezés, leválasztás).
+async function renderSkillsFolder() {
+  const st = await skillsDirStatus();
+  const btn = document.getElementById("skillDirBtn");
+  const off = document.getElementById("skillDirOffBtn");
+  const msg = document.getElementById("skillDirStatus");
+  if (!btn) return;
+  off.classList.toggle("hidden", !st.connected);
+  if (!st.connected) {
+    btn.textContent = t("optSkillDirConnect");
+    msg.textContent = t("optSkillDirNone");
+  } else if (!st.granted) {
+    btn.textContent = t("optSkillDirReconnect", [st.name]);
+    msg.textContent = t("optSkillDirNoPerm");
+  } else {
+    const n = (await getUserSkills()).length;
+    btn.textContent = t("optSkillDirChange");
+    msg.textContent = t("optSkillDirOn", [st.name, String(n)]);
+  }
+}
+async function onSkillDirClick() {
+  try {
+    const st = await skillsDirStatus();
+    const r = (st.connected && !st.granted) ? await syncSkillsWithFolder({ prompt: true }) : await connectSkillsFolder();
+    if (r && r.ok) showSkillStatus(t("optSkillDirSynced", [String(r.count), String(r.migrated || 0)]), "ok");
+  } catch (e) {
+    if (!e || e.name !== "AbortError") showSkillStatus(String((e && e.message) || e), "err");
+  }
+  await renderSkillsFolder();
+  await renderSkills();
 }
 
 async function save() {
@@ -430,6 +464,12 @@ async function importSkillFiles(files) {
 }
 
 document.getElementById("skillExportAllBtn").addEventListener("click", exportAllSkills);
+document.getElementById("skillDirBtn").addEventListener("click", onSkillDirClick);
+document.getElementById("skillDirOffBtn").addEventListener("click", async () => {
+  if (!confirm(t("optSkillDirDisconnectConfirm"))) return;
+  await disconnectSkillsFolder();
+  await renderSkillsFolder();
+});
 document.getElementById("skillImportBtn").addEventListener("click", () =>
   document.getElementById("skillImportInput").click()
 );

@@ -150,7 +150,7 @@
     "message": "🧠 Skillek (oldal-specifikus tudás)"
   },
   "optSkillsIntro": {
-    "message": "Markdown jegyzetek az agentnek egyes weboldalakhoz. A skill akkor töltődik be, ha a lap URL-je tartalmazza a Match szöveget (* = minden oldal), akkor is, ha az agent futás közben ér arra az oldalra. A nyitó gondolatot olvassa elsőként. Menteni és visszatölteni a lenti Biztonsági mentés résznél lehet."
+    "message": "Markdown jegyzetek az agentnek egyes weboldalakhoz. A skill akkor töltődik be, ha a lap URL-je tartalmazza a Match szöveget (* = minden oldal), akkor is, ha az agent futás közben ér arra az oldalra. A nyitó gondolatot olvassa elsőként. Skill-mappában fájlként, hosszú távon is megmaradnak."
   },
   "optSkillOpening": {
     "message": "Nyitó gondolat (kötelező)"
@@ -643,5 +643,53 @@
   },
   "workDirTitle": {
     "message": "Munkamappa kijelölése (Mila innen tölt fel / ide ment)"
+  },
+  "optSkillDirConnect": {
+    "message": "📁 Skill-mappa kiválasztása…"
+  },
+  "optSkillDirChange": {
+    "message": "📁 Másik mappa"
+  },
+  "optSkillDirReconnect": {
+    "message": "🔓 Újracsatlakozás: $p1$",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "optSkillDirDisconnect": {
+    "message": "Leválasztás"
+  },
+  "optSkillDirDisconnectConfirm": {
+    "message": "Leválasztod a skill-mappát? A fájlok a gépeden maradnak; a Mila megtartja a mostani másolatot, és nem ír többé a mappába."
+  },
+  "optSkillDirNone": {
+    "message": "A skillek most csak a böngészőben vannak. Válassz mappát, hogy fájlként is megmaradjanak: skillenként egy mappa SKILL.md fájllal, ami a Mila újratelepítését is túléli, és szerkeszthető, megosztható."
+  },
+  "optSkillDirNoPerm": {
+    "message": "Újraindítás után a Chrome újra engedélyt kér. Addig a Mila az utolsó másolatot használja."
+  },
+  "optSkillDirOn": {
+    "message": "Mappa: $p1$ · $p2$ skill fájlként (<skill>/SKILL.md). A mappában végzett módosítást a következő agent-futás már használja.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      },
+      "p2": {
+        "content": "$2"
+      }
+    }
+  },
+  "optSkillDirSynced": {
+    "message": "Skill-mappa szinkronizálva: $p1$ skill, ebből $p2$ most került ki a böngészőből.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      },
+      "p2": {
+        "content": "$2"
+      }
+    }
   }
 }

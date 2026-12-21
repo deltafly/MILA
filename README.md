@@ -6,7 +6,7 @@
 
 **Free. Everything unlocked. No subscription, no middleman. Your keys, your models, your data.**
 
-![version](https://img.shields.io/badge/version-4.25.0-orange) ![license](https://img.shields.io/badge/license-MIT-blue) ![manifest](https://img.shields.io/badge/manifest-v3-green)
+![version](https://img.shields.io/badge/version-4.26.0-orange) ![license](https://img.shields.io/badge/license-MIT-blue) ![manifest](https://img.shields.io/badge/manifest-v3-green)
 
 > Mascot: a white French bulldog. Full guide: [English](USER_GUIDE.md) · [Magyar](FELHASZNALOI_KEZIKONYV.md)
 
@@ -31,6 +31,7 @@
 |---|---|
 | `get_page_state` | Numbered list of interactive elements (all frames) + optional screenshot |
 | `click` / `type` | Click/type with **actionability checks** (won't click through a cookie banner blindly); `submit:true` sends a trusted Enter |
+| `fill_form` | Fill several fields and click Save in **one** call (one model round trip instead of one per field) |
 | `widget_set` | Set CKEditor 4/5, TinyMCE, Chosen, Select2, hidden or React-controlled fields and checkboxes through the page's own code, with no model-written code |
 | `run_js` | Developer build only: run model-written JS in the page's context as a last resort |
 | `scroll` / `navigate` / `go_back` | Page movement |
@@ -43,9 +44,17 @@
 
 ### Reliability layer (the differentiator)
 
-Actionability checks before clicking · auto-wait after every action · **an `after` report on every action** (did the URL change, did a dialog open, did an error appear, did the page change) · **dialog-first element list** (an open modal's controls are listed first) · site skills that load when the agent navigates to a matching page · wait-for-reply for streaming AI answers · progress-based stuck detection and a click-streak brake (warn at 12, stop at 30) · **per-run circuit breaker** (a stuck run stops at a bounded cost) · degenerate-response guard · Cloudflare/captcha detection → handoff.
+Actionability checks before clicking · auto-wait after every action · **an `after` report on every action** (did the URL change, did a dialog open, did an error appear, did the page change) · **dialog-first element list** (an open modal's controls are listed first) · **hidden widgets named in the page state** (CKEditor/TinyMCE textareas, hidden/Chosen/Select2 dropdowns with their options and a ready `widget_set` target) · site skills that load when the agent navigates to a matching page · wait-for-reply for streaming AI answers · progress-based stuck detection and a click-streak brake (warn at 12, stop at 30) · **per-run circuit breaker** (a stuck run stops at a bounded cost) · degenerate-response guard · Cloudflare/captcha detection → handoff.
 
-The model gets one English rule set generated from the actual tool list; summaries and hand-over reasons come back in your UI language.
+The model gets one English rule set; summaries and hand-over reasons come back in your UI language.
+
+### Cost per task
+
+Every model call resends the tool descriptions and the system prompt, so Mila keeps that fixed part small: the file and data tools are only sent when the task is about files (or the model asks with `more_tools`), and the prompt no longer repeats the tool list (−27% fixed tokens per call). `fill_form` turns "type, type, click Save" into one call. On Claude, **prompt caching** is on (`cache_control` on the system prompt plus automatic caching of the conversation), so later calls in a run read the earlier context at about a tenth of the price; the token report shows how much came from cache.
+
+### Skills as files
+
+Skills can live in a folder you pick: one sub-folder per skill with a `SKILL.md` (frontmatter `name`, `match`, `description`, `openingThought`, then Markdown). The folder is the source of truth, survives reinstalling Mila, can be synced or kept in git, and edits made in a text editor apply to the next agent run.
 
 ### Routine library (record → replay)
 
@@ -125,9 +134,17 @@ A **Mila** egy ingyenes, nyílt forrású Chrome-bővítmény (MV3), ami egy AI-
 
 **🤖 Agent mód** — tool-use loop az aktív lapon: `get_page_state`, `click`/`type` (actionability-ellenőrzéssel), **`widget_set`** (CKEditor, TinyMCE, Chosen, Select2, rejtett mezők a lap saját motorján át), `run_js` (csak a fejlesztői buildben), `scroll`/`navigate`, `wait` (wait-for-reply), `read_text`/`read_structured`, `save_data`/`download`, `list_folder`/`upload_file` (rejtett inputra is), `deep_click`/`deep_type`/`press_key` (CDP), `request_human`/`done`.
 
+### Költség feladatonként
+
+Minden modellhívás újraküldi az eszközleírásokat és a rendszerpromptot, ezért a Mila ezt a fix részt kicsin tartja: a fájl- és adateszközök csak fájlos feladatnál mennek (vagy ha a modell a `more_tools`-szal kéri), és a prompt nem ismétli az eszközlistát (hívásonként −27% fix token). A `fill_form` a „beír, beír, Mentés” sort egy hívássá teszi. Claude-nál **prompt cache** működik, így a futás későbbi hívásai a korábbi kontextust nagyjából tized áron olvassák; a token-mérleg mutatja, mennyi jött a cache-ből.
+
+### Skillek fájlként
+
+A skillek egy általad választott mappában élhetnek: skillenként egy almappa `SKILL.md`-vel. A mappa az igazság, túléli a Mila újratelepítését, szinkronizálható vagy gitben tartható, és a szövegszerkesztőben végzett módosítás a következő agent-futásnál él.
+
 ### Megbízhatósági réteg (a differenciátor)
 
-Actionability kattintás előtt · auto-wait minden akció után · **minden akció után rövid visszajelzés** (változott-e a cím, nyílt-e ablak, jött-e hiba, változott-e a lap) · **a nyitott felugró ablak elemei elöl** · az oldalhoz illő skill navigáláskor is betöltődik · wait-for-reply a streamelő AI-válaszhoz · haladás-alapú beragadás-védelem és kattintás-fék (12-nél figyelmeztet, 30-nál leáll) · **per-futás vészfék** (a beragadt futás behatárolt költséggel leáll) · degenerált-válasz-őr · Cloudflare/captcha-felismerés → átadás.
+Actionability kattintás előtt · auto-wait minden akció után · **minden akció után rövid visszajelzés** (változott-e a cím, nyílt-e ablak, jött-e hiba, változott-e a lap) · **a nyitott felugró ablak elemei elöl** · **a rejtett widgetek az oldalállapotban** (CKEditor/TinyMCE, rejtett/Chosen/Select2 legördülő az opcióival és kész `widget_set`-célponttal) · az oldalhoz illő skill navigáláskor is betöltődik · wait-for-reply a streamelő AI-válaszhoz · haladás-alapú beragadás-védelem és kattintás-fék (12-nél figyelmeztet, 30-nál leáll) · **per-futás vészfék** (a beragadt futás behatárolt költséggel leáll) · degenerált-válasz-őr · Cloudflare/captcha-felismerés → átadás.
 
 ### Rutinkönyvtár (felvétel → visszajátszás)
 

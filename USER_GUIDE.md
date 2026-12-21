@@ -82,7 +82,8 @@ After every click, keystroke and navigation it also gets a short report: did the
 |---|---|
 | `get_page_state` | The page's element list, with a screenshot when needed |
 | `click`, `type`, `scroll` | Click, type into or scroll a numbered element |
-| `widget_set` | Sets stubborn fields through the page's own code: rich text editors (CKEditor 4/5, TinyMCE), enhanced dropdowns (Chosen, Select2), hidden or React-controlled inputs, checkboxes |
+| `fill_form` | Fill several fields in one step and optionally click Save: one model call instead of one per field |
+| `widget_set` | Sets stubborn fields through the page's own code: rich text editors (CKEditor 4/5, TinyMCE), enhanced dropdowns (Chosen, Select2), hidden or React-controlled inputs, checkboxes. The page state lists such hidden editors and dropdowns (with their options), so Mila can set them in one step |
 | `navigate`, `go_back` | Open an address, go back |
 | `read_text` | The page's full text (for summaries and extraction) |
 | `read_structured` | The page's tables as rows (for extraction and export) |
@@ -93,6 +94,8 @@ After every click, keystroke and navigation it also gets a short report: did the
 | `deep_click`, `deep_type`, `press_key` | Native mouse and keyboard events for hard pages (frames from another domain, Shadow DOM) |
 | `wait` | Wait for loading |
 | `request_human` | Hand over to you (sign-in, verification, a decision) |
+
+The file and data tools (`read_structured`, `save_data`, `download`, `upload_file`, `list_folder`) are sent to the model only when the task is about files, exports or tables, or when the model asks for them with `more_tools`. Every model call carries the description of every tool, so leaving out the rarely needed ones makes each call cheaper.
 | `done` | Finish with a summary |
 | `run_js` | Run JavaScript on the page. **Only in the `mila-dev` package**; Chrome Web Store rules forbid running code the model wrote |
 
@@ -173,6 +176,23 @@ A skill loads when the start tab matches, and also when Mila navigates to a matc
 ```
 
 Write in the exact labels of your own shop and your common workflows. When Mila gets something wrong, the run log (section 8) shows where, and you can refine the skill from that.
+
+### Skill folder: skills as files
+
+Under **⚙ Settings → Skills → 📁 Choose skill folder…** you can pick a folder on your computer. From then on every skill is a folder with a `SKILL.md` file in it:
+
+```
+my-skills/
+  shoprenter-admin/SKILL.md
+  wordpress/SKILL.md
+```
+
+- The folder survives reinstalling Mila or clearing the browser, and you can keep it in a synced folder (OneDrive, Google Drive) or in git.
+- You can edit a `SKILL.md` in any text editor. Mila reads the folder at the start of every agent run, so the change applies to the next task.
+- When you connect the folder, the skills you already had in Mila are written into it. Deleting a skill in Mila deletes its `SKILL.md` (files of your own in that folder are left alone).
+- After restarting Chrome it may ask for permission again: click **🔓 Reconnect** in Settings. Until then Mila works from its last copy.
+
+The `SKILL.md` format is the same as the `.md` export below, so you can also share a skill by copying its folder.
 
 ### Sharing
 

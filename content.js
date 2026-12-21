@@ -274,7 +274,40 @@
       elements,
       sig: interactiveSig(),
       ...(modal ? { modal: describeModal(modal) } : {}),
+      ...((() => { const w = findHiddenWidgets(); return w.length ? { widgets: w } : {}; })()),
     };
+  }
+
+  // REJTETT WIDGETEK: a szövegszerkesztők (CKEditor/TinyMCE) és a kibővített legördülők (Chosen,
+  // Select2) az eredeti <textarea>/<select> mezőt elrejtik, így az nem kerül az elemlistába, a
+  // látható „álelem” pedig gépelésre/kattintásra gyakran nem reagál. Ezeket kész widget_set-célponttal
+  // soroljuk fel, hogy a modell egy lépésben beállíthassa őket (próbálgatás helyett).
+  function findHiddenWidgets() {
+    const out = [];
+    const sel = (el) => el.id ? "#" + CSS.escape(el.id) : (el.name ? `${el.tagName.toLowerCase()}[name="${el.name}"]` : "");
+    const hidden = (el) => { const cs = getComputedStyle(el); return cs.display === "none" || cs.visibility === "hidden" || el.offsetWidth === 0; };
+    const labelOf = (el) => {
+      const l = (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)) || el.closest("label");
+      return ((l && l.innerText) || el.getAttribute("aria-label") || el.name || el.id || "").trim().replace(/\s+/g, " ").slice(0, 60);
+    };
+    try {
+      for (const ta of document.querySelectorAll("textarea")) {
+        if (out.length >= 12) break;
+        if (!hidden(ta) || !sel(ta)) continue;
+        const next = ta.nextElementSibling;
+        const tiny = next && /tox|mce/.test(next.className || "");
+        out.push({ kind: "rich-text", label: labelOf(ta), op: tiny ? "tinymce" : "ckeditor", target: ta.id || ta.name });
+      }
+      for (const s of document.querySelectorAll("select")) {
+        if (out.length >= 12) break;
+        if (!hidden(s) || !sel(s)) continue;
+        const next = s.nextElementSibling;
+        const op = next && /chosen-container/.test(next.className || "") ? "chosen" : (next && /select2/.test(next.className || "") ? "select2" : "select");
+        const options = Array.from(s.options).map((o) => o.text.trim()).filter(Boolean).slice(0, 20);
+        out.push({ kind: "dropdown", label: labelOf(s), op, target: sel(s), options });
+      }
+    } catch (e) {}
+    return out;
   }
 
   // A látható interaktív elemek lenyomata (tag + felirat, érték NÉLKÜL — a gépelés nem számít

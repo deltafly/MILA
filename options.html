@@ -158,7 +158,12 @@
 
     <section class="card">
       <h2 data-i18n="optSkillsHeader">🧠 Skills (site-specific knowledge)</h2>
-      <p class="hint" data-i18n="optSkillsIntro">Give the agent extra instructions for specific websites in markdown. The agent automatically receives the matching skill when the URL matches the given pattern. One universal reliability skill is built in; record your own here.</p>
+      <p class="hint" data-i18n="optSkillsIntro">Markdown notes for the agent on specific websites. A skill loads when the page URL contains its Match text (* = every page). Keep them in a skill folder to store them as files for the long term.</p>
+      <div class="skills-folder">
+        <button id="skillDirBtn" class="btn-secondary" data-i18n="optSkillDirConnect">📁 Choose skill folder…</button>
+        <button id="skillDirOffBtn" class="btn-secondary hidden" data-i18n="optSkillDirDisconnect">Disconnect</button>
+        <span id="skillDirStatus" class="hint"></span>
+      </div>
       <div id="skillsList" class="skills-list"></div>
       <div class="logs-actions">
         <button id="addSkillBtn" class="btn-secondary" data-i18n="optSkillNew">+ New skill</button>

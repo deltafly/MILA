@@ -43,6 +43,12 @@ code { background: var(--bg-elev-2); padding: 1px 5px; border-radius: 4px;
 .btn-primary:hover { background: var(--accent-solid-hover); }
 .btn-danger { background: var(--danger-solid); color: #fff; }
 .btn-danger:hover { background: #c0535c; }
+/* Másodlagos gomb: eddig stílus nélkül, böngésző-alapértelmezett fehér gombként jelent meg a sötét oldalon. */
+.btn-secondary {
+  padding: 8px 14px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 13px;
+  background: var(--bg-elev-2); color: var(--text); border: 1px solid var(--border);
+}
+.btn-secondary:hover { border-color: var(--accent); }
 #saveStatus { color: var(--success); font-size: 13px; }
 .danger-zone { border-color: var(--danger); }
 
@@ -149,6 +155,8 @@ code { background: var(--bg-elev-2); padding: 1px 5px; border-radius: 4px;
   cursor: pointer;
   font-size: 12px;
 }
+.skills-folder { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 12px; }
+.skills-folder .hint { margin: 0; }
 .skill-edit-btn:hover { background: var(--accent-solid); color: #fff; }
 
 .skill-editor {

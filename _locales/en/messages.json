@@ -150,7 +150,7 @@
     "message": "🧠 Skills (site-specific knowledge)"
   },
   "optSkillsIntro": {
-    "message": "Notes for the agent about specific websites, in markdown. A skill is loaded when the page URL contains its Match text (* = every page), also when the agent moves to that page during a run. Its opening thought is what the agent reads first. Save and restore them under Backup below."
+    "message": "Markdown notes for the agent on specific websites. A skill loads when the page URL contains its Match text (* = every page), also when the agent reaches that page during a run. The opening thought is read first. Keep them in a skill folder to store them as files for the long term."
   },
   "optSkillOpening": {
     "message": "Opening thought (required)"
@@ -643,5 +643,53 @@
   },
   "workDirTitle": {
     "message": "Choose a work folder (Mila uploads from and saves to it)"
+  },
+  "optSkillDirConnect": {
+    "message": "📁 Choose skill folder…"
+  },
+  "optSkillDirChange": {
+    "message": "📁 Change folder"
+  },
+  "optSkillDirReconnect": {
+    "message": "🔓 Reconnect $p1$",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "optSkillDirDisconnect": {
+    "message": "Disconnect"
+  },
+  "optSkillDirDisconnectConfirm": {
+    "message": "Disconnect the skill folder? The files stay on your disk; Mila keeps its current copy and stops writing to the folder."
+  },
+  "optSkillDirNone": {
+    "message": "Skills are now stored only in the browser. Choose a folder to keep them as files: one folder per skill with a SKILL.md, which survives reinstalling Mila and can be edited or shared."
+  },
+  "optSkillDirNoPerm": {
+    "message": "Chrome asks for permission again after a restart. Until then Mila uses its last copy."
+  },
+  "optSkillDirOn": {
+    "message": "Folder: $p1$ · $p2$ skill(s) as files (<skill>/SKILL.md). Changes made in the folder are picked up at the next agent run.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      },
+      "p2": {
+        "content": "$2"
+      }
+    }
+  },
+  "optSkillDirSynced": {
+    "message": "Skill folder synced: $p1$ skill(s), $p2$ written out from the browser.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      },
+      "p2": {
+        "content": "$2"
+      }
+    }
   }
 }
