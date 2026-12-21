@@ -813,5 +813,20 @@
         "content": "$1"
       }
     }
+  },
+  "importReviewTitle": {
+    "message": "This backup would change security settings"
+  },
+  "importReviewIntro": {
+    "message": "Restore only a file you made yourself. These values decide where your requests go and how the agent behaves:"
+  },
+  "importReviewOk": {
+    "message": "Restore anyway"
+  },
+  "importReviewNo": {
+    "message": "Cancel"
+  },
+  "restoreCancelled": {
+    "message": "Restore cancelled; nothing changed."
   }
 }

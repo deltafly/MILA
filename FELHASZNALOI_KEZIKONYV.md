@@ -244,6 +244,8 @@ Az alsó sáv az első két fület menti: jelzi, ha valami nincs mentve, és a *
 - **Mentés fájlba:** JSON-fájl a kulcsokkal, modellistákkal, rendszerprompttal és a saját skilljeiddel; ha bepipálod, a beszélgetésekkel is.
 - **Visszatöltés fájlból:** visszaállítja a beállításokat, a skilleket pedig hozzáadja a meglévőkhöz.
 
+Ha a fájl biztonsági beállítást változtatna (saját végpont, kiegészítő rendszerprompt, oldalszabály, írás-kapu, MCP, API-kulcsok), vagy skilleket hozna, a Mila előbb listázza a változásokat, és csak jóváhagyás után tölti vissza.
+
 A mentésfájl **titkosítás nélkül tartalmazza az API-kulcsaidat**. Ne tedd megosztott helyre, és ne küldd el e-mailben.
 
 A rutinokat a 🔁 könyvtárban külön exportálhatod.

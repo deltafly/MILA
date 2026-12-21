@@ -813,5 +813,20 @@
         "content": "$1"
       }
     }
+  },
+  "importReviewTitle": {
+    "message": "Ez a mentés biztonsági beállításokat változtatna"
+  },
+  "importReviewIntro": {
+    "message": "Csak saját készítésű fájlt tölts vissza. Ezek döntik el, hová mennek a kéréseid, és hogyan viselkedik az agent:"
+  },
+  "importReviewOk": {
+    "message": "Visszatöltöm"
+  },
+  "importReviewNo": {
+    "message": "Mégse"
+  },
+  "restoreCancelled": {
+    "message": "Visszatöltés megszakítva, semmi nem változott."
   }
 }

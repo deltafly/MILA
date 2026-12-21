@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.32.0 — A 4.31-ben nyitva maradt három biztonsági pont
+- **Írás-kapu Enterre, beküldésre és koordinátás kattintásra.** A `press_key` Enter, a `type` beküldéssel és a `deep_click` eddig megkerülte a jóváhagyást. Most a Mila megnézi, mit indítana el a lépés (a fókuszban lévő mező űrlapjának beküldő gombja, űrlap nélküli szerkesztőnél a közeli „Küldés” gomb, illetve a pont alatti elem), és ha az törlés, fizetés, rendelés, átutalás vagy e-mail-küldés, előbb rákérdez. Az AI-chatoldalak „Send message” gombja nem kérdez minden alkalommal.
+- **Mentés visszatöltése.** Ha a fájl biztonsági beállítást változtatna (saját végpont és fejlécei, kiegészítő rendszerprompt, oldalszabály, írás-kapu, MCP-szerverek és -híd, API-kulcsok) vagy skilleket hozna, a Mila előbb listázza, és csak jóváhagyás után ír; Mégse esetén semmi nem változik.
+- **Szövegszerkesztőbe írt HTML** (CKEditor, TinyMCE, TipTap; agentnél, MCP-n és rutin-visszajátszásnál is): csak tartalom-formázás marad (bekezdés, címsor, lista, táblázat, link, https kép); szkript, eseménykezelő, iframe, űrlap, stílus és `javascript:`/`data:` link kimarad, így egy oldalba rejtett utasítás nem ültethet tárolt XSS-t a webshopba.
+- Tesztek: a „security guards” forgatókönyv mindhármat ellenőrzi.
+
 ## 4.31.0 — Biztonsági javítások, hibajelentés, állapot-ellenőrzés, több lap MCP-n
 **Biztonság** (független kódátvizsgálat alapján; tesztek: „security guards” és a bővített MCP-forgatókönyv):
 - **MCP-párosítás:** a companion (0.3) és a Mila HMAC-kel igazolja egymást egy helyi titokkal (`node server.js --print-token`). Eddig bármely telepített bővítmény vagy helyi program feliratkozhatott a hívásokra, hamis eredményt küldhetett (sorszámozott hívás-azonosítók), és a 8766-os portot elfoglaló program vezérelhette a böngészőt. Most a hívás-azonosító véletlen, a `/health` is szűrt.

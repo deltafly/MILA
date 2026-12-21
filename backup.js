@@ -70,7 +70,31 @@ function readFileAsText(file) {
 //  - agentSkills: beolvasztás id alapján (duplikátum-védelemmel) — semmit nem törlünk
 //  - lastUsed: átveszi, ha van
 //  - conversations/agentLogs: csak ha a fájlban van ÉS a hívó kéri
-async function importBackupFromFile(file, { restoreConversations = false, restoreLogs = false } = {}) {
+// Biztonsági szempontból érzékeny beállítások: ezeket egy idegen (vagy megváltoztatott) mentésfájl
+// csendben átírhatná (pl. saját végpont → a kéréseid máshová mennek; rendszerprompt / skill → az agent
+// viselkedése; domainszabály / írás-kapu kikapcsolása; MCP-szerver vagy -híd). Visszatöltés előtt listázzuk.
+function backupSecurityChanges(cur, inc, skillsIn) {
+  const out = [];
+  const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const s = inc || {};
+  const chk = (key, label) => { if (key in s && !same(cur[key], s[key])) out.push({ key, label, value: s[key] }); };
+  chk("customEndpoint", "Custom endpoint / Saját végpont");
+  chk("customHeaders", "Custom endpoint headers / Saját végpont fejlécei");
+  chk("defaultSystemPrompt", "Extra system prompt / Kiegészítő rendszerprompt");
+  chk("domainPolicy", "Agent site rule / Agent oldalszabálya");
+  chk("writeGateWords", "Write-gate words / Írás-kapu szavai");
+  chk("mcpServers", "MCP servers / MCP-szerverek");
+  chk("mcpAutoConnect", "MCP bridge auto-connect / MCP-híd automatikus csatlakozás");
+  chk("mcpBridgePort", "MCP bridge port");
+  chk("mcpBridgeToken", "MCP pairing token / párosító titok");
+  if (s.opt && "writeGate" in s.opt && !same((cur.opt || {}).writeGate, s.opt.writeGate)) out.push({ key: "opt.writeGate", label: "Write gate on/off / Írás-kapu be/ki", value: s.opt.writeGate });
+  const keyChanges = Object.keys(s.apiKeys || {}).filter((p) => s.apiKeys[p] && s.apiKeys[p] !== (cur.apiKeys || {})[p]);
+  if (keyChanges.length) out.push({ key: "apiKeys", label: "API keys replaced / Lecserélt API-kulcsok", value: keyChanges.join(", ") });
+  if (Array.isArray(skillsIn) && skillsIn.length) out.push({ key: "skills", label: "Skills to add (they steer the agent) / Hozzáadandó skillek (irányítják az agentet)", value: skillsIn.map((k) => k && k.name).filter(Boolean).slice(0, 20).join(", ") });
+  return out;
+}
+
+async function importBackupFromFile(file, { restoreConversations = false, restoreLogs = false, confirmChanges = null } = {}) {
   const text = await readFileAsText(file);
   let parsed;
   try {
@@ -83,6 +107,15 @@ async function importBackupFromFile(file, { restoreConversations = false, restor
   }
   const d = parsed.data;
   const report = { settings: false, skillsAdded: 0, lastUsed: false, conversations: 0, logs: 0 };
+
+  // Jóváhagyás a biztonsági szempontból érzékeny változásokra, mielőtt bármit írnánk.
+  if (typeof confirmChanges === "function") {
+    const cur0 = (await chrome.storage.local.get("settings")).settings || {};
+    const changes = backupSecurityChanges(cur0, d.settings, d.agentSkills);
+    if (changes.length && !(await confirmChanges(changes))) {
+      const err = new Error("cancelled"); err.cancelled = true; throw err;
+    }
+  }
 
   // settings — beolvasztás
   if (d.settings && typeof d.settings === "object") {

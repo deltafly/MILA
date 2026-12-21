@@ -408,7 +408,7 @@ async function doBackupImport(file) {
   if (!file) return;
   try {
     const restoreConversations = document.getElementById("backupInclChats").checked;
-    const report = await importBackupFromFile(file, { restoreConversations });
+    const report = await importBackupFromFile(file, { restoreConversations, confirmChanges: showImportReview });
     const parts = [];
     if (report.settings) parts.push(t("restoreSettings"));
     parts.push(t("restoreSkills", [String(report.skillsAdded)]));
@@ -416,8 +416,26 @@ async function doBackupImport(file) {
     showBackupStatus(t("restoreDone", [parts.join(", ")]), "ok");
     setTimeout(() => location.reload(), 1200);
   } catch (err) {
+    if (err && err.cancelled) { showBackupStatus(t("restoreCancelled"), "err"); return; }
     showBackupStatus(t("restoreError") + err.message, "err");
   }
+}
+
+// A visszatöltendő fájl érzékeny változásainak listája, Visszatöltés / Mégse gombbal.
+function showImportReview(changes) {
+  return new Promise((resolve) => {
+    const box = document.getElementById("importReview");
+    const fmt = (v) => { const s = typeof v === "string" ? v : JSON.stringify(v); return s.length > 160 ? s.slice(0, 160) + "…" : s; };
+    box.innerHTML = `<p><strong>${escapeHtmlOpt(t("importReviewTitle"))}</strong></p><p class="hint">${escapeHtmlOpt(t("importReviewIntro"))}</p>
+      <ul>${changes.map((c) => `<li><strong>${escapeHtmlOpt(c.label)}</strong>: <code>${escapeHtmlOpt(fmt(c.value))}</code></li>`).join("")}</ul>
+      <div class="actions-row"><button type="button" class="btn-primary" id="importReviewOk">${escapeHtmlOpt(t("importReviewOk"))}</button>
+      <button type="button" class="btn-secondary" id="importReviewNo">${escapeHtmlOpt(t("importReviewNo"))}</button></div>`;
+    box.classList.remove("hidden");
+    const done = (ok) => { box.classList.add("hidden"); box.innerHTML = ""; resolve(ok); };
+    box.querySelector("#importReviewOk").addEventListener("click", () => done(true));
+    box.querySelector("#importReviewNo").addEventListener("click", () => done(false));
+    box.scrollIntoView({ block: "center" });
+  });
 }
 
 document.getElementById("backupExportBtn").addEventListener("click", doBackupExport);

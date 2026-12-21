@@ -172,8 +172,60 @@ const DESTRUCTIVE_WORDS = [
   "törl", "töröl", "eltávolít", "delete", "remove",
   "véglegesít", "visszavonhatatlan", "unsubscribe", "leiratkoz",
   "fizet", "vásárl", "megrendel", "purchase", "pay now", "place order", "checkout", "confirm and pay",
-  "átutal", "transfer", "send money", "elküld", "send email", "send message", "küldés", "üzenet küldése",
+  "átutal", "transfer", "send money", "send email", "e-mail küldése", "levél küldése", "elküldés",
 ];
+// Mit indítana el egy Enter (a fókuszban lévő mező űrlapjának beküldő gombja, vagy űrlap nélküli
+// szerkesztőnél a közeli „Küldés” gomb), illetve egy koordinátás kattintás (a pont alatti elem)?
+// A felirata ugyanarra az írás-kapura megy, mint a sima click.
+async function probeActionLabel(tabId, kind, x, y) {
+  try {
+    const res = await chrome.scripting.executeScript({
+      target: { tabId, allFrames: kind === "enter" },
+      args: [kind, x == null ? 0 : x, y == null ? 0 : y],
+      func: (kind, x, y) => {
+        const lab = (el) => {
+          if (!el || !el.getAttribute) return "";
+          return [el.innerText, el.value, el.getAttribute("aria-label"), el.getAttribute("title")].filter((v) => typeof v === "string" && v.trim())
+            .join(" ").replace(/\s+/g, " ").trim().slice(0, 120);
+        };
+        if (kind === "point") {
+          const el = document.elementFromPoint(x, y);
+          if (!el) return { focused: true, label: "" };
+          const act = el.closest("button, a, [role=button], input[type=submit], input[type=button], label") || el;
+          return { focused: true, label: lab(act) };
+        }
+        if (!document.hasFocus()) return { focused: false };
+        const el = document.activeElement;
+        if (!el || el === document.body || el.tagName === "IFRAME") return { focused: el && el.tagName === "IFRAME" ? false : true, label: "" };
+        const parts = [];
+        if (/^(BUTTON|A)$/.test(el.tagName) || el.getAttribute("role") === "button" || /^(submit|button)$/i.test(el.type || "")) parts.push(lab(el));
+        const form = el.form || el.closest("form");
+        if (form) form.querySelectorAll("button:not([type]), button[type=submit], input[type=submit]").forEach((b) => parts.push(lab(b)));
+        else if (el.isContentEditable || el.tagName === "TEXTAREA") {
+          let p = el.parentElement;
+          for (let i = 0; i < 6 && p; i++, p = p.parentElement) {
+            const b = Array.from(p.querySelectorAll("button, [role=button]")).map(lab).find((t) => /send|küld/i.test(t));
+            if (b) { parts.push(b); break; }
+          }
+        }
+        return { focused: true, label: parts.filter(Boolean).join(" | ").slice(0, 300) };
+      },
+    });
+    const vals = (res || []).map((r) => r && r.result).filter(Boolean);
+    const hit = vals.find((r) => r.focused && r.label) || vals.find((r) => r.focused);
+    return (hit && hit.label) || "";
+  } catch (e) { return ""; }
+}
+// Írás-kapu tetszőleges feliratra. true = mehet.
+async function writeGateAllows(label, how) {
+  if (!(OPT.writeGate && OPT.writeGate.enabled) || !isDestructiveText(label)) return true;
+  const short = String(label).slice(0, 80);
+  return await askConfirm(L(
+    `Megerősítés kell egy lehetséges visszafordíthatatlan lépéshez (${how}): „${short}". Engeded?`,
+    `Confirmation needed for a possibly irreversible action (${how}): "${short}". Allow it?`));
+}
+const GATE_DECLINED = "The user did NOT allow this (it looked irreversible: delete, pay, order, transfer or send). Do not repeat it; take another route, or call done() and explain what needs the user's decision.";
+
 function isDestructiveText(text) {
   const t = (text || "").toLowerCase();
   const extra = Array.isArray(settings.writeGateWords) ? settings.writeGateWords : [];
@@ -3244,6 +3296,9 @@ async function executeAgentTool(name, input, tabId) {
             await new Promise((res) => setTimeout(res, 150));
             const dr = await chrome.runtime.sendMessage({ type: "CDP_TYPE_TEXT", tabId, text: input.text || "" });
             if (dr && dr.ok) {
+              if (input.submit && !(await writeGateAllows(await probeActionLabel(tabId, "enter"), L("Enter / beküldés", "Enter / submit")))) {
+                return { typed: input.text, via: "deep_type_fallback", submitted: false, declined: true, _note: GATE_DECLINED };
+              }
               if (input.submit) {
                 try { await chrome.runtime.sendMessage({ type: "CDP_PRESS_KEY", tabId, key: "Enter" }); } catch (e) {}
                 await autoSettle(tabId);
@@ -3256,6 +3311,9 @@ async function executeAgentTool(name, input, tabId) {
           (box ? " (a natív fallback sem sikerült)" : " (nincs koordináta — hívj get_page_state-et)"));
       }
 
+      if (input.submit && !(await writeGateAllows(await probeActionLabel(tabId, "enter"), L("Enter / beküldés", "Enter / submit")))) {
+        return { typed: input.text, submitted: false, declined: true, _note: GATE_DECLINED };
+      }
       if (input.submit) {
         // ELSŐ: trusted Enter CDP-vel — ez működik React/ProseMirror chat-mezőkön (pl. claude.ai),
         // amit a szintetikus KeyboardEvent NEM vált ki. A mező közepére CDP-kattintás a fókuszért.
@@ -3447,6 +3505,9 @@ async function executeAgentTool(name, input, tabId) {
       if (typeof input.x !== "number" || typeof input.y !== "number") {
         throw new Error("deep_click: x and y are required");
       }
+      if (!(await writeGateAllows(await probeActionLabel(tabId, "point", input.x, input.y), "deep_click"))) {
+        return { declined: true, _note: GATE_DECLINED };
+      }
       const r = await chrome.runtime.sendMessage({
         type: "CDP_CLICK_AT", tabId, x: input.x, y: input.y,
       });
@@ -3464,6 +3525,9 @@ async function executeAgentTool(name, input, tabId) {
     }
     case "press_key": {
       if (!input.key) throw new Error("press_key: key is required");
+      if (/^(Enter|NumpadEnter)$/i.test(input.key) && !(await writeGateAllows(await probeActionLabel(tabId, "enter"), "Enter"))) {
+        return { declined: true, _note: GATE_DECLINED };
+      }
       const r = await chrome.runtime.sendMessage({
         type: "CDP_PRESS_KEY", tabId, key: input.key,
       });
@@ -3477,7 +3541,7 @@ async function executeAgentTool(name, input, tabId) {
     }
     case "widget_set": {
       if (!input.op || !input.target) throw new Error("widget_set: op and target are required");
-      const r = await chrome.runtime.sendMessage({ type: "WIDGET_SET", tabId, op: input.op, target: input.target, value: input.value, allFrames: true });
+      const r = await chrome.runtime.sendMessage({ type: "WIDGET_SET", tabId, op: input.op, target: input.target, value: sanitizeWidgetValue(input.op, input.value), allFrames: true });
       if (!r || !r.ok) throw new Error("widget_set: " + ((r && r.error) || "ismeretlen hiba"));
       if (input.op !== "read") await autoSettle(tabId);
       return { done: true, op: input.op, ...(r.result || {}), frames: r.frames };
@@ -4683,6 +4747,47 @@ function sanitizeHtml(html) {
   walk(tpl.content);
   return tpl.innerHTML;
 }
+// A szövegszerkesztőbe (CKEditor, TinyMCE, TipTap) írt HTML a felhasználó saját webshopjába kerül, ahol
+// a vásárlók is látják: ide csak tartalom-formázás mehet, szkript, eseménykezelő, beágyazás, űrlap és
+// javascript:/data: link nem (különben egy oldalba rejtett utasítás tárolt XSS-t ültethetne a boltba).
+const EDITOR_TAGS = new Set(["P", "BR", "HR", "STRONG", "B", "EM", "I", "U", "S", "STRIKE", "DEL", "INS", "SUB", "SUP", "SMALL", "MARK",
+  "H1", "H2", "H3", "H4", "H5", "H6", "UL", "OL", "LI", "DL", "DT", "DD", "BLOCKQUOTE", "PRE", "CODE", "SPAN", "DIV", "SECTION",
+  "TABLE", "THEAD", "TBODY", "TFOOT", "TR", "TH", "TD", "CAPTION", "COLGROUP", "COL", "A", "IMG", "FIGURE", "FIGCAPTION"]);
+const EDITOR_DROP = new Set(["SCRIPT", "STYLE", "IFRAME", "FRAME", "FRAMESET", "OBJECT", "EMBED", "APPLET", "FORM", "INPUT", "BUTTON",
+  "SELECT", "TEXTAREA", "LINK", "META", "BASE", "SVG", "MATH", "TEMPLATE", "NOSCRIPT", "VIDEO", "AUDIO", "SOURCE", "TRACK", "PORTAL"]);
+const EDITOR_ATTRS = { "*": ["class", "title", "lang", "dir"], A: ["href", "target", "rel", "name"], IMG: ["src", "alt", "width", "height"],
+  TD: ["colspan", "rowspan", "align"], TH: ["colspan", "rowspan", "align", "scope"], OL: ["start", "type"], COL: ["span"], COLGROUP: ["span"] };
+function sanitizeEditorHtml(html) {
+  if (typeof html !== "string" || !/[<&]/.test(html)) return html;
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  const safeUrl = (v, img) => {
+    const u = String(v || "").trim().replace(/[\u0000-\u001F\u007F\s]+/g, "");
+    if (/^(https?:|mailto:|tel:|\/|#|\.)/i.test(u) || !/^[a-z][a-z0-9+.-]*:/i.test(u)) return !img || !/^(mailto:|tel:)/i.test(u);
+    return false; // javascript:, data:, vbscript:, file: …
+  };
+  const walk = (node) => {
+    for (const el of Array.from(node.children)) {
+      if (EDITOR_DROP.has(el.tagName)) { el.remove(); continue; }
+      if (!EDITOR_TAGS.has(el.tagName)) { walk(el); el.replaceWith(...Array.from(el.childNodes)); continue; }
+      const allowed = new Set([...(EDITOR_ATTRS["*"]), ...(EDITOR_ATTRS[el.tagName] || [])]);
+      for (const at of Array.from(el.attributes)) {
+        const n = at.name.toLowerCase();
+        if (!allowed.has(n)) { el.removeAttribute(at.name); continue; }
+        if ((n === "href" || n === "src") && !safeUrl(at.value, n === "src")) el.removeAttribute(at.name);
+      }
+      if (el.tagName === "A" && el.getAttribute("target") === "_blank") el.setAttribute("rel", "noopener noreferrer");
+      walk(el);
+    }
+  };
+  walk(tpl.content);
+  return tpl.innerHTML;
+}
+function sanitizeWidgetValue(op, value) {
+  if (!/^(ckeditor|tinymce|prosemirror)$/i.test(String(op || ""))) return value;
+  return Array.isArray(value) ? value.map(sanitizeEditorHtml) : sanitizeEditorHtml(value);
+}
+
 function renderMarkdown(text) {
   if (typeof marked !== "undefined") {
     try { return sanitizeHtml(marked.parse(text || "", { breaks: true, gfm: true })); }

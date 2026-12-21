@@ -573,6 +573,7 @@ async function replaySteps(routine, values, tabId, ctx = {}) {
         let value = step.value;
         if (value && typeof value === "object" && !Array.isArray(value) && value.var) value = values[value.var] != null ? values[value.var] : "";
         try { value = Array.isArray(value) ? value.map(sub) : (value == null ? value : sub(value)); } catch (e) {}
+        try { if (typeof sanitizeWidgetValue === "function") value = sanitizeWidgetValue(step.op, value); } catch (e) {}
         const r = await chrome.runtime.sendMessage({ type: "WIDGET_SET", tabId, op: step.op, target: step.target, value, allFrames: true });
         if (!r || !r.ok) {
           const err = (r && r.error) || L("ismeretlen", "unknown");

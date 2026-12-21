@@ -243,6 +243,8 @@ The bar at the bottom saves the first two tabs: it says when something is unsave
 - **Export to file:** a JSON file with your keys, model lists, system prompt and your skills; tick the box to include chats.
 - **Import from file:** restores the settings and adds the skills to the ones you have.
 
+If the file would change security settings (custom endpoint, extra system prompt, site rule, write gate, MCP, API keys) or add skills, Mila lists the changes and restores only after you confirm.
+
 The backup file **contains your API keys unencrypted**. Do not put it in a shared place or send it by email.
 
 Routines export separately from the 🔁 library.
