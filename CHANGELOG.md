@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.33.0 — A lapállapot jelzi a látható részen kívüli elemeket
+- **Görgetési jelzés a lapállapotban.** A `get_page_state` szándékosan csak a látható rész elemeit sorolja fel. Eddig viszont nem szólt arról, ha a lap többi részén van még kattintható elem, így kis ablakban vagy egy hosszú lap tetején a modell (és MCP-n a Claude Code) üresnek hihette a lapot. Most az állapotban `offscreen: {above, below, hint}` mutatja, hány elem van a látható rész fölött és alatt, és hogy görgetni kell. Agentnél, MCP-n és a tömörített állapotban is.
+- Tesztek: új „offscreen” forgatókönyv (`tall.html`): a hajtás alatti link nincs a listában, a jelzés `below >= 1`, legörgetés után a link megjelenik, és a jelzés eltűnik.
+
 ## 4.32.0 — A 4.31-ben nyitva maradt három biztonsági pont
 - **Írás-kapu Enterre, beküldésre és koordinátás kattintásra.** A `press_key` Enter, a `type` beküldéssel és a `deep_click` eddig megkerülte a jóváhagyást. Most a Mila megnézi, mit indítana el a lépés (a fókuszban lévő mező űrlapjának beküldő gombja, űrlap nélküli szerkesztőnél a közeli „Küldés” gomb, illetve a pont alatti elem), és ha az törlés, fizetés, rendelés, átutalás vagy e-mail-küldés, előbb rákérdez. Az AI-chatoldalak „Send message” gombja nem kérdez minden alkalommal.
 - **Mentés visszatöltése.** Ha a fájl biztonsági beállítást változtatna (saját végpont és fejlécei, kiegészítő rendszerprompt, oldalszabály, írás-kapu, MCP-szerverek és -híd, API-kulcsok) vagy skilleket hozna, a Mila előbb listázza, és csak jóváhagyás után ír; Mégse esetén semmi nem változik.

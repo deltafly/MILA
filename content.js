@@ -273,6 +273,22 @@
 
     if (highlight) drawHighlights(elements);
 
+    // A LÁTHATÓ RÉSZEN KÍVÜLI elemek száma: a lista szándékosan csak a viewportot sorolja fel, de ha
+    // erről nem szólunk, a modell egy kis ablakban (vagy egy hosszú lap tetején) üresnek hiszi a lapot.
+    let offAbove = 0, offBelow = 0;
+    if (!includeOffscreen) {
+      const vh = window.innerHeight;
+      let checked = 0;
+      for (const el of all) {
+        if (++checked > 3000) break; // nagyon nagy lapon ne lassítson
+        if (seen.has(el)) continue;
+        if (!isInteractable(el, true)) continue;
+        const r = el.getBoundingClientRect();
+        if (r.bottom < 0) offAbove++;
+        else if (r.top > vh) offBelow++;
+      }
+    }
+
     return {
       url: location.href,
       title: document.title,
@@ -284,6 +300,7 @@
       },
       elements,
       sig: interactiveSig(),
+      ...((offAbove || offBelow) ? { offscreen: { above: offAbove, below: offBelow } } : {}),
       ...(modal ? { modal: describeModal(modal) } : {}),
       ...((() => { const w = findHiddenWidgets(); return w.length ? { widgets: w } : {}; })()),
     };

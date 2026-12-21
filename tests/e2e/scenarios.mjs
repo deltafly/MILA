@@ -185,6 +185,28 @@ export const scenarios = [
     },
   },
   {
+    name: "offscreen: page state tells the model about elements below the visible area",
+    fixture: "tall.html",
+    task: "Open the far link.",
+    next(req, ctx) {
+      const s = ctx.scratch;
+      s.step = (s.step || 0) + 1;
+      if (s.step === 1) return { tool: "get_page_state", args: {} };
+      if (s.step === 2) { s.first = lastToolResult(req); return { tool: "scroll", args: { direction: "bottom" } }; }
+      if (s.step === 3) return { tool: "get_page_state", args: {} };
+      if (s.step === 4) { s.second = lastToolResult(req); return { tool: "done", args: { summary: "Found it." } }; }
+      return { text: "done" };
+    },
+    async check({ expect, scratch }) {
+      const a = scratch.first || {};
+      expect(!(a.elements || []).some((e) => /Far link/.test(JSON.stringify(e))), "the far link is not listed while it is off screen");
+      expect(a.offscreen && a.offscreen.below >= 1 && /scroll/i.test(a.offscreen.hint || ""), `page state reports elements below the visible area (${JSON.stringify(a.offscreen)})`);
+      const b = scratch.second || {};
+      expect((b.elements || []).some((e) => /Far link/.test(JSON.stringify(e))), "after scrolling, the far link is listed");
+      expect(!b.offscreen || !b.offscreen.below, "nothing is reported below once at the bottom");
+    },
+  },
+  {
     name: "modal: dialog elements come first",
     fixture: "modal.html",
     task: "Insert sofa-front.jpg from the media library.",

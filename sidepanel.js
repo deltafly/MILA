@@ -3151,6 +3151,10 @@ async function executeAgentTool(name, input, tabId) {
         elements: allElements,
         frames: framesInfo,
       };
+      if (topState.offscreen) {
+        // Kevés vagy nulla látható elemnél a modell ebből tudja, hogy görgetni kell (nem üres a lap).
+        mergedState.offscreen = { ...topState.offscreen, hint: "More interactive elements outside the visible area: scroll up/down to reach them." };
+      }
       if (topState.modal || subModal) mergedState.modal = topState.modal || subModal;
       const widgets = (topState.widgets || []).concat(subWidgets).slice(0, 12);
       if (widgets.length) mergedState.widgets = widgets;
@@ -3923,7 +3927,7 @@ function buildAnthropicToolResultBlock({ id, name, result, isError }) {
   if (name === "get_page_state") {
     const content = [];
     const state = result.state || {};
-    const compactState = { url: state.url, title: state.title, scroll: state.scroll, ...(state.modal ? { modal: state.modal } : {}), elements: state.elements, ...(state.widgets ? { widgets: state.widgets } : {}), ...(state.note ? { note: state.note } : {}) };
+    const compactState = { url: state.url, title: state.title, scroll: state.scroll, ...(state.modal ? { modal: state.modal } : {}), elements: state.elements, ...(state.offscreen ? { offscreen: state.offscreen } : {}), ...(state.widgets ? { widgets: state.widgets } : {}), ...(state.note ? { note: state.note } : {}) };
     content.push({ type: "text", text: "PAGE_STATE:\n" + JSON.stringify(compactState) });
     if (result.screenshotDataUrl) {
       const m = result.screenshotDataUrl.match(/^data:(.*?);base64,(.*)$/);
@@ -4186,7 +4190,7 @@ function openAIToolResultText({ name, result, isError }) {
   if (name === "get_page_state") {
     const s = result.state || {};
     return JSON.stringify({
-      url: s.url, title: s.title, scroll: s.scroll, ...(s.modal ? { modal: s.modal } : {}), elements: s.elements, ...(s.widgets ? { widgets: s.widgets } : {}),
+      url: s.url, title: s.title, scroll: s.scroll, ...(s.modal ? { modal: s.modal } : {}), elements: s.elements, ...(s.offscreen ? { offscreen: s.offscreen } : {}), ...(s.widgets ? { widgets: s.widgets } : {}),
       note: [s.note, result.screenshotDataUrl ? "(screenshot in the next user message)" : ""].filter(Boolean).join(" ") || undefined,
     });
   }
@@ -4294,7 +4298,7 @@ function geminiToolResultResponse({ name, result, isError }) {
   if (isError) return { error: result.error || "ismeretlen hiba" };
   if (name === "get_page_state") {
     const s = result.state || {};
-    return { url: s.url, title: s.title, scroll: s.scroll, ...(s.modal ? { modal: s.modal } : {}), elements: s.elements, ...(s.widgets ? { widgets: s.widgets } : {}), ...(s.note ? { note: s.note } : {}) };
+    return { url: s.url, title: s.title, scroll: s.scroll, ...(s.modal ? { modal: s.modal } : {}), elements: s.elements, ...(s.offscreen ? { offscreen: s.offscreen } : {}), ...(s.widgets ? { widgets: s.widgets } : {}), ...(s.note ? { note: s.note } : {}) };
   }
   // Gemini elvárja, hogy a response objektum legyen
   if (typeof result === "string") return { text: result };
