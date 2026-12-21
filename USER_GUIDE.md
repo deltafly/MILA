@@ -1,312 +1,237 @@
-# MultiChat Agent — User Guide
+# Mila user guide
 
-**Version:** 4.6.6 · **License:** MIT (open source) · **Platform:** Chrome / Chromium (Manifest V3)
+**License:** MIT (open source) · **Browser:** Chrome and other Chromium browsers (Edge, Brave) · Magyarul: [FELHASZNALOI_KEZIKONYV.md](FELHASZNALOI_KEZIKONYV.md)
 
----
+## 1. What it is
 
+Mila is a Chrome extension that puts an AI assistant in the side panel. It has two modes:
 
+- **Chat:** talk to the model you pick, with images, PDFs and text files.
+- **Agent:** Mila takes over a browser tab. It clicks, types, scrolls, navigates, reads, downloads and uploads files, and gets a task done in a web admin (a webshop, an ads manager, a CRM).
 
+You use your own API key. Requests go from your browser straight to the provider you chose; there is no server in between. With a provider that has a free tier (Gemini, Groq, OpenRouter free models) it costs nothing.
 
-## Mila, name and quiet mode
+## 2. Install
 
-The assistant's name is Mila, and it introduces itself that way in both chat and agent mode. On first run it asks what to call you, stores the name and uses it when addressing you (skippable). The "Quiet" toggle next to the mode bar lets the agent work in the background without the step log: only a refreshing "Mila is working quietly" line and the final result are shown (errors and human handoff still appear). You get a short beep when a Cloudflare challenge is detected. Before a CDP click there is occasionally a slight, human-like mouse movement — this only softens the "motionless cursor" signal and is not an anti-bot bypass.
+1. Download the latest release from [Releases](https://github.com/deltafly/MILA/releases) (`mila-dev-….zip`) and unzip it into a folder you will keep.
+2. Open `chrome://extensions/` and turn on **Developer mode** (top right).
+3. Click **Load unpacked** and pick the unzipped folder.
+4. Click the Mila icon: the side panel opens.
 
-## Cloudflare and human verification
+A release has two packages. `mila-dev` is the full version. `mila-store` is the Chrome Web Store build: it leaves out the `run_js` tool (see section 5) and is otherwise the same.
 
-If a page shows a Cloudflare check, the agent handles it automatically. For the auto-clearing type (Just a moment… / Checking your browser) it waits until it passes. For the interactive "I am not a robot" checkbox it does NOT try to solve it: it pauses, plays a sound and shows a system notification, and a "Done — continue" button appears in the chat. Solve it yourself on the page with one click, then press the button and the agent resumes. It asks for the same handoff at logins, 2FA, or payment. You also get a sound and notification when a task finishes while you are working in another tab or window.
+### Updating without losing anything
 
-## Simple and Advanced view
+Your settings (keys, skills, routines, chats) live in the browser's local storage. They survive an update if you:
 
-The extension starts in **Simple view** by default: the model picker shows only free-tier, agent-ready models — **Gemini 3.5 Flash-Lite**, **Gemini 3.1 Flash-Lite**, **Groq Qwen 3.8 27B** (vision + tool) and the **OpenRouter Free router**. All other providers/models are hidden to avoid clutter. Use the button at the right of the model bar to switch to **Advanced** view, where every provider and model is available.
+1. unzip the new files into **the same folder**, overwriting the old ones,
+2. then click **↻** on the Mila card in `chrome://extensions/`.
 
-**First run (onboarding):** if you have no API key yet, a guided panel helps you: pick Gemini or Groq, open the keys page via the link, create a free key, paste it, and you're set.
+Removing the extension, or loading it from another folder, empties that storage. Make a backup first (section 9) and restore it after installing.
 
-## What is it?
+## 3. First start
 
-MultiChat Agent is a free, open-source Chrome extension that puts an **AI assistant and a browser agent** into your browser's side panel. It does two things:
+If you have no key yet, a guided panel helps: pick Gemini or Groq, create a free key through the link, and paste it in. On first start Mila asks what to call you (you can skip it).
 
-1. **Chat** — talk to any major AI provider's model, directly in the browser, with file upload.
-2. **Agent** — the AI **takes control of a browser tab**: it clicks, types, scrolls, navigates, takes screenshots, reads text, and works inside the admin panels of websites for you.
+The panel starts in **Simple view**, which shows only free-tier models that work well as agents: Gemini 3.5 Flash-Lite, Gemini 3.1 Flash-Lite, Groq Qwen 3.8 27B and the OpenRouter Free router. The button at the right end of the model bar switches to **Advanced view** with every provider and model.
 
-The key difference from paid alternatives (Operator, Comet, Claude in Chrome — ~$200/month): here you use **your own API key**, so it runs with free or very cheap providers, and **your data never passes through a third-party server** — you communicate directly with your chosen provider's API.
+### Providers
 
----
+| Provider | Free tier | Key looks like |
+|---|---|---|
+| Google Gemini | yes | `AIza…` |
+| Groq | yes | `gsk_…` |
+| OpenRouter | for `:free` models | `sk-or-…` |
+| Anthropic (Claude) | no | `sk-ant-…` |
+| OpenAI | no | `sk-…` |
+| xAI Grok | no | `xai-…` |
+| DeepSeek | no (cheap) | `sk-…` |
+| Custom endpoint (LM Studio, Ollama or any OpenAI-compatible server) | free when local | optional |
 
-## What is it good for? (typical use cases)
+Mila knows per model whether it can see images. For OpenRouter it downloads the live catalog daily, so new models get the right flags too. Anthropic and Gemini read PDFs natively.
 
-- **Automating web admin panels** — manage webshop admins, advertising and analytics interfaces with natural-language instructions.
-- **Repetitive browser tasks** — form filling, copying data, multi-step navigation.
-- **Page summary and research** — read and summarize a long article or documentation page.
-- **Using multiple AIs in parallel** — same question to several models to compare answers; or a free model for routine work and an expensive one for hard tasks.
-- **Developer / power-user work** — works even where plain automation fails (cross-origin iframes, Shadow DOM, anti-bot pages).
+Start with Gemini Flash-Lite or Groq. When a task is too hard for a free model, Claude Haiku 5.5 or a cheap tool-capable OpenRouter model is more reliable for a few cents.
 
----
+## 4. Chat
 
-## Which AI providers does it work with?
+1. Pick the provider and model at the top.
+2. Attach files with 📎, by dragging them in or pasting from the clipboard (image, PDF, TXT, MD, CSV, JSON).
+3. 📄 adds the current page's text to the chat.
+4. Type your message and press Enter.
 
-Eight providers + a custom endpoint. You supply the key; several can be configured at once, and you can switch between them on the fly.
+Chats are saved automatically (the latest 20 by default, under ≡). ＋ starts a new chat, ⤓ exports the current one as Markdown. The ✨ prompt library keeps the instructions you use often.
 
-| Provider | Free tier | Chat | Agent | Image (vision) | PDF |
-|---|---|---|---|---|---|
-| **Groq** | ✅ Generous (Llama 3.3 70B) | ✅ | ✅ | ❌ | ❌ |
-| **Google Gemini** | ✅ Free quota (15 req/min) | ✅ | ✅ | ✅ | ✅ |
-| **OpenRouter** | ✅ `:free` models | ✅ | varies | varies | varies |
-| **Anthropic (Claude)** | ❌ Paid | ✅ | ✅ | ✅ | ✅ |
-| **OpenAI** | ❌ Paid | ✅ | ✅ | ✅ | ❌ |
-| **xAI Grok** | ❌ Paid | ✅ | ✅ | ✅ | ❌ |
-| **DeepSeek** | ❌ Paid (but cheap) | ✅ | ✅ | ❌ | ❌ |
-| **Custom endpoint** (LM Studio / Ollama) | ✅ Local = free | ✅ | model-dependent | model-dependent | ❌ |
+## 5. Agent
 
-> **Tip to get started:** **Gemini Flash-Lite**, **Groq** and the **OpenRouter Free router** all start on a free tier and support agent mode. For more reliability at pennies: **Claude Haiku 5.5** ($0.10/$0.50 per M tokens) or **GLM 5.3 Flash** on OpenRouter.
+1. Open the tab Mila should work on.
+2. Switch the side panel to **Agent** mode. The target tab's title appears at the top: that is the tab Mila will drive.
+3. Describe the task concretely, for example: *"Change the SEO description of the Arbor sofa to: …, then save."*
+4. Mila works step by step and shows every step. **Stop** halts it at any time.
 
----
+Once started, Mila stays on its own tab. You can keep working in other tabs or windows; it does not follow you.
 
-## Installation
+### How it sees the page
 
-The extension is installed in developer mode (unpacked):
+Mila gets a numbered list of the page's clickable and editable elements, with their names and state (for example whether a checkbox is ticked), plus a screenshot when needed. When a dialog (modal) is open, its elements come first, because the page behind it cannot be used until it closes.
 
-1. Download / unzip the project folder.
-2. Open `chrome://extensions/`.
-3. Turn on **Developer mode** (top right).
-4. Click **Load unpacked** and select the project folder.
-5. Click the extension icon — the side panel opens.
-6. Click the ⚙ (settings) icon and enter at least one API key.
+After every click, keystroke and navigation it also gets a short report: did the address change, did a dialog open, did an error or success message appear, did the page change. So it does not have to re-read the whole page after each step.
 
----
-
-## Updating (IMPORTANT — how not to lose your settings)
-
-The extension's data (API keys, models, your own skills, conversations) lives in your browser's local storage (`chrome.storage.local`). Whether it survives an update **depends on how you update:**
-
-- ✅ **Recommended — overwrite + reload:** unzip the new files into the **existing folder** (overwrite the old ones), then on `chrome://extensions/` click the **↻ (reload) icon** on the extension's card. Local storage is **preserved** — nothing is lost, no action needed.
-- ⚠️ **Causes data loss — remove + reinstall, or load from a new folder:** storage is wiped and data is lost. In this case **make a Backup first** (see below), install, then **restore**.
-
-> When in doubt, always Backup before updating — it's one click and saves you from surprises.
-
----
-
-## Backup — settings + skills
-
-At the bottom of the ⚙ settings page there is a **💾 Backup** section. This is the portable safety net for updates/reinstalls:
-
-- **Export to file** — downloads a JSON file containing your API keys, model lists, system prompt and your own skills. (Checkbox: include conversations too.)
-- **Restore from file** — loads a backup into a new/updated version. Settings are restored; your own skills are **merged** (by id, existing ones are not deleted).
-
-> ⚠️ **Privacy:** the backup file contains your **API keys in plain (unencrypted) text.** Keep it private — don't upload it to shared locations, don't email it.
-
----
-
-## Configuration (API keys)
-
-The ⚙ icon takes you to the options page. Enter a key per provider (stored as a password field, in your browser's local storage — it goes nowhere):
-
-- Anthropic: `sk-ant-...`
-- OpenAI: `sk-...`
-- Google Gemini: `AIza...`
-- Groq: `gsk_...`
-- xAI: `xai-...`
-- DeepSeek: `sk-...`
-- OpenRouter: `sk-or-...`
-- Custom endpoint: optional key + your URL
-
-For each provider you can set which models appear in the dropdown (the **Fetch** button queries the API for available models; from 4.6.1 it automatically filters out models that can't be used as an agent — image generation, TTS/audio, embedding, computer-use, deep-research, antigravity — and removes duplicates). The max number of agent iterations is also adjustable (default: 50).
-
----
-
-## Chat mode — usage
-
-1. Choose the provider and model at the top.
-2. (Optional) attach a file with the 📎 icon or drag & drop, or paste an image from the clipboard.
-   - Supported: image (vision), PDF (Anthropic/Gemini native), TXT/MD/CSV/JSON.
-3. Type your message → Enter.
-4. The response streams in with Markdown formatting.
-
-Conversations are saved automatically; the **3 most recent** are kept (History/≡ button). Start a new chat with the ＋ button — the oldest saved one may then drop off.
-
----
-
-## Agent mode — usage
-
-1. Open the tab you want the agent to work on (e.g. an admin panel).
-2. Click the extension icon → side panel → 🤖 **Agent** toggle.
-3. The target tab's title appears at the top with a green dot (showing which tab it controls).
-4. Type the task, e.g.: *"Fill in the product's SEO field and save it."*
-5. The agent works step by step — you see every step (thinking → tool use → result).
-
-### Parallel work — the agent runs in the background (new in 4.4.0)
-
-After you start it, the agent works on its **own, pinned tab** and **does not follow you** when you switch to another tab/window. So while it's working, you can keep using the browser for other things — the agent continues on its tab in the background.
-
-> **The yellow bar:** because the agent can take screenshots of a backgrounded tab (via the Chrome DevTools Protocol), Chrome shows a yellow bar on the agent's tab: *"this browser is being debugged"*. From 4.4.0 this is shown **for the whole agent run** (previously only for the power tools). It's Chrome's security indicator, **cannot be hidden**, and disappears automatically when the run ends. This is normal, not an error — it's the price of background operation.
-
-### What the agent "sees" and can do
-
-The agent gets a **numbered element map** of the page (clickable/typeable elements are numbered), plus a screenshot. Its tools:
+### Tools
 
 | Tool | What it does |
 |---|---|
-| `get_page_state` | Page state: URL, title, scroll, numbered element list + screenshot. Always starts here before deciding. |
-| `click` | Click a numbered element (works in same-origin iframes too). |
-| `type` | Type text into a field. |
-| `scroll` | Scroll. |
-| `navigate` / `go_back` | Open a new URL / go back. |
-| `read_text` | Read the page's full text content (for summarizing). |
-| `download` | Download a file to the Downloads folder (by URL or by an element's index — e.g. a product image, an export CSV). |
-| `upload_file` | Upload a file the user attached in the side panel into a web file field (without the OS dialog). Only an attached file can be uploaded. |
-| `wait` | Wait (e.g. for loading). |
-| `done` | Finish the task with a summary. |
+| `get_page_state` | The page's element list, with a screenshot when needed |
+| `click`, `type`, `scroll` | Click, type into or scroll a numbered element |
+| `widget_set` | Sets stubborn fields through the page's own code: rich text editors (CKEditor 4/5, TinyMCE), enhanced dropdowns (Chosen, Select2), hidden or React-controlled inputs, checkboxes |
+| `navigate`, `go_back` | Open an address, go back |
+| `read_text` | The page's full text (for summaries and extraction) |
+| `read_structured` | The page's tables as rows (for extraction and export) |
+| `download` | Download a file to the Downloads folder |
+| `upload_file` | Upload a file you attached into a file field on the page |
+| `save_data` | Save extracted data as CSV or JSON (the CSV opens correctly in Excel) |
+| `list_folder` | List the work folder |
+| `deep_click`, `deep_type`, `press_key` | Native mouse and keyboard events for hard pages (frames from another domain, Shadow DOM) |
+| `wait` | Wait for loading |
+| `request_human` | Hand over to you (sign-in, verification, a decision) |
+| `done` | Finish with a summary |
+| `run_js` | Run JavaScript on the page. **Only in the `mila-dev` package**; Chrome Web Store rules forbid running code the model wrote |
 
-### Power-user tools (CDP)
+### When you need to step in
 
-For hard pages — **cross-origin iframes, Shadow DOM, anti-bot interfaces** — three extra tools that send native mouse and keyboard events through the Chrome DevTools Protocol:
+Mila does not solve captchas, sign in for you or pay. In those cases it stops, plays a sound, sends a notification and shows a **Done, continue ▶** button in the chat. Handle the step on the page, click the button, and Mila carries on.
 
-- `deep_click(x, y)` — native click at pixel coordinates
-- `deep_type(text)` — native typing into the focused element
-- `press_key(key)` — Enter, Tab, Escape, arrows, etc.
+It waits out Cloudflare checks that clear by themselves ("Just a moment…"). The interactive "I'm not a robot" box is left to you.
 
-The agent uses these on its own only when plain `click`/`type` failed, or when the element is in a cross-origin iframe.
+### Safeguards
 
----
+- **Irreversible actions:** before clicking something that looks like delete, send or pay, Mila asks you. You can edit the watched words in Settings.
+- **Site rule:** you can limit which sites the agent may work on (allow list or block list).
+- **Getting stuck:** if Mila repeats itself without result, or clicks around one page without progress (a warning at 12 clicks, a stop at 30), it changes approach or stops cleanly. A run is capped at 80 steps (adjustable).
+- **Monthly budget:** in Settings you can set an estimated monthly budget in HUF. Once it is reached, Mila starts no new runs. There is no budget by default.
 
-## File download and upload (4.6.0)
+### Plan mode and quiet mode
 
-**Download.** You can ask the agent to download a file (e.g. *"download this product image"* or *"save the export CSV"*). It goes to your **Downloads** folder via the browser's own downloader.
+- **🗺 Plan:** Mila first writes a 3-6 step plan and starts only after you approve it.
+- **🔇 Quiet:** instead of every step you see a status line and the result. Errors and hand-overs still show.
 
-**Upload (e.g. a product image to a webshop).** This works, but there's one important step for security:
+### The yellow bar
 
-1. **Attach the file to the side panel** with the 📎 icon (or drag & drop).
-2. Ask the agent, e.g.: *"upload the attached image to the product"*.
-3. The agent finds the file-upload field and sets the attached file on it **without opening the OS file dialog**, then (if needed) clicks the Save/Upload button.
+During a run Chrome shows a yellow bar: *"Mila started debugging this browser"*. Mila uses Chrome's debugging protocol to take screenshots of a background tab and send native input events. Chrome does not allow hiding the bar. It disappears when the run ends, after an error or a stop as well.
 
-> **Security:** the agent can **only upload the file you manually attached** — it has no access to arbitrary files on your disk. For the upload, a temporary copy of the attached file is placed in the Downloads folder (the native upload requires a real file path).
+### Files
 
-> **Limit (beta):** upload supports file fields in the main page; if the field is inside a cross-origin iframe, it doesn't work yet (it returns a clear error). Upload is timing-sensitive, so test it live on your own webshop.
+- **Download:** ask, for example, *"download the product image"*. The file goes to your Downloads folder.
+- **Upload:** attach the file with 📎, then ask *"upload the attached image to the product"*. Mila puts it into the field without opening the file picker. It can upload only files you attached.
+- **Work folder:** 📁 lets you pick a folder. Mila can see the files in it, upload from it, and saves `save_data` files there as well.
 
----
+Uploading into a file field inside a frame from another domain does not work; Mila reports a clear error in that case.
 
-## Stuck-protection (4.5.0)
+## 6. Routines: show it once, then it runs by itself
 
-The agent has several built-in safeguards so it doesn't get stuck or work from stale data:
+After a successful agent run a **💾 Save as routine** button appears. A saved routine replays the recorded steps **without calling a model**, so it is fast and free.
 
-- **Fresh state after navigation.** When the page changes (new URL, going back, a click-triggered navigation), the agent won't click/type on the old, stale element indices — it must take a fresh `get_page_state` first. (This fixes the previous "searches in the old page's data" bug.)
-- **Automatic native fallback.** If a plain click or type fails (e.g. a custom widget, an overlay), the agent automatically retries with a native (CDP) click/type at the element's coordinates — so it doesn't get stuck on a single button.
-- **Repeat / "just looking" detection.** If the agent would repeat the same action with no result, or spends several rounds only looking at the page, it first gets told to change strategy, then the run stops in a controlled way — it doesn't spin through all iterations pointlessly.
-- **Per-tool timeout.** If a step hangs (an unresponsive page), that step fails on a timeout instead of freezing the whole run.
+- **Variables:** typed text becomes a variable. When you run the routine, Mila asks for the values and can remember them for next time.
+- **Self-repair:** if the page changed and a step's element cannot be found, Mila uses the AI for that one step. At the end it offers to save the repaired step into the routine.
+- **Library:** under 🔁 you can run, delete, import and export routines.
+- **Reminder:** ⏰ sets a daily or weekly reminder. The routine does not run by itself; clicking the notification starts it in one click.
 
----
+## 7. Skills: knowledge for a specific site
 
-## Skills (site-specific knowledge packs)
+A skill is a Markdown note for the agent about one site: where the buttons are, what the workflow is, what to watch out for. On an admin you use regularly, this is the biggest quality gain.
 
-A skill is a markdown knowledge pack that gives the agent extra instructions for a given website (or for every site). When you're on a page a skill matches (by URL), the agent automatically loads its knowledge.
-
-### Parts of a skill
+Create one under **⚙ Settings → Skills → + New skill**.
 
 | Field | Meaning |
 |---|---|
-| **name** | The skill's name. |
-| **match** | The URL fragment it matches (e.g. `myshoprenter.hu`). `*` = matches **every page** (universal skill). |
-| **description** | Short description. |
-| **openingThought** | **Required.** The agent reads this **first**, before acting — it primes its thinking on that page. Rendered as a highlighted block in the system prompt. |
-| **content** | The detailed markdown knowledge (where the buttons are, what the workflow is). |
+| Name | The skill's name |
+| Match | A URL fragment it applies to (for example `myshoprenter.hu`). `*` matches every site |
+| Description | A short description |
+| Opening thought | One or two sentences Mila reads at the start and keeps in mind throughout (required) |
+| Content | The detailed note in Markdown |
 
-### Built-in skill (4.4.x)
+A skill loads when the start tab matches, and also when Mila navigates to a matching page during a run.
 
-- **Reliability principles (universal, `match: *`)** — active on every page. A pure behavioral frame that prevents the most common mistakes: it works from a fresh `get_page_state` after navigation (not stale data) and doesn't get stuck on an unexpected button press.
+### Example
 
-> This is the **only** built-in skill. The previous GTM / GA4 / Google Ads / Shoprenter / UNAS built-in skills were removed: half-finished skills did more harm than good and put uncertainty into the interface instead of "100%". Instead, record your own complete skills — they survive updates via Backup.
+**Name:** Shoprenter admin · **Match:** `myshoprenter.hu`
 
-### Example: what a good skill looks like (a template for your own)
+**Opening thought:** Changes only take effect after the "Mentés" (Save) button at the top right. Look at the page again after every tab switch.
 
-Below is a *template* (deliberately incomplete) showing how a skill is structured. Copy it into Skills → **+ New skill**, fill in your own interface's details, and save:
+**Content:**
 
-**Name:** `Shoprenter Admin`
-**Match:** `myshoprenter.hu`
-**Opening thought (required):**
-> This is a Shoprenter admin. Save is almost always the top-right "Save" button, and changes only take effect after it. Orient with `get_page_state`, start from the left menu, and refresh state after every tab/page change.
-
-**Content (markdown):**
-```
-# Shoprenter Admin
-
-## Orientation
-- Left menu: Products, Categories, Orders, Settings.
-- Top-right gear: Modules / Settings.
-
+```markdown
 ## Editing a product
-1. Products → click the product.
-2. Tabs on top: Basic, Detailed, SEO, Variants.
-3. Save: top-right "Save" button. Changes only take effect after Save.
+1. Termékek (Products) → click the product name.
+2. Tabs: Alapadatok, Részletes, SEO, Variációk.
+3. The description is a CKEditor: fill it with widget_set.
+4. Save: the "Mentés" button at the top right.
 
-## What to specify in your own skill
-- The exact menu labels and order in your shop.
-- Your frequent workflows step by step (promo, filling the SEO field).
-- Where the buttons are exactly (by label), so the agent doesn't guess.
+## Image manager
+- Opens in a dialog; after picking the image, "Beszúrás" (Insert) closes it.
 ```
 
-> You can build UNAS, WordPress, Google Ads, etc. skills the same way. The key: **concrete labels and a step sequence**, plus a good opening thought. The run-log export (below) shows where the agent erred — use it to refine.
+Write in the exact labels of your own shop and your common workflows. When Mila gets something wrong, the run log (section 8) shows where, and you can refine the skill from that.
 
-### Recording your own skill
+### Sharing
 
-In ⚙ settings → Skills, use **+ New skill** to create your own. Give it a name, a match, an **opening thought** (required) and content. Your own skills stay in your browser's local storage and can be carried into an updated version via **Backup**.
+Skills export and import as `.md` files, one by one or as a pack. The file starts with frontmatter (`name`, `match`, `description`, `openingThought`) followed by the content. One file can hold several skills separated by a `<!-- ===SKILL=== -->` line. Importing keeps your existing skills.
 
-> **This is what makes the agent smart on a specific interface.** If you tell it where the buttons are and what the workflow is, it works far more reliably. The run-log export (below) shows where it went wrong — use it to refine the skill.
+## 8. Settings
 
----
+Open them with ⚙. The main parts:
 
-### Sharing skills — .md import / export (4.5.0)
+- **API keys** per provider, and a custom OpenAI-compatible endpoint.
+- **Model lists:** **Fetch** loads the available models and filters out those that cannot work as agents (image generation, audio, embeddings and the like).
+- **Agent site rule** and the word list for irreversible actions.
+- **Usage:** the optional monthly budget and the average tokens per run.
+- **Engine / optimization:** token-saving switches (screenshot sizing and pruning, waiting for the page to settle) and an optional OpenRouter route (a cheap primary model with a stronger fallback when stuck).
+- **MCP servers** (experimental), see section 10.
+- **Extra system prompt:** your own instructions, added to every run.
+- **Skills**, the **run log** (JSON export for debugging) and **backup**.
 
-Skills can be exported and imported as portable `.md` files — so they can be shared (or even sold as packs):
+## 9. Backup
 
-- **Export .md** (per skill) — saves a given skill as a `.md` file.
-- **Export all (.md)** — bundles your own skills into a single pack.
-- **Import .md** — drop in one or more `.md` files; the extension reads the frontmatter format (`name / match / description / openingThought` + markdown body) and merges them into your own skills (without deleting existing ones). One file can contain several skills (separated by the `<!-- ===SKILL=== -->` line).
+**⚙ Settings → Backup:**
 
-The `.md` format is exactly what you see above under "Example: what a good skill looks like" — so what you build there is exportable and shareable.
+- **Export to file:** a JSON file with your keys, model lists, system prompt and your skills; tick the box to include chats.
+- **Import from file:** restores the settings and adds the skills to the ones you have.
 
----
+The backup file **contains your API keys unencrypted**. Do not put it in a shared place or send it by email.
 
-## Logging (agent run log)
+Routines export separately from the 🔁 library.
 
-Every step of every agent run is logged (thinking, tool use, result, error) and **exportable as JSON** (⚙ settings → Agent run log). Useful for:
+## 10. Let Claude or another MCP client drive Mila
 
-- debugging (where the agent got stuck),
-- documenting the workflow,
-- refining skills (you see where it erred and can sharpen the skill).
+`mila-mcp-companion.zip`, attached to the releases, is a small local server. When it runs (`node server.js`) and you turn on the 🔌 MCP bridge in the side panel, an MCP client (for example Claude Desktop or Claude Code) can work in your browser with Mila's tools. At the end of the session the `save_routine` tool saves the steps as a routine. Setup steps are in the README inside the companion folder.
 
----
+## 11. Tips
 
-## Tips for reliable operation
+- **Give Mila a skill** for the admins you use regularly.
+- **Be concrete.** "Raise the campaign's daily budget by 10%" works better than "optimize the account".
+- **Turn repeated work into a routine.** Do it once with the agent; after that it runs without a model.
+- **Try with a free model, run with a stronger one** when the task is complex.
+- **Watch the steps.** If it heads the wrong way, stop it and be more specific.
 
-- **Give the agent a skill for the admin panels you use often** — this is the biggest quality jump.
-- **Make the task concrete.** "Raise the campaign budget by 10%" beats "optimize the account".
-- **Watch the steps.** You see every step; if it heads the wrong way, hit Stop and clarify.
-- **Test with a free model, go live with a paid one.** Try the flow free on Gemini Flash 2.5 / Groq, and switch to a stronger model if it's complex.
-- **Backup before updating** — especially if you update via "remove + reinstall".
+## 12. Limits
 
----
+- How reliable the agent is depends on the model. Small free models sometimes send malformed tool calls.
+- Only models that support it read images and PDFs.
+- Chrome does not allow hiding the yellow debugging bar.
+- Chrome sometimes warns about extensions installed in developer mode. That is normal.
+- It does not work in Firefox: the side panel and debugger APIs are Chromium-specific.
 
-## Limits worth knowing
+## 13. FAQ
 
-- **Vision/PDF isn't available on every provider** (see the table) — to analyze an image or PDF, use Gemini or Anthropic.
-- **The yellow debug bar** is shown for the whole agent run from 4.4.0 (because of background operation), and cannot be hidden (Chrome security feature).
-- **Agent reliability is model-dependent.** Stronger, tool-use-mature models (Claude, GPT-4o, Gemini 2.5+) are more stable; smaller free models sometimes produce bad tool calls.
-- **Backup is manual.** A developer-mode extension cannot automatically carry its data into a new installation — hence the export/import.
-- **Developer-mode install** — Chrome sometimes warns about developer-mode extensions; this is normal.
+**Do I have to pay?** Mila is free. You pay the provider only if you use a paid key; Gemini and Groq work on their free tiers.
 
----
+**Where does my API key go?** Into your browser's local storage, and only to the provider you chose. The code is open and can be checked. Details: [PRIVACY.md](PRIVACY.md).
 
-## FAQ
+**Do I lose my settings when updating?** No, if you overwrite the old folder and reload with ↻ (section 2).
 
-**Do I have to pay for it?** The extension is free (MIT license). You only pay for AI provider usage if you supply a paid key — but it works on Gemini/Groq free tiers.
+**Can I work in another tab meanwhile?** Yes. Mila stays on its own tab.
 
-**Will my settings be lost on update?** No, if you overwrite the old folder and reload with the ↻ icon. If you remove and reinstall, yes — so make a **Backup** first, then restore.
-
-**Can I work in another tab meanwhile?** Yes (from 4.4.0). The agent works on its own pinned tab in the background and doesn't follow you when you switch tabs/windows.
-
-**Is it safe to enter my API key?** The key stays in your browser's local storage and only goes to your chosen provider. It's open source, so the code is auditable. (The Backup file, however, contains it in plain text — keep that private.)
-
-**Does it work in other browsers?** In Chromium-based browsers (Chrome, Edge, Brave). Not Firefox, because Manifest V3 + sidePanel + debugger API are Chromium-specific.
+**Why does it ask before clicking a button?** Because the button looked irreversible (delete, send, pay). If you allow it, Mila clicks; if not, it finds another way or leaves it to you.
 
 ---
 
-*MultiChat Agent v4.6.6 · Open source (MIT) · By Molnár Barna · Your key, your model, your data.*
+*Mila · MIT license · Made by Molnár Barna*

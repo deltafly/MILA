@@ -125,10 +125,13 @@ const OPT = {
   // bonyolult modálon). Token-alapú (minden providerre, BYOK is) + Ft-alapú (managed). Bukás
   // ne kerüljön 300 Ft-ba. settings.opt-ból felülírható.
   runCapTokens: 2500000,     // egy futás max. input-token kerete (minden provider) → felette leáll
-  runCapFt: 150,             // egy MANAGED futás max. becsült Ft kerete → felette leáll
+  runCapFt: 150,             // havi keret mellett: egy futás max. becsült Ft-ja → felette leáll
+  // HAVI KERET (opcionális, alapból KI): a felhasználó saját becsült havi Ft-plafonja, minden
+  // providerre, ahol a költség becsülhető. capFt = 0 → kikapcsolva. (Régen egy managed,
+  // „Mila fizeti” OpenRouter-csomag védelme volt — az megszűnt, Mila csak saját kulccsal megy.)
   creditFek: {
     enabled: true,
-    capFt: 1500,             // havi managed keret / user
+    capFt: 0,                // havi keret Ft-ban; 0 = nincs keret
     warnAtPct: 80,           // figyelmeztetés ennél a %-nál
     usdHuf: 305,
     // BECSÜLT ár $/M token (input/output) model-ID substring szerint; _default a fallback.
@@ -190,13 +193,6 @@ function isHuUI() {
   } catch (e) { return false; }
 }
 
-// EGYETLEN TIER (2026-06-12): nincs Free/Pro split — MINDEN felszabadítva (890 Ft/hó).
-// A funkció-gating a forrásánál ki van kapcsolva (mindig true) → minden Pro-funkció aktív,
-// és a szponzor-sáv sem jelenik meg (renderSponsor isPro()-nál kilép). A licenc-validálás
-// (fizető-e) külön réteg lesz (Lemon Squeezy), NEM funkció-gate.
-function isPro() {
-  return true;
-}
 
 // A settings.opt alkalmazása az OPT-ra (init + options-változáskor → élő hatás).
 let _userPricing = {}; // settings.opt.creditFek.pricing (kulcs: model-ID substring)
@@ -207,6 +203,9 @@ function applyOptFromSettings() {
     if (route && typeof route === "object") Object.assign(OPT.route, route);
     if (creditFek && typeof creditFek === "object") {
       Object.assign(OPT.creditFek, creditFek);
+      // A régi beállítások oldal minden mentéskor 1500 Ft-ot írt ide alapértékként (managed korszak).
+      // Ezt nem tekintjük a felhasználó döntésének: csak a kifejezetten megadott (budgetSet) keret él.
+      if (!creditFek.budgetSet && creditFek.capFt === 1500) OPT.creditFek.capFt = 0;
       if (creditFek.pricing) {
         Object.assign(OPT.creditFek.pricing, creditFek.pricing);
         _userPricing = { ...creditFek.pricing }; // a user kifejezett árai elsőbbséget kapnak a katalógussal szemben
@@ -681,7 +680,6 @@ async function init() {
     ));
   }
   updateStatus();
-  renderSponsor();
   renderQuickActions();
   updateAgentTargetInfo();
 }
@@ -808,7 +806,6 @@ function bindEvents() {
       planMode = !!settings.planMode;
       applyOptFromSettings(); // options-ban módosított opt élő hatása
       updateStatus(); // status frissül
-      renderSponsor(); // tier-váltáskor a szponzor-sáv frissül
       renderQuickActions();
       // Ha épp az onboarding/kulcskérő látszik, de már van kulcs (pl. Beállításokból
       // mentve egy másik fülön) → frissítsük a nézetet, ne ragadjon be az onboarding.
@@ -1203,25 +1200,6 @@ function offerContinue() {
     bar.querySelector("#continueBtn").textContent = "🔄 " + L("Folytatás kész — írd a következő utasítást", "Ready — type the next instruction");
     inputEl.focus();
   });
-}
-
-// FREE szponzor-sáv: NYÍLT, MEGJELÖLT ("Szponzorált") — sosem bújtatott affiliate,
-// sosem a kezelt oldalba injektálva. A Pro elrejti. Tartalom: settings.sponsor {text,url,label}.
-function renderSponsor() {
-  const el = document.getElementById("sponsorSlot");
-  if (!el) return;
-  if (isPro()) { el.classList.add("hidden"); el.innerHTML = ""; return; }
-  const sp = settings.sponsor || null;
-  if (sp && sp.text) {
-    const link = sp.url ? ` <a href="${escapeHtml(sp.url)}" target="_blank" rel="noopener">${escapeHtml(sp.label || sp.url)}</a>` : "";
-    el.innerHTML = `🧩 ${L("Szponzorált", "Sponsored")}: ${escapeHtml(sp.text)}${link}`;
-  } else {
-    el.innerHTML = L(
-      "🧩 A Mila Free ingyenes. A Pro elrejti ezt a sávot, és kinyitja a háttérfutást, skilleket és a rutinkönyvtárat.",
-      "🧩 Mila Free is free. Pro hides this bar and unlocks background run, skills, and the routine library."
-    );
-  }
-  el.classList.remove("hidden");
 }
 
 // ============================================================
@@ -1632,19 +1610,21 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
   const myAbort = abortController;
   const isAborted = () => !myAbort || myAbort.signal.aborted || abortController !== myAbort;
 
-  // CREDIT-FÉK: managed (Barni fizeti = OpenRouter) futásnál a havi keret védelme.
-  const isManaged = provider === "openrouter";
+  // HAVI KERET (opcionális): ha a felhasználó megadott havi Ft-plafont, azt védjük.
+  const budgetOn = !!(OPT.creditFek.enabled && OPT.creditFek.capFt > 0);
   let runCostFt = 0, creditBase = 0;
-  if (OPT.creditFek.enabled && isManaged) {
+  if (budgetOn) {
     const c0 = await loadCredit();
     creditBase = c0.spentFt;
-    const cap = OPT.creditFek.capFt || 1500;
+    const cap = OPT.creditFek.capFt;
     if (c0.spentFt >= cap) {
-      appendErrorMessage(`💳 Elérted a havi managed keretet (${Math.round(c0.spentFt)}/${cap} Ft). Válts BYOK-ra (⚙ → saját API-kulcs), vagy várd a hónapfordulót.`);
+      appendErrorMessage(L(
+        `💳 Elérted a Beállításokban megadott havi keretet (${Math.round(c0.spentFt)} / ${cap} Ft becsült költés). Emeld meg vagy kapcsold ki ott (0 = nincs keret), vagy várd a hónapfordulót.`,
+        `💳 You reached the monthly budget set in Settings (${Math.round(c0.spentFt)} / ${cap} HUF estimated). Raise it or turn it off there (0 = no budget), or wait for the new month.`));
       return;
     }
     if (c0.spentFt >= cap * (OPT.creditFek.warnAtPct || 80) / 100) {
-      appendSystemMessage(`⚠️ Havi managed keret: ${Math.round(c0.spentFt)}/${cap} Ft — közeledsz a plafonhoz.`);
+      appendSystemMessage(L(`⚠️ Havi keret: ${Math.round(c0.spentFt)} / ${cap} Ft — közeledsz a plafonhoz.`, `⚠️ Monthly budget: ${Math.round(c0.spentFt)} / ${cap} HUF — getting close.`));
     }
   }
 
@@ -1657,10 +1637,6 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
   _lastChallengeActive = false;
   targetTitle.textContent = tabInfo.title || tabInfo.url;
   agentTargetInfo.classList.remove("hidden");
-  if (!isPro() && !_bgHintShown) {
-    _bgHintShown = true;
-    appendSystemMessage(L("ℹ️ A háttérfutás (háttér-lapon dolgozás) Pro funkció — Free-ben tartsd előtérben a cél-lapot a képek miatt.", "ℹ️ Background run is a Pro feature — in Free, keep the target tab in the foreground for screenshots."));
-  }
   // DOMAIN-ŐR: ha a szabály tiltja ezt a lapot, nem indulunk el.
   if (!domainAllowed(tabInfo.url)) {
     appendErrorMessage(L(`A domain-szabály tiltja ezt a lapot: ${tabInfo.url}`, `Domain policy blocks this page: ${tabInfo.url}`));
@@ -1694,7 +1670,7 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
     // célt + az előző futás eredményét. Tiszta, robusztus, kevesebb token. A friss
     // oldalállapotot úgyis get_page_state-tel kapja.
     const prevSummary = (_agentContext.summary || "").toString().slice(0, 1500);
-    const ctxText = `(Folytatás. Az EREDETI feladat: ${originalTask}. Az előző futás eredménye: ${prevSummary || "—"}.)\n\nMost ezt kérem: ${userText}`;
+    const ctxText = `(Continuation. The ORIGINAL task: ${originalTask}. Result of the previous run: ${prevSummary || "—"}.)\n\nNow the user asks: ${userText}`;
     apiMessages = await adapter.buildInitialMessages(ctxText, attachments);
     appendSystemMessage(L("🔄 Folytatás (eredeti cél + előző eredmény megőrizve).", "🔄 Continuing (original goal + previous result kept)."));
   } else {
@@ -1776,7 +1752,7 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
   }
 
   if (routeEnabled && currentModel !== model) {
-    onStep({ type: "thinking", text: `⚙️ Managed route: olcsó alap modell = ${currentModel}` });
+    onStep({ type: "thinking", text: L(`⚙️ OpenRouter-útvonal: alapmodell = ${currentModel}`, `⚙️ OpenRouter route: primary model = ${currentModel}`) });
   }
 
   // MCP-ESZKÖZÖK betöltése (ha van engedélyezett szerver) — a beépítettek mellé.
@@ -1790,7 +1766,7 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
     try {
       const planResp = await withTimeout(adapter.call({
         model: currentModel, apiKey,
-        system: systemPrompt + "\n\nMOST CSAK TERVET ADJ: 3-6 rövid, számozott lépés a feladat megoldásához. NE hívj toolt, NE cselekedj még.",
+        system: systemPrompt + `\n\n# Plan only\nFor now, only write a plan: 3-6 short numbered steps to solve the task, in ${isHuUI() ? "Hungarian" : "English"}. Do not call tools and do not act yet.`,
         messages: await adapter.buildInitialMessages(userText, attachments),
         tools: undefined, signal: myAbort.signal,
       }), 90000, "terv-hívás");
@@ -1935,16 +1911,18 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
           try { console.log(`[mca][usage] hívás #${callCount}: input ${u.in} / output ${u.out} token`); } catch (e) {}
         }
       }
-      // CREDIT-FÉK: managed futás közben a havi keret elérésekor kontrolláltan leállunk.
-      if (isManaged && OPT.creditFek.enabled && (creditBase + runCostFt) >= (OPT.creditFek.capFt || 1500)) {
-        finalAnswer = `💳 Elérted a havi managed keretet futás közben (~${Math.round(creditBase + runCostFt)} Ft). Leállítom a marzs védelmében — válts BYOK-ra (⚙ → saját kulcs) a folytatáshoz.`;
+      // HAVI KERET: ha futás közben eléri, kontrolláltan leállunk.
+      if (budgetOn && (creditBase + runCostFt) >= OPT.creditFek.capFt) {
+        finalAnswer = L(
+          `💳 Futás közben elérted a havi keretedet (~${Math.round(creditBase + runCostFt)} Ft). Leállítottam; a keretet a Beállításokban emelheted meg.`,
+          `💳 This run reached your monthly budget (~${Math.round(creditBase + runCostFt)} HUF). Stopped; you can raise the budget in Settings.`);
         break;
       }
       // PER-FUTÁS VÉSZFÉK: egy elakadt (flailing) futás ne égethessen el sokat. Token-alapú
       // (minden provider) + Ft-alapú (managed). Bukásnál tiszta üzenet, nem néma 300 Ft-os égés.
       if ((OPT.runCapTokens && runIn >= OPT.runCapTokens) ||
-          (isManaged && OPT.runCapFt && runCostFt >= OPT.runCapFt)) {
-        finalAnswer = `⚠️ Ez a futás szokatlanul sokat fogyasztott (${callCount} hívás, ~${Math.round(runIn/1000)}k token${isManaged ? `, ~${Math.round(runCostFt)} Ft` : ""}), de nem fejeződött be — valószínűleg elakadt egy bonyolult felületen (pl. sok elemű modál). Leállítottam, hogy ne égjen tovább. Pontosítsd a feladatot, nézd meg a logot, vagy vedd fel rutinként a működő lépéseket.`;
+          (budgetOn && OPT.runCapFt && runCostFt >= OPT.runCapFt)) {
+        finalAnswer = `⚠️ Ez a futás szokatlanul sokat fogyasztott (${callCount} hívás, ~${Math.round(runIn/1000)}k token${budgetOn ? `, ~${Math.round(runCostFt)} Ft` : ""}), de nem fejeződött be — valószínűleg elakadt egy bonyolult felületen (pl. sok elemű modál). Leállítottam, hogy ne égjen tovább. Pontosítsd a feladatot, nézd meg a logot, vagy vedd fel rutinként a működő lépéseket.`;
         break;
       }
 
@@ -2219,12 +2197,14 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
     const avgIn = Math.round(runIn / callCount);
     appendSystemMessage(`📊 Token-mérleg: ${callCount} modell-hívás · input ${runIn} / output ${runOut} · átlag input ${avgIn}/hívás`);
   }
-  // CREDIT-FÉK: a managed futás becsült Ft-költségét a havi kerethez adjuk + kijelezzük.
-  if (OPT.creditFek.enabled && isManaged && runCostFt > 0) {
+  // HAVI KERET: a futás becsült Ft-költségét hozzáadjuk + kijelezzük (csak ha van keret).
+  if (budgetOn && runCostFt > 0) {
     try {
       const c = await addCredit(runCostFt, runIn, runOut);
-      const cap = OPT.creditFek.capFt || 1500;
-      appendSystemMessage(`💳 Havi managed keret: ${Math.round(c.spentFt)} / ${cap} Ft (${Math.round(c.spentFt / cap * 100)}%) · ez a futás ~${runCostFt.toFixed(1)} Ft`);
+      const cap = OPT.creditFek.capFt;
+      appendSystemMessage(L(
+        `💳 Havi keret: ${Math.round(c.spentFt)} / ${cap} Ft (${Math.round(c.spentFt / cap * 100)}%) · ez a futás ~${runCostFt.toFixed(1)} Ft`,
+        `💳 Monthly budget: ${Math.round(c.spentFt)} / ${cap} HUF (${Math.round(c.spentFt / cap * 100)}%) · this run ~${runCostFt.toFixed(1)} HUF`));
     } catch (e) {}
   }
 
@@ -2789,9 +2769,8 @@ async function executeAgentTool(name, input, tabId) {
       if (withScreenshot) {
         await new Promise((r) => setTimeout(r, 200));
         // 1) CDP screenshot: háttérben lévő lapról is működik → a felhasználó közben
-        //    más fülön/ablakban dolgozhat. HÁTTÉRFUTÁS = PRO FUNKCIÓ (Free-ben kihagyjuk,
-        //    így a Free csak a látható lapról lát → előtérben kell tartani).
-        if (isPro()) {
+        //    más fülön/ablakban dolgozhat.
+        {
           try {
             const shotRes = await chrome.runtime.sendMessage({
               type: "CDP_SCREENSHOT", tabId,
@@ -2802,7 +2781,7 @@ async function executeAgentTool(name, input, tabId) {
             if (shotRes && shotRes.ok) screenshotDataUrl = shotRes.dataUrl;
           } catch (e) { /* lentebb fallback */ }
         }
-        // 2) Fallback (és Free alapút): captureVisibleTab — csak ha a lap épp látható
+        // 2) Fallback: captureVisibleTab — csak ha a lap épp látható
         if (!screenshotDataUrl) {
           try {
             const shotRes = await chrome.runtime.sendMessage({ type: "CAPTURE_SCREENSHOT", tabId });
@@ -3270,7 +3249,6 @@ async function fetchRetry(url, options, { retries = 3, label = "API" } = {}) {
 
 // Az aktuális agent-futás providere/modellje (a per-modell vision-döntéshez).
 let _agentProvider = null, _agentModel = null;
-let _bgHintShown = false; // a Free háttérfutás-figyelmeztetés egyszer jelenjen meg
 
 // Vision-képes-e a modell? (Hogy text-only modellnek SOHA ne küldjünk screenshotot
 // — az hibát adna / tokent pazarolna.) Név- és provider-minták alapján, óvatos default.

@@ -2,13 +2,13 @@
 
 > 🇭🇺 [Magyar](#magyar) · 🇬🇧 [English](#english)
 
-**Mila** is a free, open-source Chrome extension (MV3) that puts an AI **agent** in your browser side panel. It works inside **your own logged-in browser**: it clicks, types, fills forms, reads pages, runs page-level JavaScript for stubborn widgets, handles files, and can **record a workflow once and replay it at ~0 tokens**. Bring any provider's API key (including free tiers), run a local model, **or drive Mila from your Claude/ChatGPT subscription via the MCP companion**.
+**Mila** is a free, open-source Chrome extension (MV3) that puts an AI **agent** in your browser side panel. It works inside **your own logged-in browser**: it clicks, types, fills forms, reads pages, sets stubborn widgets (rich text editors, enhanced dropdowns) through the page's own code, handles files, and can **record a workflow once and replay it at ~0 tokens**. Bring any provider's API key (including free tiers), run a local model, **or drive Mila from your Claude/ChatGPT subscription via the MCP companion**.
 
 **Free. Everything unlocked. No subscription, no middleman. Your keys, your models, your data.**
 
-![version](https://img.shields.io/badge/version-4.22.0-orange) ![license](https://img.shields.io/badge/license-MIT-blue) ![manifest](https://img.shields.io/badge/manifest-v3-green)
+![version](https://img.shields.io/badge/version-4.23.0-orange) ![license](https://img.shields.io/badge/license-MIT-blue) ![manifest](https://img.shields.io/badge/manifest-v3-green)
 
-> Code name: `MultiChat Agent`. Mascot: a white French bulldog.
+> Mascot: a white French bulldog. Full guide: [English](USER_GUIDE.md) · [Magyar](FELHASZNALOI_KEZIKONYV.md)
 
 ---
 
@@ -31,7 +31,8 @@
 |---|---|
 | `get_page_state` | Numbered list of interactive elements (all frames) + optional screenshot |
 | `click` / `type` | Click/type with **actionability checks** (won't click through a cookie banner blindly); `submit:true` sends a trusted Enter |
-| `run_js` | Run JS in the **page's own context** — set CKEditor / Chosen / Select2 / hidden fields that clicking can't |
+| `widget_set` | Set CKEditor 4/5, TinyMCE, Chosen, Select2, hidden or React-controlled fields and checkboxes through the page's own code, with no model-written code |
+| `run_js` | Developer build only: run model-written JS in the page's context as a last resort |
 | `scroll` / `navigate` / `go_back` | Page movement |
 | `wait` | Wait-for-reply: waits until new content arrives **and settles** (not a fixed sleep) |
 | `read_text` / `read_structured` | Page text (`tail:true` for the freshest chat reply) / HTML tables as rows |
@@ -42,11 +43,13 @@
 
 ### Reliability layer (the differentiator)
 
-Actionability checks before clicking · auto-wait after every action · wait-for-reply for streaming AI answers · stuck-detection (progress-based) · **per-run circuit breaker** (a stuck run stops at a bounded cost) · degenerate-response guard · Cloudflare/captcha detection → handoff.
+Actionability checks before clicking · auto-wait after every action · **an `after` report on every action** (did the URL change, did a dialog open, did an error appear, did the page change) · **dialog-first element list** (an open modal's controls are listed first) · site skills that load when the agent navigates to a matching page · wait-for-reply for streaming AI answers · progress-based stuck detection and a click-streak brake (warn at 12, stop at 30) · **per-run circuit breaker** (a stuck run stops at a bounded cost) · degenerate-response guard · Cloudflare/captcha detection → handoff.
+
+The model gets one English rule set generated from the actual tool list; summaries and hand-over reasons come back in your UI language.
 
 ### Routine library (record → replay)
 
-Record a run (AI-driven **or** MCP-driven) → steps are captured with **stable locators** (id/name/data-testid/role+name/aria/text/css-path) including `run_js` steps → **💾 save as routine** → replay later **without AI** (~85–90% token savings) until the page changes. Variables (typed fields become parameters), a reusable profile, **self-healing** (an AI mini-fallback fixes a broken locator, saved on approval), preview, export/import (`.mila-routine.json`), scheduling.
+Record a run (AI-driven **or** MCP-driven) → steps are captured with **stable locators** (id/name/data-testid/role+name/aria/text/css-path), including `widget_set` and `run_js` steps → **💾 save as routine** → replay later **without AI** until the page changes. Variables (typed fields become parameters), a reusable profile, **self-healing** (an AI mini-fallback fixes a broken locator, saved on approval), preview, export/import (`.mila-routine.json`), and a daily or weekly reminder notification (routines do not run unattended).
 
 ### Providers & the truth about "free"
 
@@ -77,15 +80,23 @@ Runs in your logged-in browser; **keys stored locally** (`chrome.storage`), no t
 
 ```
 manifest.json   – MV3, <all_urls>, all_frames
-background.js   – CDP layer (chrome.debugger): native click/type/key/screenshot, RUN_JS (MAIN world)
-content.js      – DOM annotation, actionability, auto-wait/wait-for-reply, locator engine, file injection
-sidepanel.*     – chat + agent loop, provider adapters, work folder, cost metering, UI, bilingual prompt
+background.js   – CDP layer (chrome.debugger): native click/type/key/screenshot, widget_set and RUN_JS (MAIN world)
+content.js      – DOM annotation, dialog-first ordering, page summary for `after`, actionability, auto-wait, locators, file injection
+sidepanel.*     – chat + agent loop, the single English agent prompt, provider adapters, work folder, cost metering, UI
 routines.js     – routine library (record/replay/self-heal/profile/export)
 mcp-bridge.js   – runs MCP-client tool calls through the existing engine + save_routine
-agent-skills.js – site-specific knowledge packs (built-in + your own .md)
+agent-skills.js – your site skills (.md), matched on the start page and on navigation
+i18n.js, _locales/ – English and Hungarian UI
 lib/            – pdf.js, fflate (client-side document parsing)
-mila-mcp-companion/ – standalone zero-dep Node MCP server + local bridge (separate download)
+tools/build.py  – builds the mila-dev and mila-store zips (the store build drops run_js and refuses eval)
+tests/e2e/      – end-to-end tests: headless Chromium + a mock model endpoint + fixture pages
+store/          – Chrome Web Store listing, permission justifications, screenshots
+mila-mcp-companion.zip – standalone zero-dep Node MCP server + local bridge (release download)
 ```
+
+### Tests
+
+`npm test` (Node 22+) loads the extension into headless Chromium, points it at a scripted mock model, and runs agent scenarios: a form, a dialog with 200 background buttons, `widget_set` on an editor and a select, and a skill that loads after navigation. `npm run test:hu` runs them with the Hungarian UI. GitHub Actions runs them on every push, on both the developer build and the unzipped store build. Set `CHROME_PATH` if Chromium is not found automatically; branded Chrome 137+ ignores `--load-extension`, so use Chromium or Chrome for Testing.
 
 ### License & author
 
@@ -95,7 +106,7 @@ MIT — see [LICENSE](LICENSE). Built by **Molnár Barna** — [LinkedIn](https:
 
 ## Magyar
 
-A **Mila** egy ingyenes, nyílt forrású Chrome-bővítmény (MV3), ami egy AI-**agentet** rak a böngésződ oldalsávjába. A **saját, bejelentkezett böngésződben** dolgozik: kattint, gépel, űrlapot tölt, lapot olvas, lap-szintű JavaScriptet futtat a makacs widgetekhez, fájlt kezel, és egy munkafolyamatot **egyszer felvesz, majd ~0 tokenből visszajátszik**. Hozz bármely provider API-kulcsot (ingyenes tiereket is), futtass helyi modellt, **vagy vezéreld Milát a Claude/ChatGPT-előfizetésedből az MCP-companionnel**.
+A **Mila** egy ingyenes, nyílt forrású Chrome-bővítmény (MV3), ami egy AI-**agentet** rak a böngésződ oldalsávjába. A **saját, bejelentkezett böngésződben** dolgozik: kattint, gépel, űrlapot tölt, lapot olvas, a makacs mezőket (szövegszerkesztők, kibővített legördülők) a lap saját motorján keresztül állítja be, fájlt kezel, és egy munkafolyamatot **egyszer felvesz, majd ~0 tokenből visszajátszik**. Hozz bármely provider API-kulcsot (ingyenes tiereket is), futtass helyi modellt, **vagy vezéreld Milát a Claude/ChatGPT-előfizetésedből az MCP-companionnel**.
 
 **Ingyenes. Minden funkció felszabadítva. Nincs előfizetés, nincs közvetítő. A te kulcsod, a te modelled, a te adatod.**
 
@@ -110,15 +121,17 @@ A **Mila** egy ingyenes, nyílt forrású Chrome-bővítmény (MV3), ami egy AI-
 
 **💬 Chat mód** — multi-provider chat az oldalsávban; az aktuális lap kontextusba húzása (📄); export/másolás/felolvasás (TTS); kliensoldali PDF/DOCX/XLSX szövegkinyerés, hogy bármely modell olvassa.
 
-**🤖 Agent mód** — tool-use loop az aktív lapon: `get_page_state`, `click`/`type` (actionability-ellenőrzéssel), **`run_js`** (a lap saját API-ja a CKEditor/Chosen/rejtett mezőkhöz), `scroll`/`navigate`, `wait` (wait-for-reply), `read_text`/`read_structured`, `save_data`/`download`, `list_folder`/`upload_file` (rejtett inputra is), `deep_click`/`deep_type`/`press_key` (CDP), `request_human`/`done`.
+**🤖 Agent mód** — tool-use loop az aktív lapon: `get_page_state`, `click`/`type` (actionability-ellenőrzéssel), **`widget_set`** (CKEditor, TinyMCE, Chosen, Select2, rejtett mezők a lap saját motorján át), `run_js` (csak a fejlesztői buildben), `scroll`/`navigate`, `wait` (wait-for-reply), `read_text`/`read_structured`, `save_data`/`download`, `list_folder`/`upload_file` (rejtett inputra is), `deep_click`/`deep_type`/`press_key` (CDP), `request_human`/`done`.
 
 ### Megbízhatósági réteg (a differenciátor)
 
-Actionability kattintás előtt · auto-wait minden akció után · wait-for-reply a streamelő AI-válaszhoz · haladás-alapú beragadás-védelem · **per-futás vészfék** (a beragadt futás behatárolt költséggel leáll) · degenerált-válasz-őr · Cloudflare/captcha-felismerés → átadás.
+Actionability kattintás előtt · auto-wait minden akció után · **minden akció után rövid visszajelzés** (változott-e a cím, nyílt-e ablak, jött-e hiba, változott-e a lap) · **a nyitott felugró ablak elemei elöl** · az oldalhoz illő skill navigáláskor is betöltődik · wait-for-reply a streamelő AI-válaszhoz · haladás-alapú beragadás-védelem és kattintás-fék (12-nél figyelmeztet, 30-nál leáll) · **per-futás vészfék** (a beragadt futás behatárolt költséggel leáll) · degenerált-válasz-őr · Cloudflare/captcha-felismerés → átadás.
 
 ### Rutinkönyvtár (felvétel → visszajátszás)
 
-Egy futás (AI- **vagy** MCP-vezérelt) felvétele → a lépések **stabil locatorral** rögzülnek (a `run_js` lépések is) → **💾 mentés rutinként** → később **AI nélkül** visszajátszás (~85–90% token-megtakarítás), amíg az oldal nem változik. Változók, profil-tár, **önjavítás** (jóváhagyással), előnézet, export/import, ütemezés.
+Egy futás (AI- **vagy** MCP-vezérelt) felvétele → a lépések **stabil locatorral** rögzülnek (a `widget_set` és `run_js` lépések is) → **💾 mentés rutinként** → később **AI nélkül** visszajátszás, amíg az oldal nem változik. Változók, profil-tár, **önjavítás** (jóváhagyással), előnézet, export/import, napi vagy heti emlékeztető (a rutin magától nem fut le).
+
+Részletes útmutató: [FELHASZNALOI_KEZIKONYV.md](FELHASZNALOI_KEZIKONYV.md). Tesztek: `npm test` (lásd az angol részt).
 
 ### Providerek és az „ingyenes" valósága
 

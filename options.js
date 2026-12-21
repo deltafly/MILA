@@ -32,7 +32,7 @@ async function load() {
   setChk("optRouteEnabled", !!(o.route && o.route.enabled));
   setVal("optRoutePrimary", (o.route && o.route.primary) || "");
   setVal("optRouteFallback", (o.route && o.route.fallback) || "");
-  setVal("optCreditCap", (o.creditFek && o.creditFek.capFt) || 1500);
+  setVal("optCreditCap", (o.creditFek && (o.creditFek.budgetSet || o.creditFek.capFt !== 1500) && o.creditFek.capFt) || 0);
   setVal("mcpServers", (s.mcpServers || []).map((x) => `${x.name}|${x.url}`).join("\n"));
   setVal("optMaxIter", s.maxAgentIterations || 80);
   await renderUsage();
@@ -96,7 +96,7 @@ async function save() {
     capScreenshot: gChk("optCap"),
     assumeVision: gChk("optAssumeVision"),
     route: { ...(prevOpt.route || {}), enabled: gChk("optRouteEnabled"), primary: gVal("optRoutePrimary"), fallback: gVal("optRouteFallback") },
-    creditFek: { ...(prevOpt.creditFek || {}), capFt: parseInt(gVal("optCreditCap"), 10) || 1500 },
+    creditFek: { ...(prevOpt.creditFek || {}), capFt: Math.max(0, parseInt(gVal("optCreditCap"), 10) || 0), budgetSet: true },
   };
   await chrome.storage.local.set({ settings });
   showStatus(t("msgSaved"));

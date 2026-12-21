@@ -40,14 +40,14 @@
   }
 
   async function doSaveRoutine(input) {
-    if (!mcpSteps.length) return "Nincs rögzített állapotváltó lépés ebben a munkamenetben — nincs mit menteni.";
+    if (!mcpSteps.length) return "No state-changing steps were recorded in this session, so there is nothing to save.";
     const name = (input && input.name) || ("MCP rutin");
     const steps = mcpSteps.map((s) => ({ ...s }));
     const variables = (typeof detectVariables === "function") ? detectVariables(steps) : [];
     const routine = {
       id: "rt_" + Date.now(),
       name,
-      description: (input && input.description) || "MCP-vezérelt munkamenetből mentve.",
+      description: (input && input.description) || L("MCP-vezérelt munkamenetből mentve.", "Saved from an MCP-driven session."),
       startUrl: mcpStartUrl || "",
       matchUrl: (typeof hostOf === "function") ? hostOf(mcpStartUrl) : "",
       variables, steps,
@@ -57,7 +57,7 @@
     if (typeof saveRoutineObj === "function") await saveRoutineObj(routine);
     const n = steps.length;
     mcpSteps = [];
-    note(`💾 MCP-rutin mentve: ${name} (${n} lépés) — visszajátszható a 🔁 könyvtárból ~0 tokenből.`);
+    note(L(`💾 MCP-rutin mentve: ${name} (${n} lépés). A 🔁 könyvtárból modellhívás nélkül visszajátszható.`, `💾 MCP routine saved: ${name} (${n} steps). Replay it from the 🔁 library without model calls.`));
     return `Routine saved: "${name}" (${n} steps). Replayable from Mila's routine library at ~0 tokens.`;
   }
 
@@ -67,9 +67,9 @@
     try {
       if (name === "save_routine") { await postResult(id, await doSaveRoutine(input), false); return; }
       const tab = await getActiveTab();
-      if (!tab || !tab.id) { await postResult(id, "Nincs aktív lap a böngészőben.", true); return; }
+      if (!tab || !tab.id) { await postResult(id, "No active tab in the browser.", true); return; }
       if (!mcpStartUrl) mcpStartUrl = tab.url || "";
-      if (typeof executeAgentTool !== "function") { await postResult(id, "A Mila motor nem elérhető (executeAgentTool).", true); return; }
+      if (typeof executeAgentTool !== "function") { await postResult(id, "The Mila engine is not available (executeAgentTool).", true); return; }
       const result = await executeAgentTool(name, input, tab.id);
       // Állapotváltó lépés rögzítése a save_routine-hoz (a get_page_state tölti az index-térképet).
       try { if (typeof recordStepForRoutine === "function") recordStepForRoutine(mcpSteps, name, input); } catch (e) {}
@@ -84,13 +84,13 @@
     try {
       es = new EventSource(bridgeBase() + "/bridge/events");
     } catch (e) {
-      note(`⚠️ MCP-híd nem indítható: ${e.message}. Fut a companion? (node server.js)`);
+      note(L(`⚠️ Az MCP-híd nem indítható: ${e.message}. Fut a companion? (node server.js)`, `⚠️ Could not start the MCP bridge: ${e.message}. Is the companion running? (node server.js)`));
       es = null; return;
     }
     es.addEventListener("ready", () => {
       connected = true;
       mcpSteps = []; mcpStartUrl = "";
-      note(`🔌 MCP-híd csatlakozott (${bridgeBase()}). A Claude/MCP-kliens mostantól vezérelheti Milát; a futás végén a save_routine tool elmenti rutinként.`);
+      note(L(`🔌 MCP-híd csatlakozott (${bridgeBase()}). A Claude/MCP-kliens mostantól vezérelheti Milát; a futás végén a save_routine tool elmenti rutinként.`, `🔌 MCP bridge connected (${bridgeBase()}). Your Claude/MCP client can now drive Mila; at the end, the save_routine tool saves the session as a routine.`));
       updateBtn();
     });
     es.addEventListener("call", (ev) => {
@@ -98,7 +98,7 @@
     });
     es.onerror = () => {
       // Az EventSource magától újrapróbál; csak a státuszt frissítjük.
-      if (connected) { connected = false; updateBtn(); note("⚠️ MCP-híd megszakadt — újracsatlakozás, ha a companion fut. (Kapcsold ki/be, ha leállítottad.)"); }
+      if (connected) { connected = false; updateBtn(); note(L("⚠️ Az MCP-híd megszakadt. Újracsatlakozik, ha a companion fut (ha leállítottad, kapcsold ki és be).", "⚠️ MCP bridge disconnected. It reconnects when the companion runs (if you stopped it, toggle it off and on).")); }
     };
     updateBtn();
   }
@@ -106,7 +106,7 @@
   function disconnect() {
     if (es) { try { es.close(); } catch (e) {} es = null; }
     connected = false; mcpSteps = []; mcpStartUrl = "";
-    note("🔌 MCP-híd lecsatlakozott.");
+    note(L("🔌 Az MCP-híd lecsatlakozott.", "🔌 MCP bridge disconnected."));
     updateBtn();
   }
 
@@ -117,8 +117,8 @@
     if (!b) return;
     b.classList.toggle("active", connected);
     b.title = connected
-      ? "MCP-híd: BE — a Claude/MCP-kliens vezérli Milát (kattints a kikapcsoláshoz)"
-      : "MCP-híd: KI (kattints a bekapcsoláshoz) — a Claude/MCP-kliens vezérelheti Milát";
+      ? L("MCP-híd: BE. A Claude/MCP-kliens vezérli Milát (kattints a kikapcsoláshoz)", "MCP bridge: ON. Your Claude/MCP client drives Mila (click to turn off)")
+      : L("MCP-híd: KI (kattints a bekapcsoláshoz). Bekapcsolva a Claude/MCP-kliens vezérelheti Milát", "MCP bridge: OFF (click to turn on). When on, your Claude/MCP client can drive Mila");
   }
 
   // Publikus API + gomb-bekötés

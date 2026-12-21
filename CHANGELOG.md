@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.23.0 — Új kézikönyv, Pro-maradványok ki, opcionális havi keret
+- **🟢 Új kézikönyv, a használat sorrendjében** (magyar és angol): mi ez, telepítés és frissítés, első indítás, chat, agent (hogyan látja a lapot, eszközök, átadás, védőkorlátok, terv és csendes mód, fájlok), rutinok, skillek, beállítások, mentés, MCP-companion, tippek, korlátok, GYIK. A régi „MultiChat Agent 4.6.6” kézikönyv tévesen 3 mentett beszélgetést, 50 lépéses alapkorlátot és már nem létező beépített skillt írt.
+- **🟢 README:** `widget_set` az eszköztáblában, a `run_js` csak fejlesztői buildként, az `after`-visszajelzés és a modál-sorrend a megbízhatósági részben, tesztek és felépítés frissítve. A rutin ütemezése emlékeztető, nem automatikus futás; ezt a README és az áruházi leírás is helyesen írja.
+- **🟢 Pro- és szponzor-maradványok törölve.** Az `isPro()` mindig igazat adott, a mögötte lévő „Pro funkció” üzenetek, a szponzor-sáv és a háttérfutás-figyelmeztetés halott kód volt.
+- **🟢 A havi keret opcionális, és minden szolgáltatóra vonatkozik.** Eddig egy megszűnt „managed” OpenRouter-csomag 1500 Ft-os kerete volt, csak OpenRouteren. Most alapból nincs keret; ha a Beállításokban megadsz egyet, minden becsülhető költségű futásra él. A régi, automatikusan mentett 1500 Ft nem kapcsol be keretet.
+- **🟢 A felület nyelvét a betöltött nyelvi fájl dönti el.** Linuxon a Chrome magyar szövegeket mutatott, miközben a `getUILanguage()` angolt adott, így a modell angolul válaszolt volna magyar felületen.
+- A modellnek szóló maradék magyar szövegek angolra: terv mód, folytatás, rutin-önjavítás, MCP-híd eredményei. Az MCP-híd felhasználói üzenetei kétnyelvűek.
+- CI: a Chromium `--no-sandbox` kapcsolóval indul a Linux-futtatón, és a teszt a működő oldalsáv alapján azonosítja a bővítményt.
+
 ## 4.22.0 — Az agent egységes szabálykészlete + automata tesztek
 - **🟢 Egy rendszerprompt, ellentmondások nélkül.** Eddig a modell három forrásból kapott szabályt (a rendszerprompt, a mindig betöltött „megbízhatósági” skill és a saját skillek), és ezek ütötték egymást: egyszer nézz rá vs. minden kattintás után kérj állapotot, ne kérdezz vissza vs. 3-4 lépés után kérdezz, captcha `request_human` vs. `done()`, sütisávnál állj meg. A beépített skill beolvadt a promptba, az ütközések kikerültek.
 - **🟢 A modell felé minden angol, egy forrásból.** Eddig a magyar és az angol prompt két kézi másolat volt, az eszközleírások, hibák és figyelmeztetések pedig magyarul mentek angol felületen is. Most a prompt, az eszközök, a content-script hibái és a figyelmeztetések angolok; a felhasználónak szóló válasz (`done`, `request_human`) a felület nyelvén jön.

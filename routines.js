@@ -2,7 +2,7 @@
 // Mila — Rutinkönyvtár (Fázis 1)
 // Felvétel az AI-futásból, mentés, visszajátszás locator-feloldással
 // + auto-wait + write-gate. Pro-funkció. A sidepanel.js globálisaira épül
-// (isPro, chatEl, L, escapeHtml, appendSystemMessage, appendErrorMessage,
+// (chatEl, L, escapeHtml, appendSystemMessage, appendErrorMessage,
 //  askConfirm, isDestructiveText, autoSettle, OPT) — azonos page-scope.
 // ============================================================
 
@@ -50,20 +50,14 @@ function detectVariables(steps) {
 // ---- Mentés rutinként (a futás után jelenik meg) ----
 function offerSaveRoutine(run) {
   if (!run || !run.steps || !run.steps.length) return;
-  // A gomb FREE-ben is LÁTSZIK (🔒-tal) — a némán hiányzó Pro-funkcióról a user nem tudhat,
-  // hogy létezik. Kattintásra Free-ben upsell-hint, Pro-ban a mentés-űrlap.
-  const pro = (typeof isPro !== "function") || isPro();
   const bar = document.createElement("div");
   bar.className = "msg system";
-  const label = `💾 ${L("Mentés rutinként", "Save as routine")} (${run.steps.length} ${L("lépés", "steps")})${pro ? "" : " — 🔒 Pro"}`;
+  const label = `💾 ${L("Mentés rutinként", "Save as routine")} (${run.steps.length} ${L("lépés", "steps")})`;
   bar.innerHTML = `<button class="btn-secondary" id="saveRoutineBtn">${label}</button><span id="saveRoutineHint" style="margin-left:8px;font-size:12px;opacity:.8;"></span>`;
   chatEl.appendChild(bar);
   chatEl.scrollTop = chatEl.scrollHeight;
-  bar.querySelector("#saveRoutineBtn").addEventListener("click", () => {
-    if (pro) { openSaveRoutineForm(run); return; }
-    bar.querySelector("#saveRoutineHint").textContent =
-      L("A rutinkönyvtár Pro funkció — Beállítások (⚙) → legfelső kártya → Pro.", "The routine library is a Pro feature — Settings (⚙) → top card → Pro.");
-  });
+  bar.querySelector("#saveRoutineBtn").addEventListener("click", () => openSaveRoutineForm(run));
+
 }
 
 function openSaveRoutineForm(run) {
@@ -130,11 +124,6 @@ async function openRoutinesPanel() {
   const panel = document.getElementById("routinesPanel");
   const listEl = document.getElementById("routinesList");
   if (!panel || !listEl) return;
-  if (typeof isPro === "function" && !isPro()) {
-    listEl.innerHTML = `<li class="empty-state">${L("A rutinkönyvtár Pro funkció. Kapcsold be a Beállításokban (Csomag: Pro).", "The routine library is a Pro feature. Enable it in Settings (Tier: Pro).")}</li>`;
-    panel.classList.remove("hidden");
-    return;
-  }
   let routines = await getRoutines();
   const q = ((document.getElementById("rtSearch") || {}).value || "").toLowerCase().trim();
   if (q) routines = routines.filter((r) => ((r.name || "") + " " + (r.description || "")).toLowerCase().includes(q));
@@ -279,7 +268,6 @@ async function aiFallbackStep(tabId, goal) {
 
 // ---- Visszajátszás ----
 async function runRoutine(routine) {
-  if (typeof isPro === "function" && !isPro()) { appendErrorMessage(L("A rutinok Pro funkció.", "Routines are a Pro feature.")); return; }
   const values = await promptVariables(routine.variables || []);
   if (values === null) return; // mégse
   const tabRes = await chrome.runtime.sendMessage({ type: "GET_ACTIVE_TAB" });
@@ -498,7 +486,6 @@ async function exportAllRoutines() {
   appendSystemMessage(`✓ ${list.length} ${L("rutin exportálva.", "routine(s) exported.")}`);
 }
 async function importRoutineFiles(files) {
-  if (typeof isPro === "function" && !isPro()) { appendErrorMessage(L("A rutinok Pro funkció.", "Routines are a Pro feature.")); return; }
   if (!files || !files.length) return;
   let added = 0;
   for (const f of files) {

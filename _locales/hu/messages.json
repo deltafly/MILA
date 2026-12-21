@@ -327,13 +327,13 @@
     "message": "📊 Használat"
   },
   "optUsageIntro": {
-    "message": "A managed havi keret és a futások token-átlaga (lokális adat, chrome.storage)."
+    "message": "Az opcionális havi keret és a futások token-átlaga (helyi adat)."
   },
   "optEngineHeader": {
     "message": "⚙️ Motor / optimalizálás (haladó)"
   },
   "optEngineIntro": {
-    "message": "Token-takarékossági kapcsolók és a managed OpenRouter-route. (Alapból bekapcsolva, ami biztonságos.)"
+    "message": "Token-takarékossági kapcsolók és egy opcionális OpenRouter modell-útvonal. (A biztonságosak alapból be vannak kapcsolva.)"
   },
   "optDomFirst": {
     "message": "DOM-first (kép csak ha tényleg kell)"
@@ -351,7 +351,7 @@
     "message": "Minden modellnek küldjön képet (assumeVision — kikapcsolva ajánlott)"
   },
   "optRouteEnabled": {
-    "message": "Managed OpenRouter-route (olcsó alap → GUI-nehéz fallback)"
+    "message": "OpenRouter-útvonal (olcsó alapmodell → GUI-nehéz tartalék)"
   },
   "optRoutePrimary": {
     "message": "Primary modell-ID"
@@ -360,7 +360,7 @@
     "message": "Fallback modell-ID (GUI-nehéz)"
   },
   "optCreditCap": {
-    "message": "Havi managed keret (Ft)"
+    "message": "Havi keret (Ft, becsült; 0 = nincs keret)"
   },
   "optMaxIter": {
     "message": "Max agent lépés / futás"
@@ -441,7 +441,7 @@
     "message": "Eredmény:"
   },
   "usageMonth": {
-    "message": "Havi managed keret ($p1$): <strong>$p2$ Ft</strong> · $p3$ in / $p4$ out token",
+    "message": "Havi keret ($p1$): <strong>$p2$ Ft</strong> · $p3$ in / $p4$ out token",
     "placeholders": {
       "p1": {
         "content": "$1"

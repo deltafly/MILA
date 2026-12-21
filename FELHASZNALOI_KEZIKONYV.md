@@ -1,312 +1,237 @@
-# MultiChat Agent — Felhasználói kézikönyv
+# Mila: felhasználói kézikönyv
 
-**Verzió:** 4.6.6 · **Licenc:** MIT (nyílt forráskódú) · **Platform:** Chrome / Chromium (Manifest V3)
+**Licenc:** MIT (nyílt forráskódú) · **Böngésző:** Chrome és más Chromium-alapú böngészők (Edge, Brave) · English version: [USER_GUIDE.md](USER_GUIDE.md)
 
----
+## 1. Mi ez?
 
+A Mila egy Chrome-bővítmény, amely az oldalsávba tesz egy AI-asszisztenst. Két módja van:
 
+- **Chat:** beszélgetés a kiválasztott modellel, képpel, PDF-fel, szövegfájllal.
+- **Agent:** a Mila átveszi egy böngészőlap kezelését. Kattint, gépel, görget, navigál, olvas, fájlt tölt le és fel, és így elvégzi a feladatot egy webes admin felületen (webshop, hirdetéskezelő, CRM).
 
+A saját API-kulcsodat használod. A kérések a böngésződből közvetlenül a választott szolgáltatóhoz mennek, nincs köztes szerver. Ingyenes keretű szolgáltatóval (Gemini, Groq, OpenRouter ingyenes modellek) pénz nélkül is használható.
 
-## Mila, név és csendes mód
+## 2. Telepítés
 
-Az asszisztens neve Mila, és így is mutatkozik be a chatben és agent módban egyaránt. Első indításkor megkérdezi, hogy szólítson — a nevet eltárolja és a megszólításban használja (kihagyható). A mode-bar melletti „Csendes” kapcsolóval az agent háttérben, lépés-log nélkül dolgozik: csak egy frissülő „Mila dolgozik csendben” sor és a végeredmény látszik (a hibák és az emberi-átadás továbbra is megjelenik). Cloudflare-kihívás érzékelésekor rövid hangjelzést kapsz. A CDP-kattintás előtt alkalmanként enyhe, emberszerű egérmozgás történik — ez csak a mozdulatlan kurzor gyanújelét tompítja, nem anti-bot megkerülő.
+1. Töltsd le a legfrissebb kiadást a [Releases](https://github.com/deltafly/MILA/releases) oldalról (`mila-dev-….zip`), és csomagold ki egy állandó mappába.
+2. Nyisd meg a `chrome://extensions/` oldalt, és kapcsold be jobb fent a **Fejlesztői módot**.
+3. Kattints a **Kicsomagolt elem betöltése** gombra, és válaszd ki a kicsomagolt mappát.
+4. Kattints a Mila ikonjára: megnyílik az oldalsáv.
 
-## Cloudflare és emberi ellenőrzés
+A kiadásban két csomag van. A `mila-dev` a teljes verzió. A `mila-store` a Chrome Web Store-ba szánt változat: abból hiányzik a `run_js` eszköz (lásd 5. fejezet), minden más azonos.
 
-Ha egy oldal Cloudflare-ellenőrzést kér, az agent automatikusan kezeli. A magától elmúló (Egy pillanat… / Checking your browser) típusnál vár, amíg elmúlik. Az interaktív „Nem vagyok robot” jelölőt viszont NEM próbálja megoldani: megáll, pittyen és rendszerértesítést küld, a chatben pedig megjelenik egy „Megoldottam — folytasd” gomb. Oldd meg te a lapon egy kattintással, majd bökj a gombra, és az agent folytatja. Ugyanígy kér beavatkozást bejelentkezésnél, 2FA-nál vagy fizetésnél. A feladat befejezésekor is kapsz hangjelzést és értesítést, ha közben más fülön vagy ablakban dolgozol.
+### Frissítés úgy, hogy semmi ne vesszen el
 
-## Egyszerű és Haladó nézet
+A beállításaid (kulcsok, skillek, rutinok, beszélgetések) a böngésző helyi tárhelyén vannak, és megmaradnak, ha:
 
-A bővítmény alapból **Egyszerű nézetben** indul: a modellválasztóban csak ingyenes tierrel induló, agent-képes modellek jelennek meg — **Gemini 3.5 Flash-Lite**, **Gemini 3.1 Flash-Lite**, **Groq Qwen 3.8 27B** (vision + tool) és az **OpenRouter Free router**. A többi szolgáltató/modell nem látszik, hogy ne legyen zavaró. A model-bar jobb szélén lévő gombbal bármikor **Haladó** nézetre válthatsz, ahol minden szolgáltató és modell elérhető.
+1. az új fájlokat **ugyanabba a mappába** csomagolod ki, felülírva a régieket,
+2. majd a `chrome://extensions/` oldalon a Mila kártyáján a **↻** ikonra kattintasz.
 
-**Első indítás (onboarding):** ha még nincs API-kulcsod, egy vezetett panel segít: válassz Gemini vagy Groq szolgáltatót, nyisd meg a kulcs-oldalt a linkkel, hozz létre egy ingyenes kulcsot, illeszd be, és kész.
+Ha eltávolítod a bővítményt, vagy másik mappából töltöd be, a tárhely kiürül. Ilyenkor előbb készíts mentést (9. fejezet), és telepítés után töltsd vissza.
 
-## Mi ez?
+## 3. Első indítás
 
-A MultiChat Agent egy ingyenes, nyílt forráskódú Chrome-bővítmény, amely egy **AI-asszisztenst és egy böngésző-agentet** tesz a böngésződ oldalsávjába. Két dolgot tud:
+Ha még nincs kulcsod, egy vezetett panel segít: válassz Gemini vagy Groq szolgáltatót, a linken hozz létre egy ingyenes kulcsot, és illeszd be. A Mila első indításkor megkérdezi, hogyan szólítson (kihagyható).
 
-1. **Chat** — beszélgetés bármelyik nagy AI-szolgáltató modelljével, közvetlenül a böngészőben, fájlfeltöltéssel.
-2. **Agent** — az AI **átveszi egy böngészőlap irányítását**: kattint, gépel, görget, navigál, képernyőképet készít, szöveget olvas, és weboldalak admin felületein dolgozik helyetted.
+A felület **Egyszerű nézetben** indul. Itt csak ingyenes kerettel induló, agentként jól használható modellek látszanak: Gemini 3.5 Flash-Lite, Gemini 3.1 Flash-Lite, Groq Qwen 3.8 27B és az OpenRouter Free router. A modellsáv jobb szélén lévő gombbal **Haladó nézetre** válthatsz, ott minden szolgáltató és modell elérhető.
 
-A lényeg, ami megkülönbözteti a fizetős alternatíváktól (Operator, Comet, Claude in Chrome — havi ~$200): itt **a saját API-kulcsodat használod**, így ingyenes vagy nagyon olcsó szolgáltatókkal is futtatható, és **az adataid nem mennek át harmadik fél szerverén** — közvetlenül a választott AI-szolgáltató API-jával kommunikálsz.
+### Szolgáltatók
 
----
+| Szolgáltató | Ingyenes keret | Kulcs formája |
+|---|---|---|
+| Google Gemini | van | `AIza…` |
+| Groq | van | `gsk_…` |
+| OpenRouter | a `:free` modellekhez van | `sk-or-…` |
+| Anthropic (Claude) | nincs | `sk-ant-…` |
+| OpenAI | nincs | `sk-…` |
+| xAI Grok | nincs | `xai-…` |
+| DeepSeek | nincs (olcsó) | `sk-…` |
+| Saját végpont (LM Studio, Ollama vagy más OpenAI-kompatibilis szerver) | helyi futtatásnál ingyenes | opcionális |
 
-## Mire jó? (tipikus használati esetek)
+Azt, hogy egy modell lát-e képet, a Mila modellenként tudja. Az OpenRouter modellekhez naponta letölti az élő katalógust, így az új modellek is jó jelölést kapnak. A PDF-et natívan az Anthropic és a Gemini olvassa.
 
-- **Webes admin felületek automatizálása** — webshop-adminok, hirdetési és analitikai felületek kezelése természetes nyelvű utasításokkal.
-- **Ismétlődő böngésző-feladatok** — űrlapkitöltés, adatkimásolás, többlépéses navigáció.
-- **Oldal-összegzés és kutatás** — egy hosszú cikk vagy dokumentáció kiolvasása és összefoglalása.
-- **Több AI párhuzamos használata** — ugyanaz a kérdés több modellnek, válaszok összevetése; vagy ingyenes modell a rutinmunkára, drága modell a nehéz feladatra.
-- **Fejlesztői / power-user munka** — olyan felületeken is működik, ahol a sima automatizálás elhasal (cross-origin iframe, Shadow DOM, anti-bot oldalak).
+Kezdéshez a Gemini Flash-Lite vagy a Groq ajánlott. Ha egy feladat ingyenes modellel nem megy, fillérekért megbízhatóbb a Claude Haiku 5.5, vagy OpenRouteren egy olcsó, eszközhívásra képes modell.
 
----
-
-## Melyik AI-szolgáltatókkal megy?
-
-Nyolc szolgáltató + saját végpont. A kulcsot te add meg; több is beállítható párhuzamosan, és menet közben válthatsz köztük.
-
-| Szolgáltató | Ingyenes szint | Chat | Agent | Kép (vision) | PDF |
-|---|---|---|---|---|---|
-| **Groq** | ✅ Bőkezű (Llama 3.3 70B) | ✅ | ✅ | ❌ | ❌ |
-| **Google Gemini** | ✅ Ingyenes keret (15 kérés/perc) | ✅ | ✅ | ✅ | ✅ |
-| **OpenRouter** | ✅ `:free` modellek | ✅ | változó | változó | változó |
-| **Anthropic (Claude)** | ❌ Fizetős | ✅ | ✅ | ✅ | ✅ |
-| **OpenAI** | ❌ Fizetős | ✅ | ✅ | ✅ | ❌ |
-| **xAI Grok** | ❌ Fizetős | ✅ | ✅ | ✅ | ❌ |
-| **DeepSeek** | ❌ Fizetős (de olcsó) | ✅ | ✅ | ❌ | ❌ |
-| **Saját végpont** (LM Studio / Ollama) | ✅ Helyi = ingyen | ✅ | modellfüggő | modellfüggő | ❌ |
-
-> **Tipp kezdéshez:** a **Gemini Flash-Lite**, a **Groq** és az **OpenRouter Free router** ingyenes tierrel indul, és támogatja az agent-módot. Ha fillérekért megbízhatóbbat szeretnél: **Claude Haiku 5.5** ($0,10/$0,50 per M token) vagy OpenRouteren a **GLM 5.3 Flash**.
-
----
-
-## Telepítés
-
-A bővítmény fejlesztői módban (unpacked) telepíthető:
-
-1. Töltsd le / csomagold ki a projektmappát.
-2. Nyisd meg a `chrome://extensions/` címet.
-3. Kapcsold be a **Fejlesztői módot** (jobb felső sarok).
-4. Kattints a **Kicsomagolt elem betöltése** gombra, és válaszd ki a projektmappát.
-5. Kattints a bővítmény ikonjára — megnyílik az oldalsáv.
-6. Kattints a ⚙ (beállítások) ikonra, és adj meg legalább egy API-kulcsot.
-
----
-
-## Frissítés (FONTOS — hogyan ne veszítsd el a beállításaidat)
-
-A bővítmény adatai (API-kulcsok, modellek, saját skillek, beszélgetések) a böngésződ helyi tárhelyén (`chrome.storage.local`) vannak. Az, hogy frissítéskor megmaradnak-e, **a frissítés módjától függ:**
-
-- ✅ **Ajánlott út — felülírás + frissítés:** csomagold ki az új fájlokat a **meglévő mappába** (írd felül a régieket), majd a `chrome://extensions/`-en kattints a bővítmény kártyáján a **↻ (frissítés/reload) ikonra**. Ekkor a helyi tárhely **megmarad**, semmi nem vész el, nincs teendő.
-- ⚠️ **Adatvesztéssel jár — eltávolítás + újratelepítés, vagy új mappából betöltés:** ekkor a tároló kiürül, az adatok elvesznek. Ilyenkor **előbb csinálj Backupot** (lásd lentebb), telepíts, majd **töltsd vissza**.
-
-> Ha bizonytalan vagy, mindig csinálj Backupot frissítés előtt — egy kattintás, és nem érhet meglepetés.
-
----
-
-## Biztonsági mentés (Backup) — beállítások + skillek
-
-A ⚙ beállítások oldal alján van egy **💾 Biztonsági mentés** szekció. Ez a hordozható háló a frissítésekhez/újratelepítéshez:
-
-- **Mentés fájlba** — letölt egy JSON-fájlt, amely tartalmazza az API-kulcsaidat, a modell-listáidat, a rendszerpromptot és a saját skilljeidet. (Pipa: a beszélgetéseket is mentheted.)
-- **Visszatöltés fájlból** — beolvassza a mentést egy új/frissített verzióba. A beállítások visszaállnak, a saját skilljeidet **hozzáadja** (id alapján, nem törli a meglévőket).
-
-> ⚠️ **Adatvédelem:** a mentésfájl **olvasható (nem titkosított) formában tartalmazza az API-kulcsaidat.** Kezeld bizalmasan — ne töltsd fel megosztott helyre, ne küldd el e-mailben.
-
----
-
-## Beállítás (API-kulcsok)
-
-A ⚙ ikon az options oldalra visz. Itt szolgáltatónként megadhatod a kulcsot (jelszó-mezőként tárolva, a böngésződ helyi tárhelyén — nem megy sehová):
-
-- Anthropic: `sk-ant-...`
-- OpenAI: `sk-...`
-- Google Gemini: `AIza...`
-- Groq: `gsk_...`
-- xAI: `xai-...`
-- DeepSeek: `sk-...`
-- OpenRouter: `sk-or-...`
-- Saját végpont: opcionális kulcs + a saját URL
-
-Szolgáltatónként megadhatod, mely modelleket szeretnéd a legördülőben látni (a **Lekérdez** gomb le is kérdezi az elérhető modelleket az API-tól; a 4.6.1-től automatikusan kiszűri az agentként nem használható modelleket — kép-generálás, TTS/audio, embedding, computer-use, deep-research, antigravity — és a duplikátumokat). Az agent-iterációk maximális száma is állítható (alapértelmezés: 50).
-
----
-
-## Chat mód — használat
+## 4. Chat
 
 1. Fent válaszd ki a szolgáltatót és a modellt.
-2. (Opcionális) csatolj fájlt a 📎 ikonnal vagy húzd be (drag & drop), illetve illessz be képet a vágólapról.
-   - Támogatott: kép (vision), PDF (Anthropic/Gemini natív), TXT/MD/CSV/JSON.
-3. Írd be az üzenetet → Enter.
-4. A válasz streamel, Markdown-formázással jelenik meg.
+2. Csatolhatsz fájlt a 📎 gombbal, behúzással vagy vágólapról (kép, PDF, TXT, MD, CSV, JSON).
+3. A 📄 gomb az aktuális lap szövegét adja a beszélgetéshez.
+4. Írd be az üzenetet, és nyomj Entert.
 
-A beszélgetések automatikusan mentődnek; a rendszer a **3 legutóbbi** beszélgetést tartja meg (History/≡ gomb). Új beszélgetést a ＋ gombbal indíthatsz — ilyenkor a legrégebbi mentett kieshet.
+A beszélgetések automatikusan mentődnek (alapból a legutóbbi 20, a ≡ gomb alatt). Új beszélgetést a ＋ gombbal kezdhetsz, a ⤓ gombbal Markdown-fájlba exportálhatod az aktuálisat. A ✨ prompt-könyvtárba elmentheted a gyakran használt utasításaidat.
 
----
+## 5. Agent
 
-## Agent mód — használat
+1. Nyisd meg azt a lapot, amin a Mila dolgozzon.
+2. Az oldalsávban kapcsolj **Agent** módra. Fent megjelenik a cél-lap címe: ezt a lapot fogja kezelni.
+3. Írd le a feladatot konkrétan, például: *„A Kanapé Arbor termék SEO-leírását írd át erre: …, és mentsd el.”*
+4. A Mila lépésenként dolgozik, és minden lépést látsz. A **Stop** gombbal bármikor leállíthatod.
 
-1. Nyisd meg azt a lapot, amin az agent dolgozzon (pl. egy admin felület).
-2. Kattints a bővítmény ikonjára → oldalsáv → 🤖 **Agent** kapcsoló.
-3. Fent megjelenik a cél-lap címe egy zöld ponttal (ez jelzi, melyik lapot vezérli).
-4. Írd be a feladatot, pl.: *"Töltsd ki a terméknél a SEO-mezőt, és mentsd el."*
-5. Az agent lépésről lépésre dolgozik — minden lépést látsz (gondolkodás → eszközhasználat → eredmény).
+Indítás után a Mila a saját lapján marad. Közben nyugodtan dolgozhatsz más fülön vagy ablakban, nem követ téged.
 
-### Párhuzamos munka — a háttérben futó agent (új a 4.4.0-ban)
+### Hogyan látja a lapot?
 
-Indítás után az agent a **saját, rögzített lapján** dolgozik, és **nem követ téged**, ha másik fülre/ablakra váltasz. Tehát amíg dolgozik, nyugodtan használhatod a böngészőt más feladatokra — az agent a háttérben is folytatja a saját lapján.
+A Mila egy számozott listát kap a lap kattintható és írható elemeiről, a nevükkel és az állapotukkal együtt (például be van-e pipálva egy jelölőnégyzet), szükség esetén képernyőképpel. Ha egy felugró ablak (modál) van nyitva, annak az elemei kerülnek a lista elejére, mert a háttér addig úgysem kezelhető.
 
-> **A sárga sáv:** mivel az agent a háttérben lévő lapról is tud képernyőképet készíteni (a Chrome DevTools Protocollal), a Chrome egy sárga sávot mutat az agent lapján: *"this browser is being debugged"*. A 4.4.0-tól ez **a teljes agent-futás alatt látszik** (eddig csak a power-eszközöknél). Ez a Chrome biztonsági jelzése, **nem rejthető el**, és a futás végén automatikusan eltűnik. Ez normális, nem hiba — ez a háttérben futás ára.
+Minden kattintás, gépelés és navigáció után rövid visszajelzést is kap: változott-e a cím, nyílt-e felugró ablak, jelent-e meg hiba- vagy sikerüzenet, és megváltozott-e a lap. Így nem kell minden lépés után újra végignéznie az egész oldalt.
 
-### Mit "lát" és mit tud csinálni az agent?
+### Eszközök
 
-Az agent egy **számozott elemtérképet** kap a lapról (a kattintható/írható elemek meg vannak számozva), plusz egy képernyőképet. Ezek az eszközei:
-
-| Eszköz | Mit csinál |
+| Eszköz | Mire jó |
 |---|---|
-| `get_page_state` | Lap állapota: URL, cím, scroll, számozott elemlista + screenshot. Minden döntés előtt ezzel kezd. |
-| `click` | Kattintás egy számozott elemre (same-origin iframe-ben is). |
-| `type` | Szövegbeírás egy mezőbe. |
-| `scroll` | Görgetés. |
-| `navigate` / `go_back` | Új URL megnyitása / vissza. |
-| `read_text` | A lap teljes szöveges tartalmának kiolvasása (összegzéshez). |
-| `download` | Fájl letöltése a Letöltések mappába (URL-lel vagy egy elem indexével — pl. termékkép, export CSV). |
-| `upload_file` | A felhasználó által az oldalsávba csatolt fájl feltöltése egy weboldali fájl-mezőbe (OS-dialógus nélkül). Csak csatolt fájl tölthető fel. |
-| `wait` | Várakozás (pl. betöltésre). |
-| `done` | A feladat lezárása összefoglalóval. |
+| `get_page_state` | A lap elemlistája és szükség esetén képernyőkép |
+| `click`, `type`, `scroll` | Kattintás, gépelés, görgetés egy számozott elemen |
+| `widget_set` | Makacs mezők beállítása a lap saját motorján keresztül: szövegszerkesztők (CKEditor 4/5, TinyMCE), kibővített legördülők (Chosen, Select2), rejtett vagy React-vezérelt mezők, jelölőnégyzetek |
+| `navigate`, `go_back` | Új cím megnyitása, vissza |
+| `read_text` | A lap teljes szövege (összefoglaláshoz, adatkinyeréshez) |
+| `read_structured` | A lap táblázatai sorokként (adatkinyeréshez, exporthoz) |
+| `download` | Fájl letöltése a Letöltések mappába |
+| `upload_file` | Az általad csatolt fájl feltöltése egy weboldali fájlmezőbe |
+| `save_data` | Kinyert adat mentése CSV- vagy JSON-fájlba (Excelben is jól nyílik) |
+| `list_folder` | A kijelölt munkamappa tartalma |
+| `deep_click`, `deep_type`, `press_key` | Natív egér- és billentyűesemények nehéz oldalakhoz (más domainről beágyazott keret, Shadow DOM) |
+| `wait` | Várakozás betöltésre |
+| `request_human` | Átadás neked (bejelentkezés, ellenőrzés, döntés) |
+| `done` | A feladat lezárása összefoglalóval |
+| `run_js` | Saját JavaScript futtatása a lapon. **Csak a `mila-dev` csomagban**; a Web Store szabályai tiltják a modell által írt kód futtatását |
 
-### Power-user eszközök (CDP)
+### Ha neked kell közbelépned
 
-Nehéz oldalakhoz — **cross-origin iframe, Shadow DOM, anti-bot felületek** — három extra eszköz, amely a Chrome DevTools Protocollon keresztül natív egér- és billentyű-eseményeket küld:
+A Mila nem old meg captchát, nem jelentkezik be helyetted, és nem fizet. Ilyenkor megáll, hangjelzést és értesítést küld, és a chatben megjelenik egy **Megoldottam, folytasd ▶** gomb. Intézd el a lépést a lapon, kattints a gombra, és a Mila onnan folytatja.
 
-- `deep_click(x, y)` — natív kattintás képpont-koordinátán
-- `deep_type(text)` — natív szövegbeírás a fókuszált elembe
-- `press_key(key)` — Enter, Tab, Escape, nyilak stb.
+A magától elmúló Cloudflare-ellenőrzést („Egy pillanat…”) kivárja. Az interaktív „Nem vagyok robot” jelölőt rád hagyja.
 
-Az agent magától ezeket csak akkor használja, ha a sima `click`/`type` elhasalt, vagy ha az elem cross-origin iframe-ben van.
+### Védőkorlátok
 
----
+- **Visszafordíthatatlan lépés:** ha a Mila törlés, küldés vagy fizetés jellegű gombra kattintana, előbb rákérdez. A figyelt szavak listáját a Beállításokban szerkesztheted.
+- **Oldalszabály:** megadhatod, mely oldalakon dolgozhat az agent (engedélyező vagy tiltó lista).
+- **Elakadás:** ha a Mila ugyanazt ismétli eredmény nélkül, vagy egy oldalon sokat kattintgat haladás nélkül (12 kattintásnál figyelmeztet, 30-nál leáll), irányt vált vagy kontrolláltan megáll. Egy futás legfeljebb 80 lépésig tart (állítható).
+- **Havi keret:** a Beállításokban megadhatsz egy becsült havi forintkeretet. Ha eléri, a Mila nem indít új futást. Alapból nincs keret.
 
-## Fájl le- és feltöltés (4.6.0)
+### Terv mód és csendes mód
 
-**Letöltés.** Megkérheted az agentet, hogy töltsön le egy fájlt (pl. *„töltsd le ezt a termékképet"* vagy *„mentsd le az export CSV-t"*). A fájl a böngésző saját letöltőjével a **Letöltések** mappába kerül.
+- **🗺 Terv:** a Mila előbb 3-6 lépéses tervet ír, és csak a jóváhagyásod után kezd dolgozni.
+- **🔇 Csendes:** a lépések helyett csak egy állapotsor és a végeredmény látszik. A hibák és az átadások ilyenkor is megjelennek.
 
-**Feltöltés (pl. termékkép webshopra).** Ez működik, de van egy fontos lépés a biztonság miatt:
+### A sárga sáv
 
-1. **Csatold a feltöltendő fájlt az oldalsávba** a 📎 ikonnal (vagy húzd be).
-2. Kérd meg az agentet, pl.: *„töltsd fel a csatolt képet a termékhez"*.
-3. Az agent megkeresi a fájl-feltöltő mezőt, és **az OS fájlválasztó ablak megnyitása nélkül** beállítja rá a csatolt fájlt, majd (ha kell) rákattint a Mentés/Feltöltés gombra.
+Futás közben a Chrome sárga sávot mutat: *„Mila started debugging this browser”*. Ez azért van, mert a Mila a Chrome fejlesztői protokollján keresztül a háttérben lévő lapról is tud képet készíteni és natív eseményeket küldeni. A Chrome nem engedi elrejteni. A futás végén (hiba vagy leállítás után is) eltűnik.
 
-> **Biztonság:** az agent **kizárólag az általad kézzel csatolt fájlt** tudja feltölteni — tetszőleges lemezen lévő fájlhoz nem fér hozzá. A feltöltéshez a csatolt fájl egy ideiglenes másolata a Letöltések mappába kerül (a natív feltöltés valódi elérési utat igényel).
+### Fájlok
 
-> **Korlát (béta):** a feltöltés a fő oldal fájl-mezőit támogatja; ha a mező egy cross-origin iframe-ben van, egyelőre nem megy (erről egyértelmű hibát ad). A feltöltés időzítés-érzékeny, ezért érdemes a saját webshopodon élesben tesztelni.
+- **Letöltés:** kérd meg a Milát, például *„töltsd le a termékképet”*. A fájl a Letöltések mappába kerül.
+- **Feltöltés:** csatold a fájlt a 📎 gombbal, majd kérd: *„töltsd fel a csatolt képet a termékhez”*. A Mila a fájlválasztó ablak megnyitása nélkül teszi a mezőbe. Csak az általad csatolt fájlt tudja feltölteni.
+- **Munkamappa:** a 📁 gombbal kijelölhetsz egy mappát. A Mila látja a benne lévő fájlokat, onnan is tud feltölteni, és a `save_data`-val mentett fájlokat oda is elmenti.
 
----
+Ha a feltöltőmező egy más domainről beágyazott keretben van, a feltöltés nem működik; ilyenkor a Mila egyértelmű hibát ad.
 
-## Beragadás-védelem (4.5.0)
+## 6. Rutinok: egyszer megmutatod, utána magától megy
 
-Az agent több beépített védelmet kapott, hogy ne ragadjon be és ne dolgozzon elavult adatból:
+Egy sikeres agent-futás után megjelenik a **💾 Mentés rutinként** gomb. A mentett rutin a felvett lépéseket játssza vissza **modellhívás nélkül**, így gyors és ingyenes.
 
-- **Friss állapot navigáció után.** Ha az oldal megváltozik (új URL, visszalépés, kattintás kiváltotta oldalváltás), az agent nem kattint/ír a régi, elavult elem-indexekre — előbb kötelezően új `get_page_state`-et készít. (Ez orvosolja azt, amikor korábban „a régi oldal adataiban keresett".)
-- **Automatikus natív fallback.** Ha egy sima kattintás vagy beírás elhasal (pl. egyedi widget, overlay), az agent magától natív (CDP) kattintással/beírással újrapróbálja az elem koordinátáján — így nem akad meg egyetlen gombnyomáson.
-- **Ismétlés- és „csak nézelődés"-figyelő.** Ha az agent ugyanazt ismételné eredmény nélkül, vagy több körön át csak nézi az oldalt, előbb stratégiaváltásra kap utasítást, majd a futás kontrolláltan leáll — nem pörög végig feleslegesen az iterációkon.
-- **Eszköz-időtúllépés.** Ha egy lépés beragad (nem válaszoló lap), az adott lépés időtúllépéssel elhasal, és nem fagy be az egész futás.
+- **Változók:** a beírt szövegekből változó lesz. Futtatáskor a Mila megkérdezi az értékeket, és ha kéred, megjegyzi őket legközelebbre.
+- **Önjavítás:** ha az oldal megváltozott, és egy lépés eleme már nem található, a Mila arra az egy lépésre bekapcsolja az AI-t. A futás végén felajánlja, hogy a javított lépést elmenti a rutinba.
+- **Könyvtár:** a 🔁 gomb alatt futtathatod, törölheted, importálhatod és exportálhatod a rutinokat.
+- **Emlékeztető:** a ⏰ gombbal napi vagy heti emlékeztetőt kérhetsz. A rutin nem fut le magától; az értesítésre kattintva egy kattintással indíthatod.
 
----
+## 7. Skillek: tudás egy-egy oldalhoz
 
-## Skillek (site-specifikus tudáscsomagok)
+A skill egy Markdown-jegyzet az agentnek egy adott oldalhoz: hol vannak a gombok, mi a munkafolyamat, mire kell figyelni. Ez a legnagyobb minőségjavulás egy olyan admin felületen, amit rendszeresen használsz.
 
-A skill egy markdown-tudáscsomag, amely egy adott weboldalhoz (vagy minden oldalhoz) ad extra utasítást az agentnek. Amikor olyan oldalon vagy, amire egy skill illeszkedik (URL-egyezés alapján), az agent automatikusan betölti a hozzá tartozó tudást.
+Létrehozás: **⚙ Beállítások → Skillek → + Új skill**.
 
-### Egy skill részei
-
-| Mező | Mit jelent |
+| Mező | Jelentés |
 |---|---|
-| **name** | A skill neve. |
-| **match** | Az URL-részlet, amire illeszkedik (pl. `myshoprenter.hu`). A `*` = **minden oldalra** illeszkedik (univerzális skill). |
-| **description** | Rövid leírás. |
-| **openingThought** (nyitó gondolat) | **Kötelező.** Ezt olvassa **elöl** az agent, mielőtt cselekszik — ez primálja a gondolkodását az adott oldalon. A system promptban kiemelt blokként jelenik meg. |
-| **content** | A részletes markdown-tudás (hol vannak a gombok, mi a munkafolyamat). |
+| Név | A skill neve |
+| Match | URL-részlet, amire illeszkedik (például `myshoprenter.hu`). A `*` minden oldalra illeszkedik |
+| Leírás | Rövid leírás |
+| Nyitó gondolat | Egy-két mondat, amit a Mila a munka elején olvas el, és végig szem előtt tart (kötelező) |
+| Tartalom | A részletes jegyzet Markdownban |
 
-### Beépített skill (4.4.x)
+A skill az induló lapra illeszkedve töltődik be, és akkor is, ha a Mila futás közben egy olyan oldalra navigál, amire egy skill illeszkedik.
 
-- **Megbízhatósági alapelvek (univerzális, `match: *`)** — minden oldalon aktív. Tiszta viselkedési keret, ami a leggyakoribb hibákat előzi meg: navigáció után új `get_page_state`-ből dolgozik (nem elavult adatból), és nem ragad be egy váratlan gombnyomás miatt.
+### Példa
 
-> Ez az **egyetlen** beépített skill. A korábbi GTM / GA4 / Google Ads / Shoprenter / UNAS beépített skillek eltávolításra kerültek: a fél-kész skillek többet ártottak, mint használtak, és „100%" helyett bizonytalanságot vittek a felületbe. Helyettük a saját, teljes skilljeidet rögzítsd — ezek a Backuppal túlélik a frissítést.
+**Név:** Shoprenter admin · **Match:** `myshoprenter.hu`
 
-### Példa: így néz ki egy jó skill (minta a sajátodhoz)
+**Nyitó gondolat:** A változás csak a jobb felső „Mentés” gomb után él. Minden fülváltás után nézd meg újra a lapot.
 
-Az alábbi egy *minta* (szándékosan nem teljes) — arra, hogyan épül fel egy skill. Másold a Skillek → **+ Új skill** szerkesztőbe, told fel a saját felületed részleteivel, és mentsd:
+**Tartalom:**
 
-**Név:** `Shoprenter Admin`
-**Match:** `myshoprenter.hu`
-**Nyitó gondolat (kötelező):**
-> Ez egy Shoprenter admin felület. A mentés szinte mindig a jobb felső „Mentés" gomb, és a változás csak utána él. Tájékozódj `get_page_state`-tel, a bal menüből indulj, és minden fül-/oldalváltás után frissítsd az állapotot.
-
-**Tartalom (markdown):**
-```
-# Shoprenter Admin
-
-## Tájékozódás
-- Bal oldali menü: Termékek, Kategóriák, Megrendelések, Beállítások.
-- Jobb felső fogaskerék: Modulok / Beállítások.
-
+```markdown
 ## Termék szerkesztése
-1. Termékek → kattints a termékre.
-2. Fent fülek: Alapadatok, Részletes, SEO, Variációk.
-3. Mentés: jobb felső "Mentés" gomb. A változás csak Mentés után él.
+1. Termékek → kattints a termék nevére.
+2. Fülek: Alapadatok, Részletes, SEO, Variációk.
+3. A leírás CKEditor: widget_set-tel töltsd ki.
+4. Mentés: jobb felső "Mentés" gomb.
 
-## Amit a saját skilledben pontosíts
-- A pontos menüfeliratok és sorrend a te boltodban.
-- A gyakori munkafolyamataid lépésről lépésre (akció, SEO-mező kitöltése).
-- Hol vannak a gombok pontosan (felirat szerint), hogy az agent ne találgasson.
+## Képkezelő
+- Felugró ablakban nyílik; a kép kiválasztása után a "Beszúrás" gomb zárja be.
 ```
 
-> Ugyanígy építhetsz UNAS, WordPress, Google Ads stb. skillt is. A kulcs: **konkrét feliratok és lépéssor**, plusz egy jó nyitó gondolat. A run-log exportból (lentebb) látod, hol tévedett az agent — abból finomítsd.
+Írd bele a saját boltod pontos feliratait és a gyakori munkafolyamataidat. Ha a Mila valahol téved, a futásnaplóból (8. fejezet) látod, hol, és abból pontosíthatod a skillt.
 
-### Saját skill rögzítése
+### Megosztás
 
-A ⚙ beállítások → Skillek résznél a **+ Új skill** gombbal hozhatsz létre sajátot. Adj nevet, match-et, **nyitó gondolatot** (kötelező) és tartalmat. A saját skilljeid a böngésződ helyi tárhelyén maradnak, és a **Backuppal** átvihetők egy frissített verzióba.
+A skillek `.md` fájlként exportálhatók és importálhatók (egyenként vagy egy csomagban). A fájl elején frontmatter van (`name`, `match`, `description`, `openingThought`), utána a tartalom. Egy fájlban több skill is lehet, a `<!-- ===SKILL=== -->` sor választja el őket. Importáláskor a meglévő skilljeid megmaradnak.
 
-> **Ez teszi az agentet okossá egy konkrét felületen.** Ha leírod neki, hol vannak a gombok és mi a munkafolyamat, sokkal megbízhatóbban dolgozik. A run-log exportból (lásd lentebb) látod, hol tévedett — abból finomíthatod a skillt.
+## 8. Beállítások
 
----
+A ⚙ gomb nyitja. A fontosabb részek:
 
-### Skillek megosztása — .md import / export (4.5.0)
+- **API-kulcsok** szolgáltatónként, és egy saját, OpenAI-kompatibilis végpont.
+- **Modellisták:** a **Lekérdez** gomb lekéri az elérhető modelleket, és kiszűri azokat, amelyek agentként nem használhatók (képgenerálás, hang, embedding és hasonlók).
+- **Agent oldalszabály** és a visszafordíthatatlan lépések szólistája.
+- **Használat:** az opcionális havi keret és a futások token-átlaga.
+- **Motor / optimalizálás:** token-takarékossági kapcsolók (képernyőképek méretezése és nyírása, az oldal megnyugvásának kivárása) és egy opcionális OpenRouter-útvonal (olcsó alapmodell, elakadásnál erősebb tartalék).
+- **MCP-szerverek** (kísérleti), lásd 10. fejezet.
+- **Extra rendszerprompt:** saját utasítás, ami minden futáshoz hozzáadódik.
+- **Skillek**, **futásnapló** (JSON-export hibakereséshez) és **biztonsági mentés**.
 
-A skillek hordozható `.md` fájlként ki- és behozhatók — így megoszthatók (vagy akár packként árulhatók):
+## 9. Biztonsági mentés
 
-- **Export .md** (skillenként) — egy adott skillt ment le `.md` fájlként.
-- **Összes exportálása (.md)** — a saját skilljeidet egyetlen packbe csomagolja.
-- **Import .md** — egy vagy több `.md` fájlt behúzol; a bővítmény a frontmatteres formátumot olvassa (`name / match / description / openingThought` + markdown törzs), és beolvasztja a saját skilljeid közé (a meglévőket nem törli). Egy fájl több skillt is tartalmazhat (a `<!-- ===SKILL=== -->` sor választja el őket).
+**⚙ Beállítások → Biztonsági mentés:**
 
-A `.md` formátum pont az, amit fentebb a „Példa: így néz ki egy jó skill" résznél látsz — vagyis amit ott összeállítasz, az exportálható és megosztható.
+- **Mentés fájlba:** JSON-fájl a kulcsokkal, modellistákkal, rendszerprompttal és a saját skilljeiddel; ha bepipálod, a beszélgetésekkel is.
+- **Visszatöltés fájlból:** visszaállítja a beállításokat, a skilleket pedig hozzáadja a meglévőkhöz.
 
----
+A mentésfájl **titkosítás nélkül tartalmazza az API-kulcsaidat**. Ne tedd megosztott helyre, és ne küldd el e-mailben.
 
-## Naplózás (agent run log)
+A rutinokat a 🔁 könyvtárban külön exportálhatod.
 
-Minden agent-futás minden lépése naplózódik (gondolkodás, eszközhasználat, eredmény, hiba), és **JSON-ként exportálható** (⚙ beállítások → Agent run log). Ez hasznos:
+## 10. Claude vagy más MCP-kliens vezérelheti a Milát
 
-- hibakereséshez (hol akadt el az agent),
-- a munkafolyamat dokumentálásához,
-- skill-finomításhoz (látod, hol tévedt, és pontosíthatod a skillt).
+A kiadások mellé csomagolt `mila-mcp-companion.zip` egy kis helyi szerver. Ha fut (`node server.js`), és az oldalsávban bekapcsolod a 🔌 MCP-hidat, akkor egy MCP-kliens (például a Claude Desktop vagy a Claude Code) a Mila eszközeivel dolgozhat a böngésződben. A munkamenet végén a `save_routine` eszköz rutinként menti a lépéseket. A beállítás lépései a companion mappájában lévő README-ben vannak.
 
----
+## 11. Tippek
 
-## Tippek a megbízható működéshez
+- **Adj skillt** a rendszeresen használt admin felületeidhez.
+- **Légy konkrét.** „Emeld a kampány napi keretét 10%-kal” jobb, mint „optimalizáld a fiókot”.
+- **Ami ismétlődik, legyen rutin.** Egyszer végigviszed agenttel, utána modell nélkül fut.
+- **Ingyenes modellel próbáld ki, erősebbel futtasd élesben,** ha a feladat bonyolult.
+- **Figyeld a lépéseket.** Ha rossz irányba indul, állítsd le, és pontosíts.
 
-- **Adj az agentnek skillt a gyakran használt admin felületeidhez** — ez a legnagyobb minőség-ugrás.
-- **Bontsd a feladatot konkrétra.** "Emeld meg a kampány budgetjét 10%-kal" jobb, mint "optimalizáld a fiókot".
-- **Nézd a lépéseket.** Az agent minden lépését látod; ha rossz irányba indul, állítsd le (Stop) és pontosíts.
-- **Ingyenes modellel teszteld, fizetőssel élesíts.** Gemini Flash 2.5 / Groq-on kipróbálhatod a flow-t ingyen, és ha bonyolult, válts erősebb modellre.
-- **Csinálj Backupot frissítés előtt** — főleg, ha "eltávolítás + újratelepítés" úton frissítesz.
+## 12. Korlátok
 
----
+- Az agent megbízhatósága modellfüggő. A kisebb ingyenes modellek néha hibás eszközhívást adnak.
+- Képet és PDF-et csak az ezt támogató modellek olvasnak.
+- A sárga hibakereső-sávot a Chrome nem engedi elrejteni.
+- Fejlesztői módban telepített bővítményre a Chrome időnként figyelmeztet. Ez normális.
+- Firefoxban nem működik: az oldalsáv és a hibakereső API Chromium-specifikus.
 
-## Korlátok, amiket érdemes tudni
+## 13. Gyakori kérdések
 
-- **A vision/PDF nem minden szolgáltatónál van** (lásd a táblázatot) — ha képet vagy PDF-et elemeznél, Gemini vagy Anthropic kell.
-- **A sárga debug-sáv** a 4.4.0-tól a teljes agent-futás alatt látszik (a háttérben futás miatt), és nem tüntethető el (Chrome biztonsági funkció).
-- **Az agent megbízhatósága modellfüggő.** Az erősebb, tool-use-ra kiérlelt modellek (Claude, GPT-4o, Gemini 2.5+) stabilabbak; a kisebb ingyenes modellek néha hibás eszközhívást adnak.
-- **A Backup manuális.** Egy fejlesztői módú bővítmény nem tudja automatikusan átvinni az adatait egy új telepítésbe — ezért van az export/import.
-- **Telepítés fejlesztői módban** — a Chrome néha figyelmeztet a fejlesztői módú bővítményekre; ez normális.
+**Kell fizetnem?** A Mila ingyenes. Csak a szolgáltatónak fizetsz, ha fizetős kulcsot használsz; Gemini és Groq ingyenes kerettel is működik.
 
----
+**Hová kerül az API-kulcsom?** A böngésződ helyi tárhelyére, és csak a választott szolgáltatóhoz megy. A kód nyílt, ellenőrizhető. Részletek: [PRIVACY.md](PRIVACY.md).
 
-## Gyakori kérdések
+**Elvesznek a beállításaim frissítéskor?** Nem, ha a régi mappát írod felül és a ↻ ikonnal frissítesz (2. fejezet).
 
-**Kell fizetnem érte?** A bővítmény ingyenes (MIT licenc). Csak az AI-szolgáltató használatáért fizethetsz, ha fizetős kulcsot adsz meg — de Gemini/Groq ingyenes kerettel is működik.
+**Dolgozhatok közben más fülön?** Igen. A Mila a saját lapján marad.
 
-**Elvesznek a beállításaim frissítéskor?** Nem, ha a régi mappát felülírod és a ↻ ikonnal frissítesz. Ha eltávolítod és újratelepíted, igen — ezért csinálj előtte **Backupot**, és utána töltsd vissza.
-
-**Tudok közben más fülön dolgozni?** Igen (4.4.0-tól). Az agent a saját, rögzített lapján dolgozik a háttérben, nem követ téged, ha másik fülre/ablakra váltasz.
-
-**Biztonságos megadni az API-kulcsom?** A kulcs a böngésződ helyi tárhelyén marad, és csak a választott szolgáltató felé megy. Nyílt forráskódú, így a kód ellenőrizhető. (A Backup-fájl viszont olvasható formában tartalmazza — azt kezeld bizalmasan.)
-
-**Más böngészőben működik?** Chromium-alapú böngészőkben (Chrome, Edge, Brave). Firefoxban nem, mert a Manifest V3 + sidePanel + debugger API Chromium-specifikus.
+**Miért kérdez rá egy gombra?** Mert visszafordíthatatlannak tűnt (törlés, küldés, fizetés). Ha engeded, megnyomja; ha nem, más utat keres vagy rád hagyja.
 
 ---
 
-*MultiChat Agent v4.6.6 · Nyílt forráskódú (MIT) · Készítette: Molnár Barna · Saját kulcs, saját modell, saját adat.*
+*Mila · MIT licenc · Készítette: Molnár Barna*

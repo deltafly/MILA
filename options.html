@@ -43,7 +43,7 @@
       <label class="backup-checkbox"><input type="checkbox" id="optRouteEnabled" /> <span data-i18n="optRouteEnabled">Managed OpenRouter-route (olcsó alap → GUI-nehéz fallback)</span></label>
       <label><span data-i18n="optRoutePrimary">Primary model ID</span><input type="text" id="optRoutePrimary" placeholder="z-ai/glm-5.2" /></label>
       <label><span data-i18n="optRouteFallback">Fallback model ID (GUI-heavy)</span><input type="text" id="optRouteFallback" placeholder="z-ai/glm-4.6v" /></label>
-      <label><span data-i18n="optCreditCap">Monthly managed budget (HUF)</span><input type="number" id="optCreditCap" placeholder="1500" /></label>
+      <label><span data-i18n="optCreditCap">Monthly managed budget (HUF)</span><input type="number" id="optCreditCap" min="0" placeholder="0" /></label>
       <label><span data-i18n="optMaxIter">Max agent steps per run</span><input type="number" id="optMaxIter" placeholder="80" /></label>
     </section>
 

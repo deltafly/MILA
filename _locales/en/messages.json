@@ -327,13 +327,13 @@
     "message": "📊 Usage"
   },
   "optUsageIntro": {
-    "message": "Monthly managed budget and average tokens per run (local data, chrome.storage)."
+    "message": "Your optional monthly budget and average tokens per run (local data)."
   },
   "optEngineHeader": {
     "message": "⚙️ Engine / optimization (advanced)"
   },
   "optEngineIntro": {
-    "message": "Token-saving switches and the managed OpenRouter route. (The safe ones are on by default.)"
+    "message": "Token-saving switches and an optional OpenRouter model route. (The safe ones are on by default.)"
   },
   "optDomFirst": {
     "message": "DOM-first (screenshot only when really needed)"
@@ -351,7 +351,7 @@
     "message": "Send images to every model (assumeVision; off is recommended)"
   },
   "optRouteEnabled": {
-    "message": "Managed OpenRouter route (cheap primary → GUI-heavy fallback)"
+    "message": "OpenRouter route (cheap primary model → GUI-heavy fallback)"
   },
   "optRoutePrimary": {
     "message": "Primary model ID"
@@ -360,7 +360,7 @@
     "message": "Fallback model ID (GUI-heavy)"
   },
   "optCreditCap": {
-    "message": "Monthly managed budget (HUF)"
+    "message": "Monthly budget (HUF, estimated; 0 = no limit)"
   },
   "optMaxIter": {
     "message": "Max agent steps per run"
@@ -441,7 +441,7 @@
     "message": "Result:"
   },
   "usageMonth": {
-    "message": "Monthly managed budget ($p1$): <strong>$p2$ Ft</strong> · $p3$ in / $p4$ out tokens",
+    "message": "Monthly budget ($p1$): <strong>$p2$ Ft</strong> · $p3$ in / $p4$ out tokens",
     "placeholders": {
       "p1": {
         "content": "$1"
