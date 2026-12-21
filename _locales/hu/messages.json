@@ -741,5 +741,8 @@
   },
   "optEngineChanged": {
     "message": "módosítva"
+  },
+  "optLearn": {
+    "message": "Tanuló skillek: nehéz futás után jegyzetet javasol az oldalról (egy extra modellhívás, csak jóváhagyással ment)"
   }
 }

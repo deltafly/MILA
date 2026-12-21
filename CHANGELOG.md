@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.28.0 — Tanuló skillek, ütemezett rutinok
+- **🟢 Tanuló skillek.** Nehéz futás után (legalább 5 modellhívás vagy elakadás) egy rövid, eszköz nélküli modellhívás a futás naplójából tartós UI-jegyzetet javasol az oldalról (hol a vezérlő, melyik `widget_set` működött, mi jelzi a mentést). Soronként kivehető; jóváhagyás után az oldal skilljébe kerül egy `## Learned notes` szakaszba (skill-mappánál a `SKILL.md`-be), ha nincs skill, létrehoz egyet a host nevével. E-mail, kulcs-szerű karaktersor, hosszú szám kiszűrve; ismétlődés nincs; legfeljebb 30 jegyzet. A hívás költsége a havi használatba számít. Kikapcsolható (Beállítások → Agent). Élesen (Groq) kipróbálva: a widget-feladat után a két hasznos jegyzet a pontos `widget_set` op/target volt.
+- **🟢 Ütemezett rutinok, valódi futással.** Eddig a ⏰ csak emlékeztetett. Most napok + időpont, és „Futtatás magától” vagy „Csak emlékeztető”. A háttér-worker egyszeri alarmot tesz a következő időpontra; futáskor egy háttérlapon megnyílik a futtató, az külön lapon visszajátssza a rutint a változók mentett alapértékével, rögzíti az eredményt, és értesít (elakadásnál a lap nyitva marad). AI-javítás és a törlés/küldés jellegű lépések csak az űrlapon engedélyezve. Kimaradt időpont (zárt Chrome) indításkor egyszer pótolva, 12 órán belül. „▶ Próbafutás most” az ütemezés módosítása nélkül. A régi napi/heti emlékeztetők emlékeztetőként maradnak.
+- **Javítás:** ha rate-limit miatti modellváltás után a kérés túl nagy volt az új modellnek (pl. Groq 8000 TPM), a futás nyers 413-as hibával leállt; most takarékos módra vált és folytatja. Élesen előjött, élesen ellenőrizve.
+- Tesztek: két új mock-forgatókönyv (tanuló skill: jegyzet-hívás eszköz nélkül, e-mail-sor kiszűrve, `SKILL.md` a host nevű mappában, nincs duplikáció; ütemezés: alarm a következő időpontra, próbafutás háttérlapon modellhívás nélkül, az alapérték mentődik, a futtató lap bezárul).
+
 ## 4.27.0 — Áttekinthető beállítások
 A beállítások oldal eddig 13 kártya egymás alatt, egyetlen hosszú lista volt, a Mentés gomb a legalján.
 - **Öt fül:** 🔑 Szolgáltatók és kulcsok · 🤖 Agent · 🧠 Skillek · 📊 Használat és napló · 💾 Mentés és adatok. A cím megjegyzi a fület (`#agent`, `#skills` …), a fülek nyilakkal is válthatók.

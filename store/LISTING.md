@@ -68,8 +68,8 @@ Mila is a browser assistant that carries out tasks the user describes in the sid
 | `webNavigation` | Lists the frames of a page so Mila can work inside iframes (embedded editors, admin dialogs). |
 | `debugger` | Used only during a user-started task, on the target tab, to send trusted mouse and keyboard events and to reach cross-origin iframes and shadow DOM that content scripts cannot. Chrome shows its debugging banner while this is active. Detached when the task ends. |
 | `downloads` | Saves files the user asks for (CSV/JSON exports, a product image) to the Downloads folder. |
-| `notifications` | Tells the user when a task finishes or needs their input, and shows the daily/weekly reminder of a routine. |
-| `alarms` | Fires the daily or weekly reminder the user set on a routine. |
+| `notifications` | Tells the user when a task finishes or needs their input, and reports the result of a scheduled routine run (or its reminder). |
+| `alarms` | Starts a routine at the days and time the user scheduled (or shows its reminder). Only routines the user recorded and scheduled are run. |
 | `storage` | Keeps settings, API keys, routines and chat history locally on the device. |
 | Host permission `<all_urls>` | The user decides which site to work on; Mila cannot know it in advance. An optional allow/deny list in Settings limits the sites the agent may act on. |
 

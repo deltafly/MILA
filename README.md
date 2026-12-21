@@ -6,7 +6,7 @@
 
 **Free. Everything unlocked. No subscription, no middleman. Your keys, your models, your data.**
 
-![version](https://img.shields.io/badge/version-4.27.0-orange) ![license](https://img.shields.io/badge/license-MIT-blue) ![manifest](https://img.shields.io/badge/manifest-v3-green)
+![version](https://img.shields.io/badge/version-4.28.0-orange) ![license](https://img.shields.io/badge/license-MIT-blue) ![manifest](https://img.shields.io/badge/manifest-v3-green)
 
 > Mascot: a white French bulldog. Full guide: [English](USER_GUIDE.md) · [Magyar](FELHASZNALOI_KEZIKONYV.md)
 
@@ -52,13 +52,17 @@ The model gets one English rule set; summaries and hand-over reasons come back i
 
 Every model call resends the tool descriptions and the system prompt, so Mila keeps that fixed part small: the file and data tools are only sent when the task is about files (or the model asks with `more_tools`), and the prompt no longer repeats the tool list (−27% fixed tokens per call). `fill_form` turns "type, type, click Save" into one call. On Claude, **prompt caching** is on (`cache_control` on the system prompt plus automatic caching of the conversation), so later calls in a run read the earlier context at about a tenth of the price; the token report shows how much came from cache.
 
+### Learning skills
+
+After a hard run (5+ model calls or a stuck run) one short extra model call turns the run log into durable notes about the site (where a control is, which `widget_set` worked, what confirms a save). Ticked notes go into the site's skill under `## Learned notes` only after you approve; e-mails, key-like strings and long numbers are filtered out.
+
 ### Skills as files
 
 Skills can live in a folder you pick: one sub-folder per skill with a `SKILL.md` (frontmatter `name`, `match`, `description`, `openingThought`, then Markdown). The folder is the source of truth, survives reinstalling Mila, can be synced or kept in git, and edits made in a text editor apply to the next agent run.
 
 ### Routine library (record → replay)
 
-Record a run (AI-driven **or** MCP-driven) → steps are captured with **stable locators** (id/name/data-testid/role+name/aria/text/css-path), including `widget_set` and `run_js` steps → **💾 save as routine** → replay later **without AI** until the page changes. Variables (typed fields become parameters), a reusable profile, **self-healing** (an AI mini-fallback fixes a broken locator, saved on approval), preview, **bulk run from CSV** (one replay per row, columns mapped to the routine's variables, an optional `url` column per row, a downloadable result CSV with per-row status), export/import (`.mila-routine.json`), and a daily or weekly reminder notification (routines do not run unattended).
+Record a run (AI-driven **or** MCP-driven) → steps are captured with **stable locators** (id/name/data-testid/role+name/aria/text/css-path), including `widget_set` and `run_js` steps → **💾 save as routine** → replay later **without AI** until the page changes. Variables (typed fields become parameters), a reusable profile, **self-healing** (an AI mini-fallback fixes a broken locator, saved on approval), preview, **bulk run from CSV** (one replay per row, columns mapped to the routine's variables, an optional `url` column per row, a downloadable result CSV with per-row status), export/import (`.mila-routine.json`), and **scheduled runs**: pick days and a time, and the routine replays on its own in a background tab (no model unless you allow the AI fix), with a notification at the end and a one-time catch-up if Chrome was closed.
 
 ### Providers & the truth about "free"
 
@@ -138,6 +142,10 @@ A **Mila** egy ingyenes, nyílt forrású Chrome-bővítmény (MV3), ami egy AI-
 
 Minden modellhívás újraküldi az eszközleírásokat és a rendszerpromptot, ezért a Mila ezt a fix részt kicsin tartja: a fájl- és adateszközök csak fájlos feladatnál mennek (vagy ha a modell a `more_tools`-szal kéri), és a prompt nem ismétli az eszközlistát (hívásonként −27% fix token). A `fill_form` a „beír, beír, Mentés” sort egy hívássá teszi. Claude-nál **prompt cache** működik, így a futás későbbi hívásai a korábbi kontextust nagyjából tized áron olvassák; a token-mérleg mutatja, mennyi jött a cache-ből.
 
+### Tanuló skillek
+
+Nehéz futás után (5+ modellhívás vagy elakadás) egy rövid extra hívás a futás naplójából tartós jegyzetet ír az oldalról. A bepipált jegyzetek csak jóváhagyás után kerülnek az oldal skilljébe (`## Learned notes`); e-mail, kulcs-szerű karaktersor és hosszú szám kiszűrve.
+
 ### Skillek fájlként
 
 A skillek egy általad választott mappában élhetnek: skillenként egy almappa `SKILL.md`-vel. A mappa az igazság, túléli a Mila újratelepítését, szinkronizálható vagy gitben tartható, és a szövegszerkesztőben végzett módosítás a következő agent-futásnál él.
@@ -148,7 +156,7 @@ Actionability kattintás előtt · auto-wait minden akció után · **minden akc
 
 ### Rutinkönyvtár (felvétel → visszajátszás)
 
-Egy futás (AI- **vagy** MCP-vezérelt) felvétele → a lépések **stabil locatorral** rögzülnek (a `widget_set` és `run_js` lépések is) → **💾 mentés rutinként** → később **AI nélkül** visszajátszás, amíg az oldal nem változik. Változók, profil-tár, **önjavítás** (jóváhagyással), előnézet, **tömeges futtatás CSV-ből** (soronként egy visszajátszás, oszlop → változó, opcionális `url` oszlop, letölthető eredmény-CSV soronkénti állapottal), export/import, napi vagy heti emlékeztető (a rutin magától nem fut le).
+Egy futás (AI- **vagy** MCP-vezérelt) felvétele → a lépések **stabil locatorral** rögzülnek (a `widget_set` és `run_js` lépések is) → **💾 mentés rutinként** → később **AI nélkül** visszajátszás, amíg az oldal nem változik. Változók, profil-tár, **önjavítás** (jóváhagyással), előnézet, **tömeges futtatás CSV-ből** (soronként egy visszajátszás, oszlop → változó, opcionális `url` oszlop, letölthető eredmény-CSV soronkénti állapottal), export/import, és **ütemezett futás**: napok és időpont, a rutin magától lefut egy háttérlapon (modell csak engedéllyel), a végén értesítés, kimaradt futásnál egyszeri pótlás.
 
 Részletes útmutató: [FELHASZNALOI_KEZIKONYV.md](FELHASZNALOI_KEZIKONYV.md). Tesztek: `npm test` (lásd az angol részt).
 

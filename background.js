@@ -18,31 +18,85 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   return true; // async response
 });
 
-// RUTIN-ÜTEMEZÉS (emlékeztető-lite): az alarm csak ÉRTESÍT — a futást a user 1-katt indítja.
+// RUTIN-ÜTEMEZÉS: minden ütemezett rutinhoz egy egyszeri alarm a következő esedékes időpontra.
+// "run" módban egy háttérlapon megnyílik a futtató (sidepanel.html?run=<id>), az egy külön lapon
+// visszajátssza a rutint, és értesít az eredményről. "remind" módban csak értesítés megy.
+// Ha a Chrome az esedékes időpontban nem futott, indításkor egyszer pótolja (12 órán belül).
+importScripts("schedule.js");
+const RT_ALARM = "routine_";
+const _hu = () => { try { return chrome.i18n.getMessage("uiLang") === "hu"; } catch (e) { return false; } };
+
+function rtNotify(title, message) {
+  try {
+    chrome.notifications && chrome.notifications.create({
+      type: "basic", iconUrl: chrome.runtime.getURL("icons/icon128.png"),
+      title, message: String(message || "").slice(0, 250), priority: 2,
+    }, () => void chrome.runtime.lastError);
+  } catch (e) {}
+}
+
+async function fireRoutine(r, params = "") {
+  const s = normalizeSchedule(r.schedule);
+  if (!s) return;
+  if (s.mode === "remind") {
+    rtNotify("Mila ⏰", _hu() ? `Ideje futtatni: ${r.name}. Nyisd meg a Milát, és a 🔁 alól indítsd.` : `Time to run: ${r.name}. Open Mila and start it from 🔁.`);
+    const d = await chrome.storage.local.get("routines");
+    const list = d.routines || []; const x = list.find((y) => y.id === r.id);
+    if (x && x.schedule) { x.schedule.last = { at: Date.now(), ok: true, remind: true }; await chrome.storage.local.set({ routines: list }); }
+    return;
+  }
+  const url = chrome.runtime.getURL("sidepanel.html?run=" + encodeURIComponent(r.id) + params);
+  try { await chrome.tabs.create({ url, active: false }); }
+  catch (e) { try { await chrome.windows.create({ url, focused: false }); } catch (e2) { console.warn("[sched] cannot open runner", e2); } }
+}
+
+async function syncRoutineAlarms({ catchUp = false } = {}) {
+  if (!chrome.alarms) return;
+  const d = await chrome.storage.local.get("routines");
+  const routines = d.routines || [];
+  const all = await chrome.alarms.getAll();
+  for (const a of all) if (a.name.startsWith(RT_ALARM)) await chrome.alarms.clear(a.name);
+  const now = Date.now();
+  for (const r of routines) {
+    const s = normalizeSchedule(r.schedule);
+    if (!s) continue;
+    if (catchUp) {
+      const prev = prevOccurrence(s, now);
+      const last = Math.max((r.schedule.last && r.schedule.last.at) || 0, r.schedule.since || 0);
+      if (prev && prev > last && now - prev < 12 * 3600e3) await fireRoutine(r);
+    }
+    const next = nextOccurrence(s, now);
+    if (next) chrome.alarms.create(RT_ALARM + r.id, { when: next });
+  }
+}
+
 if (chrome.alarms && chrome.alarms.onAlarm) {
   chrome.alarms.onAlarm.addListener(async (alarm) => {
-    if (!alarm || !alarm.name || alarm.name.indexOf("routine_") !== 0) return;
-    const id = alarm.name.slice("routine_".length);
-    let name = "rutin";
-    try {
-      const d = await chrome.storage.local.get("routines");
-      const r = (d.routines || []).find((x) => x.id === id);
-      if (r && r.name) name = r.name;
-    } catch (e) {}
-    try {
-      chrome.notifications && chrome.notifications.create({
-        type: "basic",
-        iconUrl: chrome.runtime.getURL("icons/icon128.png"),
-        title: "Mila ⏰",
-        message: `Ideje futtatni: ${name}. Nyisd meg Milát, és a 🔁 alól indítsd.`,
-        priority: 2,
-      }, () => void chrome.runtime.lastError);
-    } catch (e) {}
+    if (!alarm || !alarm.name || !alarm.name.startsWith(RT_ALARM)) return;
+    const id = alarm.name.slice(RT_ALARM.length);
+    const d = await chrome.storage.local.get("routines");
+    const r = (d.routines || []).find((x) => x.id === id);
+    if (r) await fireRoutine(r);
+    await syncRoutineAlarms();
   });
 }
+chrome.runtime.onStartup.addListener(() => { syncRoutineAlarms({ catchUp: true }).catch(console.warn); });
+chrome.runtime.onInstalled.addListener(() => { syncRoutineAlarms().catch(console.warn); });
+chrome.storage.onChanged.addListener((ch, area) => {
+  if (area === "local" && ch.routines) syncRoutineAlarms().catch(console.warn);
+});
 
 async function handleMessage(msg) {
   switch (msg.type) {
+    case "RUN_ROUTINE_NOW": {
+      // „Futtatás most” az ütemezés űrlapjáról: ugyanazon az úton fut, mint az időzített.
+      const d = await chrome.storage.local.get("routines");
+      const r = (d.routines || []).find((y) => y.id === msg.id);
+      if (!r) return { ok: false, error: "routine not found" };
+      await fireRoutine({ ...r, schedule: { ...(r.schedule || {}), mode: "run" } }, `&ai=${msg.ai ? 1 : 0}&destr=${msg.destr ? 1 : 0}&test=1`);
+      return { ok: true };
+    }
+
     case "GET_ACTIVE_TAB":
       return { ok: true, tab: await getActiveTab() };
 
@@ -115,29 +169,52 @@ async function handleMessage(msg) {
     }
 
     /* @dev-only:start */
-    case "RUN_JS": {
-      // A lap MAIN-world-jében futtatja a kódot (ott él a CKEDITOR, jQuery $, Chosen stb.) —
-      // a content-script IZOLÁLT világából ezekhez nem férnénk hozzá. Minden frame-ben próbálja;
-      // a jQuery/CKEDITOR nélküli frame egyszerűen hibát ad (elnyeljük), a jó frame lefuttatja.
-      try {
-        const res = await chrome.scripting.executeScript({
-          target: { tabId: msg.tabId, allFrames: msg.allFrames !== false },
-          world: "MAIN",
-          func: (code) => {
-            try {
-              const r = (0, eval)(code);
-              const s = r === undefined ? null : (typeof r === "object" ? (() => { try { return JSON.stringify(r).slice(0, 400); } catch (e) { return String(r); } })() : String(r).slice(0, 400));
-              return { ok: true, result: s };
-            } catch (e) { return { ok: false, error: e && e.message ? e.message : String(e) }; }
-          },
-          args: [String(msg.code || "")],
-        });
-        const okFrames = res.filter((f) => f.result && f.result.ok);
-        const errFrames = res.filter((f) => f.result && !f.result.ok);
-        if (okFrames.length) return { ok: true, ranInFrames: res.length, okFrames: okFrames.length, sample: okFrames[0].result.result };
-        return { ok: false, error: errFrames.length ? errFrames[0].result.error : "A kód egyetlen frame-ben sem futott le." };
-      } catch (e) {
-        return { ok: false, error: "RUN_JS hiba (lehet CSP/jogosultság): " + (e && e.message ? e.message : String(e)) };
+    case "RUN_JS": {
+
+      // A lap MAIN-world-jében futtatja a kódot (ott él a CKEDITOR, jQuery $, Chosen stb.) —
+
+      // a content-script IZOLÁLT világából ezekhez nem férnénk hozzá. Minden frame-ben próbálja;
+
+      // a jQuery/CKEDITOR nélküli frame egyszerűen hibát ad (elnyeljük), a jó frame lefuttatja.
+
+      try {
+
+        const res = await chrome.scripting.executeScript({
+
+          target: { tabId: msg.tabId, allFrames: msg.allFrames !== false },
+
+          world: "MAIN",
+
+          func: (code) => {
+
+            try {
+
+              const r = (0, eval)(code);
+
+              const s = r === undefined ? null : (typeof r === "object" ? (() => { try { return JSON.stringify(r).slice(0, 400); } catch (e) { return String(r); } })() : String(r).slice(0, 400));
+
+              return { ok: true, result: s };
+
+            } catch (e) { return { ok: false, error: e && e.message ? e.message : String(e) }; }
+
+          },
+
+          args: [String(msg.code || "")],
+
+        });
+
+        const okFrames = res.filter((f) => f.result && f.result.ok);
+
+        const errFrames = res.filter((f) => f.result && !f.result.ok);
+
+        if (okFrames.length) return { ok: true, ranInFrames: res.length, okFrames: okFrames.length, sample: okFrames[0].result.result };
+
+        return { ok: false, error: errFrames.length ? errFrames[0].result.error : "A kód egyetlen frame-ben sem futott le." };
+
+      } catch (e) {
+
+        return { ok: false, error: "RUN_JS hiba (lehet CSP/jogosultság): " + (e && e.message ? e.message : String(e)) };
+
       }
     }
     /* @dev-only:end */

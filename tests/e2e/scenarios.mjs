@@ -292,4 +292,109 @@ export const scenarios = [
       expect(/lean mode|Takarékos/.test(chatText), "the user sees that Mila switched to lean mode");
     },
   },
+  {
+    name: "learning skills: a hard run suggests site notes, approval writes them to SKILL.md",
+    fixture: "bulk.html?sku=A1",
+    task: "Set the price to 30000 and save.",
+    async setup({ panel }) {
+      await panel.evaluate(`(async () => {
+        const root = await navigator.storage.getDirectory();
+        try { await root.removeEntry("skills-learn", { recursive: true }); } catch (e) {}
+        await setSkillsDirHandle(await root.getDirectoryHandle("skills-learn", { create: true }));
+        await chrome.storage.local.set({ agentSkills: [] });
+      })()`);
+    },
+    next(req, ctx) {
+      const s = ctx.scratch;
+      if (/You review one run of a browser agent/.test(req.system)) {
+        s.learnReq = req;
+        return { text: "- The Save button sits below the price field and the page then shows \"Saved: <name>\".\n- Ask admin@shop.example for access.\n- The price field takes whole forints only, without spaces." };
+      }
+      s.step = (s.step || 0) + 1;
+      if (s.step === 1) return { tool: "get_page_state", args: {} };
+      if (s.step === 2) return { tool: "scroll", args: { direction: "down", amount: "page" } };
+      if (s.step === 3) return { tool: "get_page_state", args: {} };
+      if (s.step === 4) { const st = lastToolResult(req); return { tool: "fill_form", args: { fields: [{ index: findIndex(st, "Price"), text: "30000" }], submit_index: findIndex(st, "Save") } }; }
+      if (s.step === 5) return { tool: "done", args: { summary: "Saved." } };
+      return { text: "done" };
+    },
+    async check({ panel, expect, scratch }) {
+      let card = null;
+      for (let i = 0; i < 40 && !card; i++) {
+        card = await panel.evaluate(`(() => { const b = document.querySelector(".learn-box"); return b ? [...b.querySelectorAll(".learn-line")].map((l) => l.innerText.trim()) : null; })()`);
+        if (!card) await new Promise((r) => setTimeout(r, 250));
+      }
+      expect(!!scratch.learnReq, "a note-writing call was made after the 5-call run");
+      expect(scratch.learnReq && (scratch.learnReq.tools || []).length === 0, "the note-writing call has no tools");
+      expect(scratch.learnReq && /CALL fill_form/.test(JSON.stringify(scratch.learnReq.messages)), "the run log is in the note-writing request");
+      expect(Array.isArray(card) && card.length === 2, `card shows 2 notes, the e-mail line is filtered (got ${JSON.stringify(card)})`);
+      await panel.evaluate(`document.querySelector('.learn-box [data-act="save"]').click()`);
+      await new Promise((r) => setTimeout(r, 800));
+      const disk = await panel.evaluate(`(async () => {
+        const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("skills-learn");
+        const names = []; for await (const [n] of d.entries()) names.push(n);
+        let md = "";
+        try { md = await (await (await (await d.getDirectoryHandle(names[0])).getFileHandle("SKILL.md")).getFile()).text(); } catch (e) {}
+        const again = await appendLearnedNotes("http://127.0.0.1/bulk.html", ["The price field takes whole forints only, without spaces."]);
+        return { names, md, againAdded: again.added, chat: document.getElementById("chat").innerText };
+      })()`);
+      expect(disk.names.length === 1 && disk.names[0] === "127-0-0-1", `one skill folder named after the host (got ${JSON.stringify(disk.names)})`);
+      expect(/match: 127\.0\.0\.1/.test(disk.md) && /## Learned notes\n- The Save button sits below/.test(disk.md), "SKILL.md has the host match and a Learned notes section");
+      expect(!/admin@/.test(disk.md), "no e-mail in the saved notes");
+      expect(disk.againAdded === 0, "the same note is not added twice");
+      expect(/2 (note|jegyzet)/.test(disk.chat), "chat confirms 2 saved notes");
+    },
+  },
+  {
+    name: "scheduled routine: the schedule sets an alarm, a test run replays in a background tab without the model",
+    fixture: "bulk.html?sku=A2",
+    task: "Set the price to 777 and save.",
+    async setup({ panel }) { await panel.evaluate(`chrome.storage.local.set({ routines: [] })`); },
+    next(req, ctx) {
+      const s = ctx.scratch;
+      s.step = (s.step || 0) + 1;
+      if (s.step === 1) return { tool: "get_page_state", args: {} };
+      if (s.step === 2) { const st = lastToolResult(req); return { tool: "fill_form", args: { fields: [{ index: findIndex(st, "Price"), text: "777" }], submit_index: findIndex(st, "Save") } }; }
+      if (s.step === 3) return { tool: "done", args: { summary: "Saved." } };
+      return { text: "done" };
+    },
+    async check({ page, panel, requests, expect }) {
+      const r = await panel.evaluate(`(async () => {
+        document.getElementById("saveRoutineBtn").click();
+        document.getElementById("rtName").value = "Nightly price";
+        document.getElementById("rtSave").click();
+        await new Promise((r) => setTimeout(r, 400));
+        const list = await getRoutines(); const r = list[0];
+        r.variables.forEach((v) => { if (v.value === "777") v.value = "888"; }); // the runner must use the saved default
+        await saveRoutineObj(r);
+        openScheduleForm(r);
+        const f = [...document.querySelectorAll(".sched-form")].pop();
+        f.querySelector('input[name="scMode"][value="run"]').checked = true;
+        f.querySelector("#scTime").value = "06:30";
+        f.querySelectorAll("input[data-day]").forEach((c) => (c.checked = true));
+        f.querySelector("#scSave").click();
+        await new Promise((r) => setTimeout(r, 1200));
+        const saved = (await getRoutines())[0];
+        const alarms = (await chrome.alarms.getAll()).filter((a) => a.name === "routine_" + saved.id);
+        return { id: saved.id, sched: saved.schedule, alarmAt: alarms[0] && alarms[0].scheduledTime, expected: nextOccurrence(saved.schedule) };
+      })()`);
+      expect(r.sched && r.sched.mode === "run" && r.sched.time === "06:30" && r.sched.days.length === 7, `schedule saved (got ${JSON.stringify(r.sched)})`);
+      expect(r.alarmAt && Math.abs(r.alarmAt - r.expected) < 1000, `alarm set for the next 06:30 (got ${r.alarmAt} vs ${r.expected})`);
+      await page.evaluate(`localStorage.removeItem("saves")`);
+      const callsBefore = requests.length;
+      await panel.evaluate(`(async () => { const r = (await getRoutines())[0]; openScheduleForm(r); [...document.querySelectorAll(".sched-form")].pop().querySelector("#scNow").click(); })()`);
+      let last = null;
+      for (let i = 0; i < 120 && !(last && last.ok != null && !last.running); i++) {
+        await sleepMs(500);
+        last = await panel.evaluate(`(async () => ((await getRoutines())[0].schedule || {}).last || null)()`);
+      }
+      const saves = JSON.parse((await page.evaluate(`localStorage.getItem("saves")`)) || "[]");
+      expect(last && last.ok === true, `the test run finished ok (got ${JSON.stringify(last)})`);
+      expect(saves.some((x) => x.price === "888"), `the background run saved the default value 888 (got ${JSON.stringify(saves)})`);
+      expect(requests.length === callsBefore, `no model call during the scheduled replay (got ${requests.length - callsBefore})`);
+      await sleepMs(2500); // the runner closes itself 1.5 s after recording the result
+      const tabs = await panel.evaluate(`(async () => (await chrome.tabs.query({})).map((t) => t.url))()`);
+      expect(!tabs.some((u) => /sidepanel\.html\?run=/.test(u)), "the runner tab closed itself");
+    },
+  },
 ];

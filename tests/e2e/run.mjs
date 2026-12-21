@@ -172,6 +172,16 @@ try {
       const steps = (chatText.match(/\b(?:TOOL|ESZKÖZ): /g) || []).length;
       fs.mkdirSync(path.join(here, "live-logs"), { recursive: true });
       fs.writeFileSync(path.join(here, "live-logs", sc.name.replace(/\W+/g, "_") + ".txt"), chatText);
+      // Tanuló skillek: a jegyzet-javaslat a futás után érkezik; élesben megvárjuk és naplózzuk.
+      if (process.env.LEARN_WAIT) {
+        let notes = null;
+        for (let i = 0; i < 240 && !notes; i++) {
+          notes = await panel.c.evaluate(`(() => { const b = document.querySelector(".learn-box"); return b ? b.innerText : null; })()`).catch(() => null);
+          if (!notes) await new Promise((r) => setTimeout(r, 500));
+        }
+        fs.writeFileSync(path.join(here, "live-logs", sc.name.replace(/\W+/g, "_") + ".learn.txt"), notes || "(no notes)");
+        console.log("      learned notes:\n" + (notes || "(none)").split("\n").map((l) => "        " + l).join("\n"));
+      }
       console.log(`      ${steps} tool calls, ${Math.round((Date.now() - t0) / 1000)} s`);
     }
     results.push({ name: sc.name, calls: current.requests.length, checks, pageEx });

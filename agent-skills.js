@@ -330,3 +330,67 @@ async function connectSkillsFolder() {
   return await syncSkillsWithFolder({ prompt: true });
 }
 async function disconnectSkillsFolder() { await setSkillsDirHandle(null); }
+
+// ============================================================
+// TANULÓ SKILLEK
+// Egy nehéz futás után (sok lépés, elakadás) a Mila megírja, mit tanult az oldalról, és ha
+// jóváhagyod, a jegyzet az oldal skilljébe kerül egy "## Learned notes" szakaszba (skill-mappa
+// esetén a SKILL.md-be). Így ugyanazon az oldalon a következő futás kevesebb próbálkozásból áll.
+// Csak tartós UI-tény kerülhet be (hol van a gomb, milyen mezőtípus, mi a mentés jele), feladat-
+// adat, beírt érték, személyes adat vagy titok nem.
+const LEARNED_HEADING = "## Learned notes";
+const LEARNED_MAX = 30;
+
+function learnedHostOf(url) {
+  try { const u = new URL(url); return /^https?:$/.test(u.protocol) ? u.hostname.replace(/^www\./, "") : ""; } catch (e) { return ""; }
+}
+
+// Ugyanaz a jegyzet ne kerüljön be kétszer (kis-nagybetű, írásjel és szóköz nélkül hasonlítunk).
+function _learnKey(line) { return String(line).toLowerCase().replace(/^[-*]\s*/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim(); }
+
+// Titok- és adatszűrő: e-mail, kulcs-szerű karakterlánc, hosszú szám, jelszó-említés → a sor kimarad.
+function learnedLineIsSafe(line) {
+  const s = String(line);
+  if (/[\w.+-]+@[\w-]+\.[\w.]+/.test(s)) return false;
+  if (/\b(sk-|gsk_|xai-|AIza|ghp_|Bearer\s)[\w-]{6,}/i.test(s)) return false;
+  if (/\b[A-Za-z0-9_-]{32,}\b/.test(s)) return false;
+  if (/\d{8,}/.test(s)) return false;
+  if (/\b(password|jelsz[oó]|token|api[ -]?key)\b\s*[:=]/i.test(s)) return false;
+  return s.trim().length >= 8 && s.length <= 240;
+}
+
+// A jegyzeteket az URL-hez illő saját skillbe írja (a leghosszabb illeszkedő Match nyer, a "*" nem);
+// ha nincs ilyen, új skillt hoz létre a host nevével. Visszaadja a mentett skillt és az új sorok számát.
+async function appendLearnedNotes(url, notes) {
+  const host = learnedHostOf(url);
+  if (!host) throw new Error("no host");
+  const clean = (notes || []).map((n) => String(n).replace(/^[-*]\s*/, "").trim()).filter(learnedLineIsSafe);
+  if (!clean.length) return { skill: null, added: 0 };
+  const user = await getUserSkills();
+  const lu = String(url).toLowerCase();
+  let sk = user.filter((s) => s.match && s.match !== "*" && lu.includes(s.match.toLowerCase()))
+    .sort((a, b) => b.match.length - a.match.length)[0];
+  if (!sk) {
+    sk = { name: host, match: host, description: "Notes Mila learned while working on " + host,
+      openingThought: clean[0], content: "" };
+  } else sk = { ...sk };
+  let content = String(sk.content || "");
+  const i = content.indexOf(LEARNED_HEADING);
+  let before = content, existing = [];
+  if (i >= 0) {
+    before = content.slice(0, i).replace(/\s+$/, "");
+    const rest = content.slice(i + LEARNED_HEADING.length);
+    const j = rest.search(/\n## /);
+    const section = j >= 0 ? rest.slice(0, j) : rest;
+    const after = j >= 0 ? rest.slice(j) : "";
+    existing = section.split("\n").map((l) => l.trim()).filter((l) => /^[-*]\s/.test(l)).map((l) => l.replace(/^[-*]\s*/, ""));
+    before = (before + after).replace(/\s+$/, "");
+  }
+  const seen = new Set(existing.map(_learnKey));
+  const added = clean.filter((n) => { const k = _learnKey(n); if (!k || seen.has(k)) return false; seen.add(k); return true; });
+  if (!added.length) return { skill: sk, added: 0 };
+  const all = existing.concat(added).slice(-LEARNED_MAX);
+  sk.content = (before ? before + "\n\n" : "") + LEARNED_HEADING + "\n" + all.map((n) => "- " + n).join("\n") + "\n";
+  const saved = await saveUserSkill(sk);
+  return { skill: saved, added: added.length };
+}

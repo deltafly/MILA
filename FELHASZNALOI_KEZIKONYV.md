@@ -138,7 +138,11 @@ Egy sikeres agent-futás után megjelenik a **💾 Mentés rutinként** gomb. A 
 - **Kezdőoldal:** ha a rutin nem oldalmegnyitással kezdődik, és épp másik oldalon állsz, a Mila előbb megnyitja azt az oldalt, ahol felvetted.
 - **Tömeges futtatás CSV-ből:** a rutin előnézetében a **📄 Tömegesen CSV-ből** gomb a táblázat minden sorára lefuttatja a rutint (például 200 termék árára). A táblázatot Excelből CSV-ként mentsd; az első sor a fejléc, a `;` és a `,` elválasztó is jó. A Mila javasolja, melyik oszlop melyik mezőbe kerüljön; ezt átállíthatod, vagy megadhatsz egy minden sorra érvényes fix értéket. Ha van `url` oszlop, minden sor a saját oldalán indul (például a termék szerkesztő linkjén). Az összes sor előtt érdemes a **Csak az első sor (próba)** gombbal kipróbálni. A sorok modell nélkül futnak; csak egy elakadt lépésnél hív AI-t, és csak ha ezt bekapcsolva hagyod. A végén összesítőt kapsz, és letöltheted a táblázatot soronként `mila_status` és `mila_error` oszloppal. A „lefutott” azt jelenti, hogy minden lépés végrehajtódott; néhány eredményt érdemes az oldalon is megnézni.
 - **Könyvtár:** a 🔁 gomb alatt futtathatod, törölheted, importálhatod és exportálhatod a rutinokat.
-- **Emlékeztető:** a ⏰ gombbal napi vagy heti emlékeztetőt kérhetsz. A rutin nem fut le magától; az értesítésre kattintva egy kattintással indíthatod.
+- **Ütemezés:** a könyvtárban a ⏰ gomb nyitja az ütemezés űrlapját. Kiválasztod a napokat és az időpontot, és azt, hogy **Futtatás magától** vagy **Csak emlékeztető**.
+  - Az ütemezett futás egy háttérlapon megnyitja a kezdőoldalt, a változók mentett alapértékével visszajátssza a lépéseket, és a végén értesítést küld. Ha egy lépés elakad, a lap nyitva marad, hogy megnézhesd; sikernél bezárul.
+  - Modellt csak akkor hív, ha bepipálod az **AI-javítás, ha egy lépés elakad** kapcsolót. A törlés/küldés jellegű lépéseket kihagyja, hacsak az űrlapon nem engedélyezed őket.
+  - A **▶ Próbafutás most** ugyanígy azonnal lefuttatja, az ütemezés módosítása nélkül.
+  - Csak akkor fut, ha a Chrome nyitva van. Ha az időpontban zárva volt, a következő indításkor egyszer pótolja (12 órán belül). A könyvtár mutatja az ütemezést és az utolsó eredményt.
 
 ## 7. Skillek: tudás egy-egy oldalhoz
 
@@ -176,6 +180,14 @@ A skill az induló lapra illeszkedve töltődik be, és akkor is, ha a Mila fut�
 ```
 
 Írd bele a saját boltod pontos feliratait és a gyakori munkafolyamataidat. Ha a Mila valahol téved, a futásnaplóból (8. fejezet) látod, hol, és abból pontosíthatod a skillt.
+
+### Tanuló skillek
+
+Egy nehéz futás után (legalább öt modellhívás, vagy elakadás) a Mila egy extra, rövid modellhívással jegyzetet javasol az oldalról: hol van egy vezérlő, melyik mező szövegszerkesztő vagy kibővített legördülő és melyik `widget_set` működött, mi jelzi a sikeres mentést. Soronként jelölőnégyzettel kapod meg; a **Mentés a skillbe** a bepipáltakat az oldal skilljébe írja a `## Learned notes` szakaszba (skill-mappa esetén a `SKILL.md`-be). Ha az oldalhoz még nincs skill, létrehoz egyet, a Match az oldal címe lesz.
+
+- A kattintásod nélkül semmi nem mentődik, és az e-mail-címet, kulcs-szerű karaktersort vagy hosszú számot tartalmazó sorok kimaradnak.
+- Ugyanaz a jegyzet kétszer nem kerül be; a szakasz az utolsó 30 jegyzetet tartja meg.
+- Kikapcsolás: **⚙ Beállítások → 🤖 Agent → Tanuló skillek**.
 
 ### Skill-mappa: skillek fájlként
 

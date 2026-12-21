@@ -105,6 +105,7 @@ const OPT = {
   assumeVision: false,       // true = minden modellnek megy kép (régi viselkedés); false = per-modell vision-flag
   rotateModels: true,        // 429-nél ELŐSZÖR egy szabad modellre vált (azonos provider, per-modell kvóta!)
   patientRateLimit: true,    // 429-nél (free-tier kvóta) NEM ad fel: kivárja az ablak ürülését és folytat
+  learnSkills: true,         // nehéz futás után jegyzet-javaslat az oldal skilljébe (jóváhagyással)
   autoWait: true,            // akció után MAGÁTÓL megvárja a DOM megnyugvását (nem AI-wait)
   clickStreakNudge: 12,      // ennyi kattintás egy URL-en érdemi lépés nélkül → stratégiaváltó nudge (+ route-fallback)
   clickStreakStop: 30,       // ennyi → kontrollált leállás (a per-futás vészfék előtt, olcsóbban)
@@ -1929,6 +1930,20 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
               }), MODEL_TIMEOUT_MS, "modell-hívás");
               ok = true; updateStatus(""); break;
             } catch (e2) {
+              // A váltás után a kérés egy kisebb keretű modellnek túl nagy lehet (pl. 8000 TPM):
+              // ilyenkor egyszer takarékos módra váltunk ugyanazon a modellen, nem állunk le.
+              if (isRequestTooLarge(e2) && !lowBudget) {
+                lowBudget = true; _leanMode = true;
+                shrinkForLowBudget(apiMessages);
+                onStep({ type: "thinking", text: L("📉 A kérés nem fért bele a szolgáltató keretébe. Takarékos módra váltok: képek nélkül, rövidebb elemlistával.", "📉 The request did not fit the provider's limit. Switching to lean mode: no screenshots, shorter element lists.") });
+                try {
+                  response = await withTimeout(adapter.call({
+                    model: currentModel, apiKey, system: systemPrompt, messages: apiMessages,
+                    tools: adapter.buildTools(runTools()), signal: myAbort.signal,
+                  }), MODEL_TIMEOUT_MS, "modell-hívás");
+                  ok = true; updateStatus(""); break;
+                } catch (e3) { e2 = e3; }
+              }
               const stillRate = e2 && (e2.status === 429 || e2.status === 503 ||
                 /\b(429|rate.?limit|quota|overloaded|too many requests)\b/i.test(e2.message || ""));
               if (!stillRate) throw e2;
@@ -2291,6 +2306,111 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
   notifyUser(L("Kész a feladat ✓", "Task complete ✓"),
     typeof finalAnswer === "string" ? finalAnswer.replace(/[#*`>]/g, "").slice(0, 200) : L("Kész.", "Done."));
   updateStatus("");
+
+  // TANULÓ SKILLEK: nehéz futás (sok hívás vagy elakadás) után jegyzet-javaslat az oldalhoz.
+  // Nem várjuk meg: a futás már lezárult, a kártya magától megjelenik, ha van mit tanulni.
+  const hardRun = callCount >= LEARN_MIN_CALLS || (typeof finalAnswer === "string" && finalAnswer.startsWith("⚠️"));
+  if (OPT.learnSkills !== false && hardRun && !/^(chrome|about|edge|chrome-extension):/.test(_lastStateUrl || tabInfo.url || "")) {
+    offerLearnedNotes({ adapter, apiKey, model: currentModel, task: userText, steps: agentSteps,
+      url: _lastStateUrl || tabInfo.url, finalAnswer }).catch((e) => console.warn("[learn]", e));
+  }
+}
+
+// ---------- Tanuló skillek: jegyzet-javaslat nehéz futás után ----------
+// Egy rövid, eszköz nélküli modellhívás a futás naplójából kiszűri a tartós UI-tényeket az oldalról.
+// Semmi nem íródik jóváhagyás nélkül; a kártyán soronként ki is lehet venni a javaslatokat.
+const LEARN_MIN_CALLS = 5;
+
+function learnTranscript(steps) {
+  const lines = [];
+  const cut = (s, n) => { s = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n) + "…" : s; };
+  for (const st of steps || []) {
+    if (st.type === "tool") lines.push(`CALL ${st.name} ${cut(JSON.stringify(st.input || {}), 160)}`);
+    else if (st.type === "result") lines.push(`  → ${cut(st.summary, 200)}`);
+    else if (st.type === "error") lines.push(`  ✗ ${st.name}: ${cut(st.error, 200)}`);
+    else if (st.type === "thinking" && st.text) lines.push(`THOUGHT ${cut(st.text, 160)}`);
+  }
+  let out = lines.join("\n");
+  if (out.length > 6000) out = "…\n" + out.slice(-6000);
+  return out;
+}
+
+async function suggestLearnedNotes({ adapter, apiKey, model, task, steps, url, finalAnswer }) {
+  const host = learnedHostOf(url);
+  if (!host) return [];
+  let known = "";
+  try {
+    const user = await getUserSkills();
+    const lu = String(url).toLowerCase();
+    known = user.filter((s) => s.match && s.match !== "*" && lu.includes(s.match.toLowerCase()))
+      .map((s) => `${s.openingThought || ""}\n${s.content || ""}`).join("\n").slice(0, 3000);
+  } catch (e) {}
+  const system = `You review one run of a browser agent on ${host} and write notes that make the NEXT run on this site faster.
+Write only durable facts about this site's interface that the run discovered the hard way: where a control is, which field is a rich-text editor or an enhanced dropdown (and the widget_set op/target that worked), what confirms a save, which approach failed and what worked instead, dialogs that appear.
+Rules:
+- At most 6 lines, each starting with "- ", each under 200 characters, in English.
+- No task-specific data: no product names, prices, typed values, IDs, e-mails, names, passwords or keys.
+- Name controls by their visible label, placeholder or role, never by position or element index ("the first button", "#12" change from page to page).
+- Skip anything already in the known notes. Skip generic advice that applies to every site. Do not comment on these rules or on how you wrote the notes; only state facts you saw in the log.
+- If nothing durable was learned, answer exactly: NONE`;
+  const user = `Task: ${String(task || "").slice(0, 300)}
+Outcome: ${String(finalAnswer || "").replace(/\s+/g, " ").slice(0, 300)}
+Known notes for this site:
+${known || "(none)"}
+
+Run log:
+${learnTranscript(steps)}`;
+  const req = { model, apiKey, system, messages: [{ role: "user", content: user }], tools: [] };
+  const resp = typeof fallbackCall === "function" ? await fallbackCall(adapter, req)
+    : await withTimeout(adapter.call(req), 90000, "learn");
+  const text = (adapter.parseResponse(resp).textContent || "").trim();
+  try {
+    const u = adapter.getUsage && adapter.getUsage(resp);
+    // A havi használatba beszámít (a futás-átlagba nem: az a feladatok költségbecsléséhez kell).
+    if (u && typeof addCredit === "function") await addCredit(estimateCostFt(model, u.costIn != null ? u.costIn : u.in, u.out), u.in || 0, u.out || 0);
+  } catch (e) {}
+  if (!text || /^NONE\b/i.test(text)) return [];
+  return text.split("\n").map((l) => l.trim()).filter((l) => /^[-*]\s+\S/.test(l))
+    .map((l) => l.replace(/^[-*]\s+/, "")).filter(learnedLineIsSafe).slice(0, 6);
+}
+
+async function offerLearnedNotes(ctx) {
+  const host = learnedHostOf(ctx.url);
+  if (!host) return;
+  let notes = [];
+  updateStatus(L("📝 Jegyzetet írok az oldalról…", "📝 Writing notes about this site…"));
+  try { notes = await suggestLearnedNotes(ctx); }
+  catch (e) { console.warn("[learn]", e); }
+  finally { updateStatus(""); }
+  if (!notes.length) return;
+  const box = document.createElement("div");
+  box.className = "msg system";
+  box.innerHTML = `<div class="rt-form learn-box">
+    <strong>📝 ${L(`Ezt tanultam erről az oldalról (${escapeHtml(host)})`, `What I learned about this site (${escapeHtml(host)})`)}</strong>
+    <div class="rt-hint">${L("Mentés után a következő futás itt ebből indul. Vedd ki, ami nem igaz vagy felesleges.", "After saving, the next run here starts from these notes. Untick anything wrong or useless.")}</div>
+    ${notes.map((n, i) => `<label class="learn-line"><input type="checkbox" checked data-i="${i}"> <span>${escapeHtml(n)}</span></label>`).join("")}
+    <div class="rt-row">
+      <button class="btn-primary" data-act="save">${L("Mentés a skillbe", "Save to skill")}</button>
+      <button class="btn-secondary" data-act="no">${L("Elvetés", "Discard")}</button>
+    </div></div>`;
+  chatEl.appendChild(box);
+  chatEl.scrollTop = chatEl.scrollHeight;
+  box.querySelector('[data-act="no"]').addEventListener("click", () => box.remove());
+  box.querySelector('[data-act="save"]').addEventListener("click", async () => {
+    const picked = [...box.querySelectorAll("input[type=checkbox]")].filter((c) => c.checked).map((c) => notes[+c.dataset.i]);
+    box.remove();
+    if (!picked.length) return;
+    try {
+      const r = await appendLearnedNotes(ctx.url, picked);
+      if (!r.skill || !r.added) { appendSystemMessage(L("Ezek a jegyzetek már benne voltak a skillben.", "These notes were already in the skill.")); return; }
+      const inFolder = String(r.skill.id || "").startsWith("fs:");
+      appendSystemMessage(L(
+        `✓ ${r.added} jegyzet mentve a(z) „${r.skill.name}” skillbe${inFolder ? " (skill-mappa: " + r.skill.id.slice(3) + "/SKILL.md)" : ""}.`,
+        `✓ ${r.added} note(s) saved to the "${r.skill.name}" skill${inFolder ? " (skill folder: " + r.skill.id.slice(3) + "/SKILL.md)" : ""}.`));
+    } catch (e) {
+      appendErrorMessage(L("A jegyzet mentése nem sikerült: ", "Could not save the notes: ") + (e.message || e));
+    }
+  });
 }
 
 // ----- Tool végrehajtás -----
@@ -4415,4 +4535,5 @@ function formatDate(ts) {
 }
 
 // ============================================================
-init();
+// Az ütemezett futtató (routines.js) erre vár, hogy a beállítások már betöltődjenek.
+const MILA_READY = init();

@@ -138,7 +138,11 @@ After a successful agent run a **💾 Save as routine** button appears. A saved 
 - **Start page:** if the routine does not begin with opening a page and you are on another site, Mila first opens the page where you recorded it.
 - **Bulk run from CSV:** in the routine preview, **📄 Bulk from CSV** runs the routine once for every row of a table (for example 200 product prices). Save the table from Excel as CSV; the first row is the header, `;` and `,` both work. Mila suggests which column fills which field, you can change it, or give a fixed value for every row. If the table has a `url` column, each row starts on its own page (for example the product's edit link). Try **First row only** before running them all. Rows run without a model; only a stuck step calls the AI, and only if you leave that option on. At the end you get a summary and can download the table with a `mila_status` and `mila_error` column per row. "Ran through" means every step was carried out, so spot-check a few results on the site.
 - **Library:** under 🔁 you can run, delete, import and export routines.
-- **Reminder:** ⏰ sets a daily or weekly reminder. The routine does not run by itself; clicking the notification starts it in one click.
+- **Schedule:** ⏰ in the library opens the schedule form. Pick the days and the time, and choose **Run on its own** or **Reminder only**.
+  - A scheduled run opens the start page in a background tab, replays the steps with the variables' saved default values, and sends a notification at the end. If a step gets stuck, that tab stays open so you can look at it; on success it closes.
+  - No model is called unless you tick **AI fix when a step gets stuck**. Delete/send-like steps are skipped unless you allow them in the form.
+  - **▶ Test run now** runs it the same way right away, without changing the schedule.
+  - It only runs while Chrome is open. If Chrome was closed at the scheduled time, it catches up once at the next start (within 12 hours). The library shows the schedule and the last result.
 
 ## 7. Skills: knowledge for a specific site
 
@@ -176,6 +180,14 @@ A skill loads when the start tab matches, and also when Mila navigates to a matc
 ```
 
 Write in the exact labels of your own shop and your common workflows. When Mila gets something wrong, the run log (section 8) shows where, and you can refine the skill from that.
+
+### Learning skills
+
+After a hard run (at least five model calls, or a run that got stuck) Mila makes one extra, short model call and suggests notes about the site: where a control is, which field is an editor or an enhanced dropdown and the `widget_set` that worked, what confirms a save. You see them as a list with a checkbox per line; **Save to skill** writes the ticked ones into the site's skill under `## Learned notes` (with a skill folder, into its `SKILL.md`). If there is no skill for the site yet, one is created with the site's address as Match.
+
+- Nothing is saved without your click, and lines containing an e-mail address, a key-like string or a long number are dropped.
+- The same note is not added twice; the section keeps the last 30 notes.
+- Turn it off under **⚙ Settings → 🤖 Agent → Learning skills**.
 
 ### Skill folder: skills as files
 

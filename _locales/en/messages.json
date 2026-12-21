@@ -741,5 +741,8 @@
   },
   "optEngineChanged": {
     "message": "changed"
+  },
+  "optLearn": {
+    "message": "Learning skills: after a hard run, suggest notes about the site (one extra model call, saved only if you approve)"
   }
 }

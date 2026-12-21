@@ -29,6 +29,7 @@ async function load() {
   setChk("optPrune", o.pruneOldScreenshots !== false);
   setChk("optCap", o.capScreenshot !== false);
   setChk("optAssumeVision", !!o.assumeVision);
+  setChk("optLearn", o.learnSkills !== false);
   setChk("optRouteEnabled", !!(o.route && o.route.enabled));
   setVal("optRoutePrimary", (o.route && o.route.primary) || "");
   setVal("optRouteFallback", (o.route && o.route.fallback) || "");
@@ -129,6 +130,7 @@ async function save() {
     pruneOldScreenshots: gChk("optPrune"),
     capScreenshot: gChk("optCap"),
     assumeVision: gChk("optAssumeVision"),
+    learnSkills: gChk("optLearn"),
     route: { ...(prevOpt.route || {}), enabled: gChk("optRouteEnabled"), primary: gVal("optRoutePrimary"), fallback: gVal("optRouteFallback") },
     creditFek: { ...(prevOpt.creditFek || {}), capFt: Math.max(0, parseInt(gVal("optCreditCap"), 10) || 0), budgetSet: true },
   };

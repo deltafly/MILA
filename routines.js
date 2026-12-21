@@ -98,27 +98,136 @@ function openSaveRoutineForm(run) {
   });
 }
 
-// ÜTEMEZÉS (emlékeztető-lite): off → napi → heti → off. chrome.alarms + értesítés.
-// MV3-korlát: a panel-zárt valódi headless futás nem megbízható → ez EMLÉKEZTETŐ
-// (értesítés), a tényleges futást a user 1-katt indítja. (Teljes autonóm = v5/MCP.)
-async function cycleSchedule(r) {
-  const cur = (r.schedule && r.schedule.period) || "off";
-  const next = cur === "off" ? "daily" : (cur === "daily" ? "weekly" : "off");
-  r.schedule = next === "off" ? null : { period: next };
-  await saveRoutineObj(r);
-  const alarmName = "routine_" + r.id;
-  try {
-    if (chrome.alarms) {
-      await chrome.alarms.clear(alarmName);
-      if (next !== "off") {
-        const periodInMinutes = next === "daily" ? 1440 : 10080;
-        chrome.alarms.create(alarmName, { periodInMinutes, delayInMinutes: periodInMinutes });
-      }
-    }
-  } catch (e) {}
-  appendSystemMessage(`⏰ ${r.name}: ${next === "off" ? L("ütemezés ki", "schedule off") : (next === "daily" ? L("napi emlékeztető", "daily reminder") : L("heti emlékeztető", "weekly reminder"))}`);
-  openRoutinesPanel();
+// ÜTEMEZÉS: a rutin magától lefut a megadott napokon és időpontban (vagy csak emlékeztet).
+// Az időzítést a háttér-worker kezeli (background.js, chrome.alarms); itt az űrlap és a futtató van.
+const DAY_LABELS = () => isHuUI() ? ["V", "H", "K", "Sze", "Cs", "P", "Szo"] : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+function scheduleSummary(sched) {
+  const s = normalizeSchedule(sched);
+  if (!s) return "";
+  const labels = DAY_LABELS();
+  const days = s.days.length === 7 ? L("minden nap", "every day")
+    : (s.days.length === 5 && [1, 2, 3, 4, 5].every((d) => s.days.includes(d))) ? L("hétköznap", "weekdays")
+    : DAY_ORDER.filter((d) => s.days.includes(d)).map((d) => labels[d]).join(", ");
+  const mode = s.mode === "remind" ? L("emlékeztető", "reminder") : L("fut", "runs");
+  let last = "";
+  if (s.last && s.last.at) {
+    const t = new Date(s.last.at).toLocaleString(isHuUI() ? "hu-HU" : "en-GB", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    last = ` · ${L("utoljára", "last")} ${t} ${s.last.running ? "…" : (s.last.ok ? "✓" : "⚠️")}`;
+  }
+  return `⏰ ${days} ${s.time} (${mode})${last}`;
 }
+
+function openScheduleForm(r) {
+  const s = normalizeSchedule(r.schedule) || { mode: "run", time: "07:00", days: [1, 2, 3, 4, 5], aiFallback: false, allowDestructive: false };
+  const labels = DAY_LABELS();
+  const wrap = document.createElement("div");
+  wrap.className = "msg system";
+  wrap.innerHTML = `<div class="rt-form sched-form">
+    <strong>⏰ ${L("Ütemezés", "Schedule")}: ${escapeHtml(r.name)}</strong>
+    <div class="rt-row">
+      <label><input type="radio" name="scMode" value="run" ${s.mode === "run" && r.schedule ? "checked" : ""}> ${L("Futtatás magától", "Run on its own")}</label>
+      <label><input type="radio" name="scMode" value="remind" ${s.mode === "remind" && r.schedule ? "checked" : ""}> ${L("Csak emlékeztető", "Reminder only")}</label>
+      <label><input type="radio" name="scMode" value="off" ${!r.schedule ? "checked" : ""}> ${L("Ki", "Off")}</label>
+    </div>
+    <div class="rt-row"><label>${L("Időpont", "Time")} <input type="time" id="scTime" value="${escapeHtml(s.time)}"></label></div>
+    <div class="rt-row sched-days">${DAY_ORDER.map((d) => `<label><input type="checkbox" data-day="${d}" ${s.days.includes(d) ? "checked" : ""}> ${labels[d]}</label>`).join("")}</div>
+    <label class="rt-var"><input type="checkbox" id="scAi" ${s.aiFallback ? "checked" : ""}> ${L("AI-javítás, ha egy lépés elakad (modellhívás, költséggel jár)", "AI fix when a step gets stuck (model call, costs money)")}</label>
+    <label class="rt-var"><input type="checkbox" id="scDestr" ${s.allowDestructive ? "checked" : ""}> ${L("Törlés/küldés jellegű lépés is lefuthat jóváhagyás nélkül", "Delete/send-like steps may run without approval")}</label>
+    <div class="rt-hint">${L("A változók a mentett alapértéküket kapják. A rutin egy háttérlapon fut, a végén értesítést kapsz; ha elakad, a lap nyitva marad. Csak akkor fut, ha a Chrome nyitva van; ha az időpontban zárva volt, a következő indításkor (12 órán belül) pótolja.", "Variables use their saved default. The routine runs in a background tab and you get a notification at the end; if it gets stuck, the tab stays open. It only runs while Chrome is open; if Chrome was closed at that time, it catches up at the next start (within 12 hours).")}</div>
+    <div class="rt-row">
+      <button class="btn-primary" id="scSave">${L("Mentés", "Save")}</button>
+      <button class="btn-secondary" id="scNow">▶ ${L("Próbafutás most", "Test run now")}</button>
+      <button class="btn-secondary" id="scNo">${L("Mégse", "Cancel")}</button>
+    </div></div>`;
+  chatEl.appendChild(wrap);
+  chatEl.scrollTop = chatEl.scrollHeight;
+  wrap.querySelector("#scNo").addEventListener("click", () => wrap.remove());
+  const read = () => {
+    const mode = (wrap.querySelector('input[name="scMode"]:checked') || {}).value || "off";
+    const days = [...wrap.querySelectorAll("input[data-day]")].filter((c) => c.checked).map((c) => +c.dataset.day);
+    return { mode, time: wrap.querySelector("#scTime").value || "07:00", days, aiFallback: wrap.querySelector("#scAi").checked, allowDestructive: wrap.querySelector("#scDestr").checked };
+  };
+  wrap.querySelector("#scSave").addEventListener("click", async () => {
+    const v = read();
+    const fresh = (await getRoutines()).find((x) => x.id === r.id) || r;
+    if (v.mode === "off") fresh.schedule = null;
+    else {
+      if (!v.days.length) { appendErrorMessage(L("Jelölj be legalább egy napot.", "Pick at least one day.")); return; }
+      fresh.schedule = { ...v, since: Date.now(), last: (fresh.schedule && fresh.schedule.last) || null };
+    }
+    await saveRoutineObj(fresh); // a háttér-worker a tároló változásából újraidőzít
+    wrap.remove();
+    if (!fresh.schedule) appendSystemMessage(`⏰ ${fresh.name}: ${L("ütemezés kikapcsolva", "schedule off")}`);
+    else {
+      const next = nextOccurrence(fresh.schedule);
+      const when = next ? new Date(next).toLocaleString(isHuUI() ? "hu-HU" : "en-GB", { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+      appendSystemMessage(`${scheduleSummary(fresh.schedule)} · ${L("következő", "next")}: ${when}`);
+    }
+  });
+  wrap.querySelector("#scNow").addEventListener("click", async () => {
+    const v = read();
+    // A próbafutás az űrlap AI- és jóváhagyás-kapcsolóival megy, az ütemezést nem módosítja.
+    const res = await chrome.runtime.sendMessage({ type: "RUN_ROUTINE_NOW", id: r.id, ai: v.aiFallback, destr: v.allowDestructive });
+    appendSystemMessage(res && res.ok ? L("▶ A próbafutás elindult egy háttérlapon; a végén értesítést kapsz.", "▶ Test run started in a background tab; you will get a notification at the end.")
+      : L("A próbafutás nem indult el: ", "The test run did not start: ") + ((res && res.error) || ""));
+  });
+}
+
+// A futtató: sidepanel.html?run=<id> egy háttérlapon. Saját munkalapot nyit, visszajátszik, rögzíti
+// az eredményt, értesít, és bezárja magát (sikernél a munkalapot is).
+async function runScheduledRoutine(id) {
+  document.title = "Mila ⏰";
+  const r0 = (await getRoutines()).find((x) => x.id === id);
+  if (!r0) { window.close(); return; }
+  const q = new URLSearchParams(location.search);
+  const s = { ...(normalizeSchedule(r0.schedule) || { aiFallback: false, allowDestructive: false }) };
+  if (q.has("ai")) s.aiFallback = q.get("ai") === "1";
+  if (q.has("destr")) s.allowDestructive = q.get("destr") === "1";
+  const started = Date.now();
+  const mark = async (last, extra) => {
+    const list = await getRoutines();
+    const x = list.find((y) => y.id === id);
+    if (!x) return null;
+    if (x.schedule) x.schedule.last = last;
+    if (extra) extra(x);
+    await saveRoutineObj(x);
+    return x;
+  };
+  await mark({ at: started, running: true });
+  appendSystemMessage(`⏰ ${L("Ütemezett rutin", "Scheduled routine")}: ${r0.name}`);
+  const values = {};
+  for (const v of r0.variables || []) values[v.key] = v.value != null ? v.value : "";
+  let tab = null, res;
+  try {
+    tab = await chrome.tabs.create({ url: r0.startUrl || "about:blank", active: false });
+    await settle(tab.id, 20000);
+    try { await ensureRoutineStart(r0, tab.id); } catch (e) {}
+    res = await replaySteps(r0, values, tab.id, { bulk: true, aiFallback: !!s.aiFallback, allowDestructive: s.allowDestructive === true });
+    try { await chrome.runtime.sendMessage({ type: "RUN_IN_TAB", tabId: tab.id, frameId: 0, payload: { type: "HIGHLIGHT_OFF" } }); } catch (e) {}
+  } catch (e) {
+    res = { ok: false, stepNo: 0, error: (e && e.message) || String(e) };
+  }
+  const url = tab ? await getTabUrl(tab.id) : "";
+  await mark({ at: started, ok: !!res.ok, stepNo: res.stepNo || 0, error: res.ok ? "" : String(res.error || "").slice(0, 200), url, secs: Math.round((Date.now() - started) / 1000) }, (x) => {
+    x.stats = x.stats || {};
+    if (res.ok) { x.stats.runs = (x.stats.runs || 0) + 1; x.stats.lastRun = Date.now(); }
+    if (res.heals && res.heals.length) x.stats.healNeeded = true; // jóváhagyni csak kézi futásnál lehet
+  });
+  notifyUser(res.ok ? L(`✓ Rutin lefutott: ${r0.name}`, `✓ Routine done: ${r0.name}`) : L(`⚠️ Rutin elakadt: ${r0.name}`, `⚠️ Routine stuck: ${r0.name}`),
+    res.ok ? L("Minden lépés végrehajtva. Szúrópróbával ellenőrizd az eredményt.", "Every step was carried out. Spot-check the result.")
+      : L(`${res.stepNo}. lépés: ${res.error}. A lap nyitva maradt.`, `Step ${res.stepNo}: ${res.error}. The tab was left open.`), { force: true });
+  if (res.ok && tab) { try { await chrome.tabs.remove(tab.id); } catch (e) {} }
+  setTimeout(async () => { try { const me = await chrome.tabs.getCurrent(); if (me) await chrome.tabs.remove(me.id); else window.close(); } catch (e) { window.close(); } }, 1500);
+}
+
+(() => {
+  const id = new URLSearchParams(location.search).get("run");
+  if (!id) return;
+  (typeof MILA_READY !== "undefined" ? MILA_READY : Promise.resolve()).then(() => runScheduledRoutine(id))
+    .catch((e) => console.error("[sched]", e));
+})();
 
 // ---- Könyvtár UI ----
 async function openRoutinesPanel() {
@@ -135,11 +244,11 @@ async function openRoutinesPanel() {
     for (const r of routines) {
       const li = document.createElement("li");
       const heal = (r.stats && r.stats.healNeeded) ? " ⚠️" : "";
-      const sched = r.schedule ? ` · ⏰ ${r.schedule.period === "daily" ? L("napi", "daily") : L("heti", "weekly")}` : "";
+      const sched = r.schedule ? `<br><span class="rt-sched-line">${escapeHtml(scheduleSummary(r.schedule))}</span>` : "";
       li.innerHTML = `
         <span class="history-title">🔁 ${escapeHtml(r.name)}${heal}</span>
         <span class="history-date">${(r.steps || []).length} ${L("lépés", "steps")}${sched}</span>
-        <button class="rt-sched-btn history-delete" data-id="${r.id}" title="${L("Ütemezés (emlékeztető)", "Schedule (reminder)")}">⏰</button>
+        <button class="rt-sched-btn history-delete" data-id="${r.id}" title="${L("Ütemezés", "Schedule")}">⏰</button>
         <button class="rt-export-btn history-delete" data-id="${r.id}" title="Export .json">📤</button>
         <button class="history-delete" data-id="${r.id}" title="${L("Törlés", "Delete")}">✕</button>`;
       li.addEventListener("click", (e) => {
@@ -147,7 +256,7 @@ async function openRoutinesPanel() {
         panel.classList.add("hidden");
         previewRoutine(r); // előbb előnézet, onnan „▶ Futtatás"
       });
-      li.querySelector(".rt-sched-btn").addEventListener("click", (e) => { e.stopPropagation(); cycleSchedule(r); });
+      li.querySelector(".rt-sched-btn").addEventListener("click", (e) => { e.stopPropagation(); panel.classList.add("hidden"); openScheduleForm(r); });
       li.querySelector(".rt-export-btn").addEventListener("click", (e) => { e.stopPropagation(); exportRoutine(r); });
       li.querySelectorAll(".history-delete")[2].addEventListener("click", async (e) => {
         e.stopPropagation();

@@ -471,3 +471,13 @@ body.dragging::before {
 .rt-form input[type="text"]:focus, .rt-form select:focus { outline: none; border-color: var(--accent); }
 .rt-form input[type="checkbox"] { accent-color: var(--accent); }
 .bulk-progress #bkStat { font-variant-numeric: tabular-nums; }
+
+/* Tanuló skillek: jegyzet-javaslat kártya */
+.learn-box .learn-line { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.45; cursor: pointer; }
+.learn-box .learn-line input { margin-top: 3px; flex-shrink: 0; }
+
+/* Ütemezés űrlap */
+.sched-form .rt-row label { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; }
+.sched-days { flex-wrap: wrap; gap: 6px 10px; }
+.sched-form input[type="time"] { width: auto; }
+.rt-sched-line { font-size: 11px; color: var(--text-dim, #a0a0a0); }

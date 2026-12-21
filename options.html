@@ -121,6 +121,7 @@
         <label for="defaultSystemPrompt" class="field-title"><span data-i18n="optSysPromptHeader">Extra system prompt</span></label>
         <p class="hint" data-i18n="optSysPromptIntro">Extra instruction appended to every new chat / agent task. E.g. language preference, format, or "always cite the source".</p>
         <textarea id="defaultSystemPrompt" rows="6" data-i18n-ph="phSysPrompt" placeholder="E.g. Always answer in English, and include code when needed…"></textarea>
+        <label class="backup-checkbox"><input type="checkbox" id="optLearn" /> <span data-i18n="optLearn">Learning skills: after a hard run, suggest notes about the site (one extra model call, saved only if you approve)</span></label>
         <div class="row-2">
           <label><span data-i18n="optMaxIter">Max agent steps per run</span><input type="number" id="optMaxIter" placeholder="80" /></label>
           <label><span data-i18n="optCreditCap">Monthly managed budget (HUF)</span><input type="number" id="optCreditCap" min="0" placeholder="0" /></label>
