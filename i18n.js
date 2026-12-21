@@ -51,7 +51,7 @@ function applyI18n(root) {
 
   // <html lang> beállítása az aktuális UI-nyelvre
   try {
-    const ui = chrome.i18n.getMessage("@@ui_locale") || chrome.i18n.getUILanguage();
+    const ui = chrome.i18n.getMessage("uiLang") || chrome.i18n.getUILanguage();
     if (ui) document.documentElement.setAttribute("lang", ui.split(/[-_]/)[0]);
   } catch (e) {}
 }

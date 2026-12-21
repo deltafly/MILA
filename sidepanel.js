@@ -181,10 +181,11 @@ function L(hu, en) {
 // Az agent kommunikációs nyelve (a system prompthoz) — a UI-nyelvet követi, mint az L().
 // Magyar böngésző → magyar Mila; minden más → angol (a globális terjedéshez).
 function isHuUI() {
-  // Az a nyelv számít, amelyen a bővítmény szövegei TÉNYLEG megjelennek (@@ui_locale) — a
-  // getUILanguage() egyes rendszereken (pl. Linux) eltérhet tőle.
+  // Az a nyelv számít, amelyen a bővítmény szövegei TÉNYLEG megjelennek.
   try {
-    const loc = chrome.i18n.getMessage("@@ui_locale") || chrome.i18n.getUILanguage() || "en";
+    // A "uiLang" kulcs minden nyelvi fájlban a saját nyelvkódja → pontosan azt adja, amit a felület mutat
+    // (Linuxon a getUILanguage() és a @@ui_locale is "en"-t adhat, miközben a szövegek magyarok).
+    const loc = chrome.i18n.getMessage("uiLang") || chrome.i18n.getUILanguage() || "en";
     return loc.toLowerCase().startsWith("hu");
   } catch (e) { return false; }
 }

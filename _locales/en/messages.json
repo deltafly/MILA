@@ -597,5 +597,9 @@
         "content": "$1"
       }
     }
+  },
+  "uiLang": {
+    "message": "en",
+    "description": "Language code of this message file; the code reads it to know which language the UI really shows."
   }
 }
