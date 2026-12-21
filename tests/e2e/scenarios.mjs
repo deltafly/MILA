@@ -111,4 +111,38 @@ export const scenarios = [
       expect(af && /Product editor notes/.test(af.site_skills || "") && /title case/.test(af.site_skills || ""), "the new page's skill arrives in after.site_skills");
     },
   },
+  {
+    name: "lean mode: a too-large request is retried without images and with fewer elements",
+    fixture: "modal.html",
+    task: "Open the media library.",
+    opt: { assumeVision: true },
+    next(req, ctx) {
+      const s = ctx.scratch;
+      s.step = (s.step || 0) + 1;
+      if (s.step === 1) return { tool: "get_page_state", args: { with_screenshot: true } };
+      if (s.step === 2) { s.bigRaw = req.raw.length; s.firstHadImage = /data:image/.test(req.raw); return { httpError: { status: 413, message: "Request too large for model. Limit 8000, Requested 9500." } }; }
+      if (s.step === 3) {
+        const st = lastToolResult(req);
+        s.retryElements = (st.elements || []).length; s.retryNote = st.elements_note || ""; s.retryHasImage = /image_url|data:image/.test(req.raw);
+        s.openIdx = findIndex(st, "Open media library");
+        return { tool: "click", args: { index: 120 } }; // an index the model never received
+      }
+      if (s.step === 4) { s.guard = lastToolResult(req); return { tool: "click", args: { index: s.openIdx } }; }
+      if (s.step === 5) { s.leanRaw = req.raw; s.openResult = lastToolResult(req); return { tool: "get_page_state", args: { with_screenshot: true } }; }
+      if (s.step === 6) { s.leanState = lastToolResult(req); s.leanRaw2 = req.raw; return { tool: "done", args: { summary: "Opened." } }; }
+      return { text: "done" };
+    },
+    async check({ page, expect, scratch, chatText }) {
+      expect(scratch.retryElements > 0 && scratch.retryElements <= 40, `retry sends at most 40 elements (got ${scratch.retryElements})`);
+      expect(/more elements omitted/.test(scratch.retryNote), "retry tells the model elements were omitted");
+      expect(scratch.firstHadImage === true, "the oversized request did carry a screenshot");
+      expect(scratch.retryHasImage === false, "retry carries no screenshot");
+      expect(scratch.leanRaw2 && !/data:image/.test(scratch.leanRaw2), "later calls stay lean (no screenshot even when asked)");
+      expect(/not in the element list you received/.test(JSON.stringify(scratch.guard || "")), "a click on an index the model never saw is refused");
+      expect(scratch.leanState && /Lean mode/.test(scratch.leanState.note || ""), "page state tells the model it is in lean mode");
+      expect(scratch.openResult && scratch.openResult.after && Array.isArray(scratch.openResult.after.new_text) && scratch.openResult.after.new_text.some((x) => /sofa-front/.test(x)), "after.new_text shows the text that appeared");
+      expect(await page.evaluate(`document.getElementById("m").classList.contains("open")`), "the media library opened");
+      expect(/lean mode|Takarékos/.test(chatText), "the user sees that Mila switched to lean mode");
+    },
+  },
 ];

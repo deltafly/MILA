@@ -49,7 +49,7 @@ const DEFAULT_MODELS = {
     "gemini-3.1-pro-preview",
   ],
   // qwen3.8-27b: vision + tool (preview); gpt-oss: text-only + tool (production).
-  groq: ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"],
+  groq: ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"],
   xai: ["grok-4.3", "grok-4.7", "grok-4.20-0309-reasoning"],
   // deepseek-flash = V4.1-Flash (vision + tool); deepseek-v4-pro = text-only reasoning.
   deepseek: ["deepseek-flash", "deepseek-v4-pro"],
@@ -620,7 +620,8 @@ ${agentToolListText(AGENT_TOOLS.concat(_mcpTools || []))}
 
 # How you see the page
 - get_page_state gives numbered elements. Use those indices with click and type.
-- Every action result (click, type, press_key, widget_set, navigate, scroll, ...) has an \`after\` field: url, title, page_changed, and modal or alerts when present.
+- Every action result (click, type, press_key, widget_set, navigate, scroll, ...) has an \`after\` field: url, title, page_changed, and modal, alerts or new_text (text lines that just appeared, such as a success message) when present.
+- When \`after\` shows that the task's result is on the page (for example new_text confirms the save), call done(); do not keep verifying.
   - page_changed:false → your indices are still valid; continue without calling get_page_state.
   - page_changed:true, a new modal, or a new URL → call get_page_state before using any index.
 - Never act on an element you remember from an earlier page; only the latest state counts.
@@ -835,7 +836,7 @@ function setMode(m) {
   updateAgentTargetInfo();
   renderQuickActions();
   if (m === "agent") {
-    appendSystemMessage("Agent mód: az aktív Chrome lapon dolgozom. Tool use-t támogató modell szükséges (lásd README).");
+    appendSystemMessage(L("Agent mód: az aktív Chrome-lapon dolgozom. Eszközhívásra képes modell kell hozzá.", "Agent mode: I work on the active Chrome tab. This needs a model that supports tool calls."));
   }
 }
 
@@ -868,7 +869,7 @@ async function updateAgentTargetInfo() {
     }
   } catch (e) {
     agentTabId = null;
-    targetTitle.textContent = "Hiba: " + (e.message || e);
+    targetTitle.textContent = L("Hiba: ", "Error: ") + (e.message || e);
     agentTargetInfo.classList.remove("hidden");
   }
 }
@@ -1347,7 +1348,7 @@ async function handleFiles(fileList) {
       const a = await fileToAttachment(f);
       pendingAttachments.push(a);
     } catch (err) {
-      appendErrorMessage(`Hiba a(z) ${f.name} feldolgozásakor: ${err.message}`);
+      appendErrorMessage(L(`Hiba a(z) ${f.name} feldolgozásakor: ${err.message}`, `Error while reading ${f.name}: ${err.message}`));
     }
   }
   renderAttachments();
@@ -1494,7 +1495,7 @@ async function handleSend() {
   const apiKey = getApiKey(provider);
 
   if (!apiKey && provider !== "custom") {
-    appendErrorMessage("Nincs beállított API kulcs ehhez a szolgáltatóhoz. Kattints a ⚙ ikonra.");
+    appendErrorMessage(L("Nincs beállított API-kulcs ehhez a szolgáltatóhoz. Kattints a ⚙ ikonra.", "No API key is set for this provider. Click ⚙."));
     return;
   }
 
@@ -1528,10 +1529,10 @@ async function handleSend() {
     }
   } catch (err) {
     if (err.name === "AbortError" || /aborted/i.test(err.message || "")) {
-      appendSystemMessage("Megszakítva.");
+      appendSystemMessage(L("Megszakítva.", "Stopped."));
     } else {
       console.error(err);
-      appendErrorMessage("Hiba: " + (err.message || err));
+      appendErrorMessage(L("Hiba: ", "Error: ") + (err.message || err));
     }
   } finally {
     sendBtn.disabled = false;
@@ -1758,7 +1759,7 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
   // MCP-ESZKÖZÖK betöltése (ha van engedélyezett szerver) — a beépítettek mellé.
   _mcpTools = [];
   if ((settings.mcpServers || []).some((s) => s && s.enabled)) {
-    try { await loadMcpTools(); if (_mcpTools.length) onStep({ type: "thinking", text: `🔌 ${_mcpTools.length} MCP-eszköz betöltve.` }); } catch (e) {}
+    try { await loadMcpTools(); if (_mcpTools.length) onStep({ type: "thinking", text: L(`🔌 ${_mcpTools.length} MCP-eszköz betöltve.`, `🔌 ${_mcpTools.length} MCP tools loaded.`) }); } catch (e) {}
   }
 
   // TERV-ELŐNÉZET (plan mode): a modell előbb felvázolja a lépéseket, te jóváhagyod.
@@ -1798,6 +1799,8 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
   // (gépelés / navigáció / feltöltés / widget_set / run_js). A Shoprenter média-kezelőn 80 körig kattintgatott KÜLÖNBÖZŐ
   // fájlokra — ezt az azonos-akció-detektor nem fogta, mert minden kattintás "más" volt.
   let clickStreak = 0, clickStreakUrl = null, clickStreakNudged = false;
+  let lowBudget = false;             // túl nagy kérés után: kép nélkül, rövidebb elemlistával megy tovább
+  _leanMode = false; _leanAllowed = null;
   const CLICKY_TOOLS = new Set(["click", "deep_click", "press_key", "scroll"]);
   const TOOL_TIMEOUT_MS = 60000;
   const MODEL_TIMEOUT_MS = 90000;    // a modellhívás se fagyjon be örökre
@@ -1829,23 +1832,38 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
 
       // Modell hívás — routolva (currentModel). Rate-limit/torlódás esetén (a backoff
       // után is) EGYSZER átváltunk a fallback modellre és azonnal újrapróbáljuk.
+      if (lowBudget) shrinkForLowBudget(apiMessages);
+      const callModel = () => withTimeout(adapter.call({
+        model: currentModel, apiKey,
+        system: systemPrompt,
+        messages: apiMessages,
+        tools: adapter.buildTools(AGENT_TOOLS.concat(_mcpTools)),
+        signal: myAbort.signal,
+      }), MODEL_TIMEOUT_MS, "modell-hívás");
       let response;
       try {
-        response = await withTimeout(adapter.call({
-          model: currentModel, apiKey,
-          system: systemPrompt,
-          messages: apiMessages,
-          tools: adapter.buildTools(AGENT_TOOLS.concat(_mcpTools)),
-          signal: myAbort.signal,
-        }), MODEL_TIMEOUT_MS, "modell-hívás");
+        try {
+          response = await callModel();
+        } catch (e0) {
+          // Túl nagy kérés: EGYSZER takarékos módba váltunk (kép nélkül, rövidebb elemlista), és újrapróbáljuk.
+          if (lowBudget || !isRequestTooLarge(e0)) throw e0;
+          lowBudget = true; _leanMode = true;
+          shrinkForLowBudget(apiMessages);
+          onStep({ type: "thinking", text: L("📉 A kérés nem fért bele a szolgáltató keretébe. Takarékos módra váltok: képek nélkül, rövidebb elemlistával.", "📉 The request did not fit the provider's limit. Switching to lean mode: no screenshots, shorter element lists.") });
+          response = await callModel();
+        }
       } catch (err) {
         // TÚL NAGY KÉRÉS (413 / TPM-méret / kontextus-hossz): ezt NEM oldja meg rotáció/várás —
         // a kérést KISEBBÉ kell tenni. Tiszta, cselekvésre terelő hibát adunk (ne pörögjön hiába).
-        const tooLarge = err && (err.status === 413 ||
-          /\b413\b|too large|reduce your message|maximum context|context length|context_length_exceeded/i.test(err.message || "") ||
-          /tokens per minute[\s\S]*Requested\s*\d+/i.test(err.message || ""));
+        // Csak az a "túl nagy", ami EGYMAGÁBAN nem fér bele: 413, kontextushossz, vagy egy TPM-hiba,
+        // ahol a kért token több, mint a teljes percenkénti keret. A "Limit 8000, Used 5200,
+        // Requested 4000" típusú Groq-hiba ÁTMENETI (a perc keretét a korábbi hívások vitték el):
+        // azt a lenti rate-limit ág várja ki.
+        const tooLarge = isRequestTooLarge(err);
         if (tooLarge) {
-          throw new Error("A kérés túl nagy ehhez a modellhez (pl. Groq free 30.000 token/perc). Csökkentsd a kontextust: a betöltött SKILL a fő hizlaló — a Shoprenter-skillből hagyd benne CSAK az útvonaltérképet (a 313-cikkes index ~13k token!), használd a karcsú változatot. Vagy válts nagyobb-keretes / fizetős (Dev tier) modellre.");
+          throw new Error(L(
+            "A kérés túl nagy ehhez a modellhez (egyetlen kérés is meghaladja a szolgáltató keretét). Csökkentsd a kontextust (rövidebb skillek, kevesebb csatolmány, képernyőképek méretezése a Beállításokban), vagy válts nagyobb keretű modellre.",
+            "This request is too large for this model (a single request exceeds the provider's limit). Reduce the context (shorter skills, fewer attachments, screenshot sizing in Settings) or switch to a model with a larger limit."));
         }
         const rate = err && (err.status === 429 || err.status === 503 ||
           /\b(429|rate.?limit|quota|overloaded|too many requests)\b/i.test(err.message || ""));
@@ -1854,7 +1872,7 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
             OPT.route.fallback && OPT.route.fallback !== currentModel && rate) {
           routedFallbackUsed = true;
           const from = currentModel; currentModel = OPT.route.fallback; _agentModel = currentModel;
-          onStep({ type: "thinking", text: `⚙️ Rate-limit/torlódás (${from}) → átváltok a fallback modellre: ${currentModel}` });
+          onStep({ type: "thinking", text: L(`⚙️ Rate-limit/torlódás (${from}) → átváltok a tartalék modellre: ${currentModel}`, `⚙️ Rate limit/overload (${from}) → switching to the fallback model: ${currentModel}`) });
           response = await withTimeout(adapter.call({
             model: currentModel, apiKey, system: systemPrompt, messages: apiMessages,
             tools: adapter.buildTools(AGENT_TOOLS.concat(_mcpTools)), signal: myAbort.signal,
@@ -1871,11 +1889,11 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
             const free = OPT.rotateModels ? availableModels(_agentProvider, Date.now()).filter((m) => m !== currentModel) : [];
             if (free.length) {
               const next = free.find((m) => modelSupportsVision(_agentProvider, m)) || free[0];
-              onStep({ type: "thinking", text: `🔄 Rate-limit (${currentModel}) → váltok szabad modellre: ${next}` });
+              onStep({ type: "thinking", text: L(`🔄 Rate-limit (${currentModel}) → váltok szabad modellre: ${next}`, `🔄 Rate limit (${currentModel}) → switching to a free model: ${next}`) });
               currentModel = next; _agentModel = next;
             } else if (OPT.patientRateLimit) {
               const waitMs = Math.min(65000, Math.max(soonestFreeAt(_agentProvider) - Date.now(), 12000));
-              onStep({ type: "thinking", text: `⏳ Minden modell rate-limit alatt — várok ${Math.round(waitMs / 1000)} mp-et (${attempt}/8)…` });
+              onStep({ type: "thinking", text: L(`⏳ Minden modell rate-limit alatt, várok ${Math.round(waitMs / 1000)} mp-et (${attempt}/8)…`, `⏳ Every model is rate limited, waiting ${Math.round(waitMs / 1000)} s (${attempt}/8)…`) });
               updateStatus(`⏳ Rate-limit — várakozás ${Math.round(waitMs / 1000)} mp…`);
               await sleepAbortable(waitMs, isAborted);
               if (isAborted()) throw new Error("AbortError");
@@ -2127,7 +2145,7 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
         const nudge = `WARNING: ${clickStreak} clicks on this page without typing or navigating; you are probably clicking around similar elements. STOP and change approach: (1) get_page_state; if there is a "modal" field, the modal's confirming BUTTON is needed (select/save/OK), not another element; (2) for a stubborn widget (Chosen, Select2, CKEditor, hidden field) use widget_set; (3) if a human step is needed, request_human; (4) if the goal is already met, done().`;
         if (lastStateChangeResult.isError) lastStateChangeResult.result.error += " | " + nudge;
         else lastStateChangeResult.result._note = ((lastStateChangeResult.result._note || "") + " " + nudge).trim();
-        onStep({ type: "thinking", text: `🔁 ${clickStreak} kattintás haladás nélkül → stratégiaváltásra szólítom fel a modellt` });
+        onStep({ type: "thinking", text: L(`🔁 ${clickStreak} kattintás haladás nélkül → stratégiaváltásra szólítom fel a modellt`, `🔁 ${clickStreak} clicks without progress → asking the model to change approach`) });
       }
 
       // Kemény leállítás: ne pörögjön a végtelenségig
@@ -2159,7 +2177,7 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
           (repeatCount >= 2 || stateOnlyRounds >= 2 || clickStreak >= (OPT.clickStreakNudge || 12))) {
         routedFallbackUsed = true;
         currentModel = OPT.route.fallback; _agentModel = currentModel;
-        onStep({ type: "thinking", text: `⚙️ Nincs látható haladás → erősebb fallback modellre váltok: ${currentModel}` });
+        onStep({ type: "thinking", text: L(`⚙️ Nincs látható haladás → erősebb tartalék modellre váltok: ${currentModel}`, `⚙️ No visible progress → switching to the stronger fallback model: ${currentModel}`) });
       }
 
       // Tool result üzenetek hozzáadása (adapter-specifikus)
@@ -2195,7 +2213,7 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
   // MÉRÉS: a futás tényleges token-mérlege (a savings igazolásához)
   if (OPT.measure && callCount) {
     const avgIn = Math.round(runIn / callCount);
-    appendSystemMessage(`📊 Token-mérleg: ${callCount} modell-hívás · input ${runIn} / output ${runOut} · átlag input ${avgIn}/hívás`);
+    appendSystemMessage(L(`📊 Token-mérleg: ${callCount} modell-hívás · input ${runIn} / output ${runOut} · átlag input ${avgIn}/hívás`, `📊 Tokens: ${callCount} model calls · input ${runIn} / output ${runOut} · average input ${avgIn}/call`));
   }
   // HAVI KERET: a futás becsült Ft-költségét hozzáadjuk + kijelezzük (csak ha van keret).
   if (budgetOn && runCostFt > 0) {
@@ -2271,6 +2289,7 @@ async function pageAfter(tabId) {
     };
     if (sm.modal) after.modal = sm.modal.label || "open";
     if (sm.alerts) after.alerts = sm.alerts;
+    if (sm.new_text) after.new_text = sm.new_text;
     const skills = await newSiteSkills(sm.url);
     if (skills) after.site_skills = skills;
     return after;
@@ -2321,7 +2340,7 @@ async function loadMcpTools() {
       }
     } catch (e) {
       console.warn("MCP szerver hiba:", sv.url, e);
-      appendSystemMessage(`⚠️ MCP szerver nem elérhető: ${escapeHtml(sv.url)}`);
+      appendSystemMessage(L(`⚠️ Az MCP-szerver nem elérhető: ${escapeHtml(sv.url)}`, `⚠️ MCP server unreachable: ${escapeHtml(sv.url)}`));
     }
   }
   return _mcpTools;
@@ -2363,7 +2382,7 @@ function observationHash(executedResults) {
 //  - OpenAI:    role:"tool" → content JSON-string "elements"-szel
 //  - Gemini:    user → parts[] → functionResponse(get_page_state) → response.elements
 function pruneOldStateLists(messages) {
-  const STUB = "[elavult elemlista eltávolítva a kontextusból — az indexek érvénytelenek; az aktuális állapothoz hívj get_page_state-et]";
+  const STUB = "[outdated element list removed from context; its indices are invalid, call get_page_state for the current state]";
   const grab = (t, key) => { const m = t.match(new RegExp('"' + key + '":"(.*?)"')); return m ? m[1] : ""; };
   const refs = [];
   for (const m of messages) {
@@ -2397,7 +2416,7 @@ function pruneOldStateLists(messages) {
     const r = refs[k];
     if (r.kind === "a") {
       const t = r.arr[r.i].text;
-      r.arr[r.i] = { type: "text", text: `PAGE_STATE: ${STUB} (url: ${grab(t, "url")}, cím: ${grab(t, "title")})` };
+      r.arr[r.i] = { type: "text", text: `PAGE_STATE: ${STUB} (url: ${grab(t, "url")}, title: ${grab(t, "title")})` };
     } else if (r.kind === "o") {
       const t = r.msg.content;
       r.msg.content = JSON.stringify({ url: grab(t, "url"), title: grab(t, "title"), note: STUB });
@@ -2408,6 +2427,72 @@ function pruneOldStateLists(messages) {
       resp.note = STUB;
     }
   }
+}
+
+// TAKARÉKOS MÓD (túl nagy kérés után): minden kép kikerül, és a legutóbbi elemlista az első
+// `cap` elemre rövidül (a nyitott modál elemei amúgy is elöl vannak). Kis percenkénti keretű
+// szolgáltatónál (pl. Groq ingyenes, 8000 token/perc) egy 150 elemes oldal + kép nem fér bele.
+let _leanMode = false;      // takarékos mód él (a get_page_state nem készít képet)
+let _leanAllowed = null;    // takarékos módban a modellnek ténylegesen elküldött elemindexek (Set)
+function shrinkForLowBudget(messages, cap = 40) {
+  const IMG_NOTE = "[screenshot omitted to fit the provider's request limit]";
+  const note = (n) => `${n} more elements omitted to fit the provider's request limit; scroll, or use read_text / read_structured, to reach them`;
+  const isImg = (x) => x && typeof x === "object" && (x.type === "image" || x.type === "image_url" || x.inlineData);
+  for (const m of messages) {
+    for (const key of ["content", "parts"]) {
+      const arr = m[key];
+      if (!Array.isArray(arr)) continue;
+      for (let i = 0; i < arr.length; i++) {
+        const c = arr[i];
+        if (isImg(c)) { arr[i] = key === "parts" ? { text: IMG_NOTE } : { type: "text", text: IMG_NOTE }; continue; }
+        if (c && c.type === "tool_result" && Array.isArray(c.content)) {
+          c.content = c.content.map((x) => (isImg(x) ? { type: "text", text: IMG_NOTE } : x));
+        }
+      }
+    }
+  }
+  // A legutóbbi elemlista rövidítése (mindhárom formátum).
+  for (let k = messages.length - 1; k >= 0; k--) {
+    const m = messages[k];
+    if (m.role === "tool" && typeof m.content === "string" && m.content.includes('"elements":')) {
+      try {
+        const o = JSON.parse(m.content);
+        if (Array.isArray(o.elements) && o.elements.length > cap) { const n = o.elements.length - cap; o.elements = o.elements.slice(0, cap); o.elements_note = note(n); m.content = JSON.stringify(o); }
+        if (Array.isArray(o.elements)) _leanAllowed = new Set(o.elements.map((e) => e.i));
+      } catch (e) {}
+      return;
+    }
+    if (Array.isArray(m.parts)) {
+      const p = m.parts.find((x) => x && x.functionResponse && x.functionResponse.name === "get_page_state" && x.functionResponse.response && Array.isArray(x.functionResponse.response.elements));
+      if (p) { const r = p.functionResponse.response; if (r.elements.length > cap) { const n = r.elements.length - cap; r.elements = r.elements.slice(0, cap); r.elements_note = note(n); } _leanAllowed = new Set(r.elements.map((e) => e.i)); return; }
+    }
+    if (Array.isArray(m.content)) {
+      for (const b of m.content) {
+        if (b && b.type === "tool_result" && Array.isArray(b.content)) {
+          for (let i = 0; i < b.content.length; i++) {
+            const c = b.content[i];
+            if (c && c.type === "text" && typeof c.text === "string" && c.text.startsWith("PAGE_STATE:") && c.text.includes('"elements":')) {
+              try {
+                const o = JSON.parse(c.text.slice("PAGE_STATE:".length));
+                if (Array.isArray(o.elements) && o.elements.length > cap) { const n = o.elements.length - cap; o.elements = o.elements.slice(0, cap); o.elements_note = note(n); b.content[i] = { type: "text", text: "PAGE_STATE:" + JSON.stringify(o) }; }
+                if (Array.isArray(o.elements)) _leanAllowed = new Set(o.elements.map((e) => e.i));
+              } catch (e) {}
+              return;
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// Túl nagy-e a kérés (egymagában nem fér bele) — lásd a modellhívás catch-ágát.
+function isRequestTooLarge(err) {
+  const em = (err && err.message) || "";
+  const tpm = em.match(/Limit\s*(\d+)[\s\S]*?Requested\s*(\d+)/i);
+  return !!(err && (err.status === 413 ||
+    /\b413\b|too large|reduce your message|maximum context|context length|context_length_exceeded/i.test(em) && !/rate.?limit/i.test(em) ||
+    (tpm && Number(tpm[2]) > Number(tpm[1]))));
 }
 
 // A rate-limit hibából (429) kiolvassa a javasolt várakozást másodpercben (Gemini: "retryDelay":"10s"
@@ -2605,7 +2690,7 @@ function offerRunReport(r) {
     try {
       await downloadTextFile(buildRunReport(r), "mila-riport.md", "text/markdown");
       bar.querySelector("#runReportBtn").textContent = "✓ " + L("Riport mentve", "Report saved");
-    } catch (e) { appendErrorMessage("Riport mentés hiba: " + (e.message || e)); }
+    } catch (e) { appendErrorMessage(L("A riport mentése nem sikerült: ", "Could not save the report: ") + (e.message || e)); }
   });
 }
 
@@ -2764,6 +2849,7 @@ async function executeAgentTool(name, input, tabId) {
       // PER-MODELL VISION: text-only modellnek SOHA nem küldünk képet (hiba + token).
       const visionOk = OPT.assumeVision || modelSupportsVision(_agentProvider, _agentModel);
       if (!visionOk) withScreenshot = false;
+      if (_leanMode) withScreenshot = false; // takarékos módban a képet úgyis kivennénk
 
       let screenshotDataUrl = null;
       if (withScreenshot) {
@@ -2789,9 +2875,13 @@ async function executeAgentTool(name, input, tabId) {
           } catch (e) {}
         }
       }
+      if (_leanMode) mergedState.note = "Lean mode: screenshots are off and only the first elements are listed; do not ask for screenshots.";
       return { state: mergedState, screenshotDataUrl };
     }
     case "click": {
+      if (_leanMode && _leanAllowed && !_leanAllowed.has(input.index)) {
+        throw new Error(`Index ${input.index} was not in the element list you received (lean mode lists only the first elements). Use an index from that list, or scroll / read_text to reach the element.`);
+      }
       const entry = _agentIndexMap.get(input.index);
       const frameId = entry?.frameId ?? 0;
       // WRITE-GATE: visszafordíthatatlan gyanús kattintásnál emberi jóváhagyás.
@@ -2838,6 +2928,9 @@ async function executeAgentTool(name, input, tabId) {
       }
     }
     case "type": {
+      if (_leanMode && _leanAllowed && !_leanAllowed.has(input.index)) {
+        throw new Error(`Index ${input.index} was not in the element list you received (lean mode lists only the first elements). Use an index from that list, or scroll / read_text to reach the element.`);
+      }
       const entry = _agentIndexMap.get(input.index);
       const frameId = entry?.frameId ?? 0;
       let r;
@@ -3195,27 +3288,30 @@ function summarizeToolResult(name, result) {
     let cf = "";
     if (s.challenge) {
       cf = s.challenge.type === "interactive"
-        ? `\n⚠️ CLOUDFLARE (interaktív): ${s.challenge.message} → NE próbáld megoldani, hívd a request_human eszközt!`
-        : `\n⚠️ CLOUDFLARE (automatikus): ${s.challenge.message} → NE kattints; wait 4s majd get_page_state, amíg elmúlik.`;
+        ? L(`\n⚠️ Cloudflare-ellenőrzés (interaktív): ${s.challenge.message}. Ezt neked kell megoldanod.`, `\n⚠️ Cloudflare check (interactive): ${s.challenge.message}. You need to solve this one.`)
+        : L(`\n⚠️ Cloudflare-ellenőrzés (automatikus): ${s.challenge.message}. Kivárom.`, `\n⚠️ Cloudflare check (automatic): ${s.challenge.message}. Waiting it out.`);
     }
-    return `URL: ${s.url}\nCím: ${s.title}\nElemek: ${n} db${frameDesc}${result.screenshotDataUrl ? " (+screenshot)" : ""}${cf}`;
+    const modal = s.modal ? L(` · felugró ablak: ${s.modal.label || "névtelen"}`, ` · dialog: ${s.modal.label || "unnamed"}`) : "";
+    return `URL: ${s.url}\n${L("Cím", "Title")}: ${s.title}\n${L("Elemek", "Elements")}: ${n}${frameDesc}${result.screenshotDataUrl ? " (+screenshot)" : ""}${modal}${cf}`;
   }
-  if (name === "request_human") return result.resumed ? "Folytatás (a felhasználó jelzett)" : "Várakozás a felhasználóra…";
-  if (name === "click") return `Kattintva: #${result.clicked} (${result.tag})`;
-  if (name === "type") return `Beírva #${result.typed}: ${(result.text || "").slice(0, 60)}`;
-  if (name === "scroll") return `Görgetve`;
-  if (name === "navigate") return `Navigáció: ${result.navigated_to}`;
-  if (name === "go_back") return `Vissza`;
+  const af = result.after ? (result.after.page_changed ? L(" · a lap megváltozott", " · page changed") : "") + (result.after.modal ? L(" · felugró ablak nyitva", " · dialog open") : "") : "";
+  if (name === "request_human") return result.resumed ? L("Folytatás (a felhasználó jelzett)", "Continuing (the user signalled)") : L("Várakozás a felhasználóra…", "Waiting for the user…");
+  if (name === "click") return L(`Kattintva: #${result.clicked} (${result.tag})`, `Clicked: #${result.clicked} (${result.tag})`) + af;
+  if (name === "type") return L(`Beírva #${result.typed}: `, `Typed #${result.typed}: `) + (result.text || "").slice(0, 60) + af;
+  if (name === "scroll") return L("Görgetve", "Scrolled");
+  if (name === "navigate") return L(`Navigáció: ${result.navigated_to}`, `Navigated: ${result.navigated_to}`);
+  if (name === "go_back") return L("Vissza", "Back");
   if (name === "wait") {
     if (result.reason && result.reason !== "fixed_sleep") {
-      return `Várakozás: ${result.reason}${result.busy ? " ⏳MÉG DOLGOZIK" : ""} (${Math.round((result.waited_ms || 0) / 100) / 10}s, ${result.changes ?? "?"} változás)`;
+      return L(`Várakozás: ${result.reason}${result.busy ? " (még dolgozik)" : ""} (${Math.round((result.waited_ms || 0) / 100) / 10}s, ${result.changes ?? "?"} változás)`,
+        `Waited: ${result.reason}${result.busy ? " (still busy)" : ""} (${Math.round((result.waited_ms || 0) / 100) / 10}s, ${result.changes ?? "?"} changes)`);
     }
-    return `Várakozás: ${result.waited ?? "?"}s`;
+    return L(`Várakozás: ${result.waited ?? "?"}s`, `Waited: ${result.waited ?? "?"}s`);
   }
-  if (name === "read_text") return `Szöveg: ${(result.text || "").length} karakter`;
-  if (name === "deep_click") return `CDP kattintás: (${result.clicked_at?.x}, ${result.clicked_at?.y})`;
-  if (name === "deep_type") return `CDP beírás: ${(result.typed || "").slice(0, 60)}`;
-  if (name === "press_key") return `Billentyű: ${result.pressed}`;
+  if (name === "read_text") return L(`Szöveg: ${(result.text || "").length} karakter`, `Text: ${(result.text || "").length} characters`);
+  if (name === "deep_click") return L(`Natív kattintás: (${result.clicked_at?.x}, ${result.clicked_at?.y})`, `Native click: (${result.clicked_at?.x}, ${result.clicked_at?.y})`) + af;
+  if (name === "deep_type") return L(`Natív beírás: `, `Native typing: `) + (result.typed || "").slice(0, 60) + af;
+  if (name === "press_key") return L(`Billentyű: ${result.pressed}`, `Key: ${result.pressed}`) + af;
   return JSON.stringify(result).slice(0, 200);
 }
 
@@ -3407,7 +3503,7 @@ const ANTHROPIC_ADAPTER = {
       }
     }
     for (let k = 0; k < refs.length - 1; k++) {
-      refs[k].arr[refs[k].i] = { type: "text", text: "[korábbi screenshot eltávolítva a kontextusból — kérj újat get_page_state-tel, ha kell]" };
+      refs[k].arr[refs[k].i] = { type: "text", text: "[older screenshot removed from context; call get_page_state for a fresh one if needed]" };
     }
   },
   getUsage(r) {
@@ -3436,12 +3532,12 @@ function anthropicModelExtras(model) {
 
 function buildAnthropicToolResultBlock({ id, name, result, isError }) {
   if (isError) {
-    return { type: "tool_result", tool_use_id: id, content: "Hiba: " + (result.error || ""), is_error: true };
+    return { type: "tool_result", tool_use_id: id, content: "Error: " + (result.error || ""), is_error: true };
   }
   if (name === "get_page_state") {
     const content = [];
     const state = result.state || {};
-    const compactState = { url: state.url, title: state.title, scroll: state.scroll, ...(state.modal ? { modal: state.modal } : {}), elements: state.elements };
+    const compactState = { url: state.url, title: state.title, scroll: state.scroll, ...(state.modal ? { modal: state.modal } : {}), elements: state.elements, ...(state.note ? { note: state.note } : {}) };
     content.push({ type: "text", text: "PAGE_STATE:\n" + JSON.stringify(compactState) });
     if (result.screenshotDataUrl) {
       const m = result.screenshotDataUrl.match(/^data:(.*?);base64,(.*)$/);
@@ -3473,7 +3569,17 @@ function makeOpenAIAdapter(provider) {
     async call({ model, apiKey, system, messages, tools, signal }) {
       const apiMessages = [];
       if (system) apiMessages.push({ role: "system", content: system });
-      apiMessages.push(...messages);
+      // Képet nem látó modellnél (pl. rate-limit miatti váltás egy vision modellről) az előzményben
+      // maradt képrészek miatt a szolgáltató elutasítja a kérést ("content must be a string").
+      // Ilyenkor a többrészes tartalmat szöveggé lapítjuk, a képeket egy rövid jelzés váltja.
+      const canSee = (typeof OPT !== "undefined" && OPT.assumeVision) || (typeof modelSupportsVision !== "function") || modelSupportsVision(provider, model);
+      for (const m of messages) {
+        if (!canSee && Array.isArray(m.content)) {
+          const text = m.content.map((part) => (part && part.type === "text") ? part.text
+            : (part && /image/.test(part.type || "")) ? "[screenshot omitted: this model cannot see images]" : "").filter(Boolean).join("\n");
+          apiMessages.push({ ...m, content: text });
+        } else apiMessages.push(m);
+      }
       const body = { model, messages: apiMessages };
       if (tools && tools.length) {
         body.tools = tools;
@@ -3519,10 +3625,10 @@ function makeOpenAIAdapter(provider) {
             body.messages[0] = {
               role: "system",
               content: (system || "") +
-                "\n\n## TOOL CALL FORMÁTUM (FONTOS!)\n" +
-                "A tool call-okat KIZÁRÓLAG a standard OpenAI tool_calls JSON formátumban add ki. " +
-                "NE használj <function=...> XML-szerű syntaxot. NE írj kódblokkot. " +
-                "A válaszod vagy egy normális szöveg, VAGY egy strukturált tool_call. NE keveredjen a kettő.",
+                "\n\n## Tool call format (important)\n" +
+                "Emit tool calls ONLY in the standard OpenAI tool_calls JSON format. " +
+                "Do not use <function=...> XML-like syntax. Do not write code blocks. " +
+                "Your reply is either plain text OR a structured tool call, never both mixed.",
             };
           }
           await new Promise((r) => setTimeout(r, 500));
@@ -3616,7 +3722,7 @@ function makeOpenAIAdapter(provider) {
         messages.push({
           role: "user",
           content: [
-            { type: "text", text: "Képernyőképek a fenti get_page_state válasz(ok)hoz:" },
+            { type: "text", text: "Screenshots for the get_page_state result(s) above:" },
             ...extraImageParts,
           ],
         });
@@ -3637,7 +3743,7 @@ function makeOpenAIAdapter(provider) {
       for (let k = 0; k < imgMsgs.length - 1; k++) {
         const m = imgMsgs[k];
         m.content = m.content.map((c) =>
-          c.type === "image_url" ? { type: "text", text: "[korábbi screenshot eltávolítva a kontextusból]" } : c
+          c.type === "image_url" ? { type: "text", text: "[older screenshot removed from context]" } : c
         );
       }
     },
@@ -3688,12 +3794,12 @@ function openAICompatUrl(provider) {
 }
 
 function openAIToolResultText({ name, result, isError }) {
-  if (isError) return JSON.stringify({ error: result.error || "ismeretlen hiba" });
+  if (isError) return JSON.stringify({ error: result.error || "unknown error" });
   if (name === "get_page_state") {
     const s = result.state || {};
     return JSON.stringify({
       url: s.url, title: s.title, scroll: s.scroll, ...(s.modal ? { modal: s.modal } : {}), elements: s.elements,
-      note: result.screenshotDataUrl ? "(screenshot a következő user üzenetben)" : undefined,
+      note: [s.note, result.screenshotDataUrl ? "(screenshot in the next user message)" : ""].filter(Boolean).join(" ") || undefined,
     });
   }
   return typeof result === "string" ? result : JSON.stringify(result);
@@ -3717,7 +3823,7 @@ const GEMINI_ADAPTER = {
       if (a.kind === "image" || a.kind === "pdf") {
         parts.push({ inlineData: { mimeType: a.mediaType, data: a.base64 } });
       } else if (a.kind === "text") {
-        parts.push({ text: `\n\n--- ${a.name} ---\n${a.text}\n--- vége ---\n` });
+        parts.push({ text: `\n\n--- ${a.name} ---\n${a.text}\n--- end ---\n` });
       }
     }
     if (!parts.length) parts.push({ text: "" });
@@ -3768,7 +3874,7 @@ const GEMINI_ADAPTER = {
       if (r.name === "get_page_state" && !r.isError && r.result?.screenshotDataUrl) {
         const m = r.result.screenshotDataUrl.match(/^data:(.*?);base64,(.*)$/);
         if (m) {
-          parts.push({ text: "Screenshot az előző get_page_state-hez:" });
+          parts.push({ text: "Screenshot for the previous get_page_state:" });
           parts.push({ inlineData: { mimeType: m[1], data: m[2] } });
         }
       }
@@ -3787,7 +3893,7 @@ const GEMINI_ADAPTER = {
       }
     });
     for (let k = 0; k < refs.length - 1; k++) {
-      refs[k].parts[refs[k].i] = { text: "[korábbi screenshot eltávolítva a kontextusból]" };
+      refs[k].parts[refs[k].i] = { text: "[older screenshot removed from context]" };
     }
   },
   getUsage(r) {
@@ -3800,7 +3906,7 @@ function geminiToolResultResponse({ name, result, isError }) {
   if (isError) return { error: result.error || "ismeretlen hiba" };
   if (name === "get_page_state") {
     const s = result.state || {};
-    return { url: s.url, title: s.title, scroll: s.scroll, ...(s.modal ? { modal: s.modal } : {}), elements: s.elements };
+    return { url: s.url, title: s.title, scroll: s.scroll, ...(s.modal ? { modal: s.modal } : {}), elements: s.elements, ...(s.note ? { note: s.note } : {}) };
   }
   // Gemini elvárja, hogy a response objektum legyen
   if (typeof result === "string") return { text: result };
@@ -3949,7 +4055,7 @@ async function streamGoogleChat({ model, apiKey, messages, systemPrompt, onChunk
       if (a.kind === "image" || a.kind === "pdf") {
         parts.push({ inlineData: { mimeType: a.mediaType, data: a.base64 } });
       } else if (a.kind === "text") {
-        parts.push({ text: `\n\n--- ${a.name} ---\n${a.text}\n--- vége ---\n` });
+        parts.push({ text: `\n\n--- ${a.name} ---\n${a.text}\n--- end ---\n` });
       }
     }
     return { role: m.role === "assistant" ? "model" : "user", parts };
@@ -4093,7 +4199,7 @@ async function addPageContext() {
       kind: "text", mediaType: "text/plain", text,
     });
     renderAttachments();
-  } catch (e) { appendErrorMessage("Hiba: " + (e.message || e)); }
+  } catch (e) { appendErrorMessage(L("Hiba: ", "Error: ") + (e.message || e)); }
 }
 
 // BESZÉLGETÉS-EXPORT markdownba.
@@ -4178,7 +4284,7 @@ function renderMessage(m) {
         if (step.type === "thinking") { head = "Gondolkodás"; body = step.text || ""; }
         else if (step.type === "tool") { head = t("stepTool") + ": " + step.name; body = JSON.stringify(step.input, null, 2); }
         else if (step.type === "result") { head = t("stepResult") + " (" + step.name + ")"; body = step.summary || ""; }
-        else if (step.type === "error") { head = "Hiba: " + step.name; body = step.error || ""; }
+        else if (step.type === "error") { head = L("Hiba: ", "Error: ") + step.name; body = step.error || ""; }
         sel.innerHTML = `<div class="step-head">${escapeHtml(head)}</div><pre>${escapeHtml(body)}</pre>`;
         stepsHolder.appendChild(sel);
       });

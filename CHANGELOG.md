@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.24.0 — Éles teszt Groq ingyenes kerettel: négy hiba javítva, takarékos mód
+Az első éles próbán (Groq, Qwen 3.8 27B, ingyenes keret) a négy demó admin feladatból egy sikerült. A javítások után mind a négy sikerül, kevesebb lépésből.
+- **🟢 Az átmeneti percenkénti keret nem „túl nagy kérés”.** A Groq „Limit 8000, Used 5200, Requested 4000” hibáját a Mila végleges hibának vette, és leállt. Most csak akkor „túl nagy”, ha egyetlen kérés meghaladja a keretet; különben kivárja, vagy másik modellre vált.
+- **🟢 Modellváltás képlátóról szöveges modellre.** Rate-limit miatt a Qwenről a `gpt-oss-120b`-re váltva az előzményben maradt képernyőkép miatt a Groq elutasította a kérést. Képet nem látó modellnek most a képek helyén rövid jelzés megy.
+- **🟢 Takarékos mód.** Ha egy kérés így is túl nagy (például egy 150 elemes oldal képpel), a Mila egyszer újrapróbálja kép nélkül és az első 40 elemmel, és a futás végéig így marad. A modell tudja, hogy takarékos módban van, és nem kattinthat olyan elemre, amit nem kapott meg (az első próbán vakon a #41-re kattintott).
+- **🟢 Megjelent szöveg az `after`-ben.** A sikerüzenet sokszor sima bekezdés, nem `role=alert`, ezért a modell nem vette észre, hogy kész, és tovább ellenőrzött. Az akció utáni visszajelzés most a frissen megjelent szövegsorokat is tartalmazza (`new_text`), a prompt pedig azt, hogy ilyenkor zárja le a feladatot. A felugró ablakos feladat 17 helyett 6, az űrlapos 5 helyett 3 lépés.
+- A Groq már nem kínálja a `llama-3.3-70b-versatile` modellt; kikerült a listából.
+- Angol felületen magyarul maradt szövegek: az agent-napló (cím, elemek, kattintás, beírás, várakozás), a rate-limit és modellváltás üzenetei, a token-mérleg, a hibák, az agent-mód üdvözlése. A modellnek szóló maradék magyar szöveg (képernyőkép-jelzések, eszközhívás-formátum, hibaüzenetek) angolra.
+- Tesztek: új mock-forgatókönyv a takarékos módra (413-as hiba, újrapróbálás kép nélkül, nem látott index elutasítása, `new_text`), és élő mód (`LIVE=szolgáltató/modell`, `tests/e2e/live-scenarios.mjs`), ami valódi modellel csak az oldal végállapotát ellenőrzi.
+
 ## 4.23.0 — Új kézikönyv, Pro-maradványok ki, opcionális havi keret
 - **🟢 Új kézikönyv, a használat sorrendjében** (magyar és angol): mi ez, telepítés és frissítés, első indítás, chat, agent (hogyan látja a lapot, eszközök, átadás, védőkorlátok, terv és csendes mód, fájlok), rutinok, skillek, beállítások, mentés, MCP-companion, tippek, korlátok, GYIK. A régi „MultiChat Agent 4.6.6” kézikönyv tévesen 3 mentett beszélgetést, 50 lépéses alapkorlátot és már nem létező beépített skillt írt.
 - **🟢 README:** `widget_set` az eszköztáblában, a `run_js` csak fejlesztői buildként, az `after`-visszajelzés és a modál-sorrend a megbízhatósági részben, tesztek és felépítés frissítve. A rutin ütemezése emlékeztető, nem automatikus futás; ezt a README és az áruházi leírás is helyesen írja.

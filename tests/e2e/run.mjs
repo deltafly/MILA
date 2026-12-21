@@ -17,12 +17,21 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { scenarios } from "./scenarios.mjs";
+import { scenarios as mockScenarios } from "./scenarios.mjs";
+import { liveScenarios } from "./live-scenarios.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const extDir = path.resolve(process.argv[2] || path.join(here, "..", ".."));
 const only = process.env.ONLY || "";
 const UI_LANG = process.env.UI_LANG || "en";
+// LIVE=provider/model (e.g. groq/qwen/qwen3.8-27b) runs the live scenarios against a real model.
+// The key comes from MILA_LIVE_KEY and is only written into the throwaway browser profile.
+const LIVE = process.env.LIVE || "";
+const liveProvider = LIVE ? LIVE.split("/")[0] : "";
+const liveModel = LIVE ? LIVE.slice(liveProvider.length + 1) : "";
+if (LIVE && !process.env.MILA_LIVE_KEY) { console.error("LIVE needs MILA_LIVE_KEY"); process.exit(2); }
+const scenarios = LIVE ? liveScenarios : mockScenarios;
+const RUN_TIMEOUT = LIVE ? Number(process.env.LIVE_TIMEOUT || 600) * 1000 : 60000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function findChrome() {
@@ -48,8 +57,10 @@ function chatCompletion(body) {
   const sys = req.messages.find((m) => m.role === "system");
   req.system = sys ? String(sys.content) : "";
   current.requests.push(req);
+  req.raw = JSON.stringify(body);
   let step;
   try { step = current.scenario.next(req, current); } catch (e) { step = { text: "SCRIPT ERROR: " + e.message }; current.scriptError = e.message; }
+  if (step.httpError) return { __status: step.httpError.status, error: { message: step.httpError.message } };
   const msg = { role: "assistant", content: step.text || null };
   if (step.tool) {
     msg.tool_calls = [{ id: "call_" + current.requests.length, type: "function", function: { name: step.tool, arguments: JSON.stringify(step.args || {}) } }];
@@ -60,7 +71,8 @@ const server = http.createServer((q, s) => {
   if (q.method === "POST" && q.url.startsWith("/v1/chat/completions")) {
     let b = ""; q.on("data", (c) => (b += c)); q.on("end", () => {
       const out = chatCompletion(JSON.parse(b || "{}"));
-      s.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); s.end(JSON.stringify(out));
+      const status = out.__status || 200; delete out.__status;
+      s.writeHead(status, { "content-type": "application/json", "access-control-allow-origin": "*" }); s.end(JSON.stringify(out));
     });
     return;
   }
@@ -126,14 +138,21 @@ try {
     const page = await openTab(`${base}/${sc.fixture}`);
     await sleep(500);
     const panel = await openTab(`chrome-extension://${extId}/sidepanel.html`);
-    await panel.c.evaluate(`chrome.storage.local.set({ settings: { uiMode: "advanced", tipShown: true, userNameAsked: true, customEndpoint: "${base}/v1", models: { custom: ["mock-agent"] }, opt: ${JSON.stringify(sc.opt || {})} }, lastUsed: { provider: "custom", model: "mock-agent" }, ...${JSON.stringify(sc.storage || {})} })`);
+    const prov = LIVE ? liveProvider : "custom", model = LIVE ? liveModel : "mock-agent";
+    const seed = LIVE
+      ? { uiMode: "advanced", tipShown: true, userNameAsked: true, apiKeys: { [prov]: process.env.MILA_LIVE_KEY }, opt: sc.opt || {} }
+      : { uiMode: "advanced", tipShown: true, userNameAsked: true, customEndpoint: `${base}/v1`, models: { custom: ["mock-agent"] }, opt: sc.opt || {} };
+    await panel.c.evaluate(`chrome.storage.local.set({ settings: ${JSON.stringify(seed)}, lastUsed: { provider: ${JSON.stringify(prov)}, model: ${JSON.stringify(model)} }, ...${JSON.stringify(sc.storage || {})} })`);
     await panel.c.send("Page.enable"); await panel.c.send("Page.reload"); await sleep(1500);
     let runError = null;
+    const t0 = Date.now();
     try {
       await panel.c.evaluate(`(async () => {
-        setMode("agent"); providerSelect.value = "custom"; populateModels("custom"); modelSelect.value = "mock-agent";
+        setMode("agent"); providerSelect.value = ${JSON.stringify(prov)}; populateModels(${JSON.stringify(prov)});
+        if (![...modelSelect.options].some((o) => o.value === ${JSON.stringify(model)})) modelSelect.add(new Option(${JSON.stringify(model)}, ${JSON.stringify(model)}));
+        modelSelect.value = ${JSON.stringify(model)};
         inputEl.value = ${JSON.stringify(sc.task)};
-        await Promise.race([handleSend(), new Promise((_, x) => setTimeout(() => x(new Error("agent run timed out")), 60000))]);
+        await Promise.race([handleSend(), new Promise((_, x) => setTimeout(() => x(new Error("agent run timed out")), ${RUN_TIMEOUT}))]);
       })()`);
     } catch (e) { runError = e.message; }
     const i18nInfo = await panel.c.evaluate(`({ ui: chrome.i18n.getUILanguage(), loc: chrome.i18n.getMessage("@@ui_locale"), hu: isHuUI(), send: chrome.i18n.getMessage("btnSend"), nav: navigator.language })`).catch((e) => e.message);
@@ -148,6 +167,12 @@ try {
     if (process.env.DUMP_DIR) fs.writeFileSync(path.join(process.env.DUMP_DIR, sc.name.replace(/\W+/g, "_") + ".json"), JSON.stringify(current.requests, null, 2));
     const bad = checks.filter((c) => !c.ok);
     if (bad.length) failed++;
+    if (LIVE) {
+      const steps = (chatText.match(/\b(?:TOOL|ESZKÖZ): /g) || []).length;
+      fs.mkdirSync(path.join(here, "live-logs"), { recursive: true });
+      fs.writeFileSync(path.join(here, "live-logs", sc.name.replace(/\W+/g, "_") + ".txt"), chatText);
+      console.log(`      ${steps} tool calls, ${Math.round((Date.now() - t0) / 1000)} s`);
+    }
     results.push({ name: sc.name, calls: current.requests.length, checks, pageEx });
     console.log(`${bad.length ? "FAIL" : "ok  "}  ${sc.name}  (${current.requests.length} model calls)`);
     for (const c of checks) if (!c.ok || process.env.VERBOSE) console.log(`      ${c.ok ? "✓" : "✗"} ${c.label}`);

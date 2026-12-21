@@ -205,6 +205,7 @@
 
   function getPageState({ highlight = true, includeOffscreen = false, maxElements = 150, startIndex = 0 }) {
     _elementMap = new Map();
+    try { _textLines = textLinesSnapshot(); } catch (e) {}
     clearHighlights();
 
     const selectors = INTERACTIVE_SELECTORS;
@@ -294,8 +295,26 @@
   }
 
   // Rövid, az akció után gyűjtött összefoglaló: URL, cím, modál, látható hiba/siker-üzenetek, lenyomat.
+  // ÚJ SZÖVEGSOROK: a sikerüzenetek gyakran sima bekezdésben jelennek meg (nem role=alert), ezért az
+  // akció utáni összefoglaló azokat a látható szövegsorokat is jelzi, amelyek az előző pillanatkép
+  // (get_page_state vagy előző összefoglaló) óta jelentek meg. Beviteli mezők értéke nem számít.
+  let _textLines = null;
+  function textLinesSnapshot() {
+    const t = (document.body && document.body.innerText) || "";
+    return new Set(t.split("\n").map((x) => x.trim().replace(/\s+/g, " ")).filter((x) => x && x.length <= 300).slice(0, 4000));
+  }
+  function newTextLines() {
+    const now = textLinesSnapshot(), prev = _textLines;
+    _textLines = now;
+    if (!prev) return [];
+    const out = [];
+    for (const l of now) { if (!prev.has(l)) { out.push(l.slice(0, 160)); if (out.length >= 3) break; } }
+    return out;
+  }
+
   function pageSummary() {
     const modal = findTopModal();
+    const newText = newTextLines();
     const alerts = [];
     try {
       const nodes = document.querySelectorAll('[role=alert],[role=status],.alert,.toast,.notification,.notice,.error,.invalid-feedback,.help-block.error,.message-error,.message-success');
@@ -311,6 +330,7 @@
       url: location.href, title: document.title, sig: interactiveSig(),
       ...(modal ? { modal: describeModal(modal) } : {}),
       ...(alerts.length ? { alerts } : {}),
+      ...(newText.length ? { new_text: newText } : {}),
     };
   }
 

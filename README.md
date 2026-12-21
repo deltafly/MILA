@@ -6,7 +6,7 @@
 
 **Free. Everything unlocked. No subscription, no middleman. Your keys, your models, your data.**
 
-![version](https://img.shields.io/badge/version-4.23.0-orange) ![license](https://img.shields.io/badge/license-MIT-blue) ![manifest](https://img.shields.io/badge/manifest-v3-green)
+![version](https://img.shields.io/badge/version-4.24.0-orange) ![license](https://img.shields.io/badge/license-MIT-blue) ![manifest](https://img.shields.io/badge/manifest-v3-green)
 
 > Mascot: a white French bulldog. Full guide: [English](USER_GUIDE.md) · [Magyar](FELHASZNALOI_KEZIKONYV.md)
 
@@ -97,6 +97,8 @@ mila-mcp-companion.zip – standalone zero-dep Node MCP server + local bridge (r
 ### Tests
 
 `npm test` (Node 22+) loads the extension into headless Chromium, points it at a scripted mock model, and runs agent scenarios: a form, a dialog with 200 background buttons, `widget_set` on an editor and a select, and a skill that loads after navigation. `npm run test:hu` runs them with the Hungarian UI. GitHub Actions runs them on every push, on both the developer build and the unzipped store build. Set `CHROME_PATH` if Chromium is not found automatically; branded Chrome 137+ ignores `--load-extension`, so use Chromium or Chrome for Testing.
+
+**Live mode.** `LIVE=groq/qwen/qwen3.8-27b MILA_LIVE_KEY=<your key> node tests/e2e/run.mjs` runs the same demo admin pages against a real model and checks only the outcome on the page (`tests/e2e/live-scenarios.mjs`). The key goes only into the throwaway browser profile. On Groq's free tier all four live scenarios pass; most of the time is spent waiting out the 8000 tokens-per-minute limit.
 
 ### License & author
 
