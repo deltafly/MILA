@@ -2,70 +2,70 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title data-i18n="optTitle">MultiChat Agent – Settings</title>
+  <title data-i18n="optTitle">Mila – Settings</title>
   <link rel="stylesheet" href="options.css" />
 </head>
 <body>
   <div class="container">
-    <h1 data-i18n="optTitle">MultiChat Agent – Settings</h1>
+    <h1 data-i18n="optTitle">Mila – Settings</h1>
     <p class="lead"><span data-i18n="optIntro">API keys, model lists, skills, system prompt. Everything is stored locally (chrome.storage.local).</span></p>
 
     <section class="card" id="domainCard">
-      <h2>🛡️ Agent domain-szabály</h2>
-      <p class="hint">Korlátozhatod, mely oldalakon cselekedhet az agent (biztonság/governance). Soronként egy minta — az URL ezt tartalmazza.</p>
-      <label><span>Mód</span>
+      <h2 data-i18n="optDomainHeader">🛡️ Agent site rule</h2>
+      <p class="hint" data-i18n="optDomainIntro">Korlátozhatod, mely oldalakon cselekedhet az agent (biztonság/governance). Soronként egy minta — az URL ezt tartalmazza.</p>
+      <label><span data-i18n="optDomainMode">Mode</span>
         <select id="domainMode">
-          <option value="off">Kikapcsolva (bárhol futhat)</option>
-          <option value="allow">Csak engedélyezett (allowlist)</option>
-          <option value="deny">Tiltottak kivételével (denylist)</option>
+          <option value="off" data-i18n="optDomainOff">Kikapcsolva (bárhol futhat)</option>
+          <option value="allow" data-i18n="optDomainAllow">Csak engedélyezett (allowlist)</option>
+          <option value="deny" data-i18n="optDomainDeny">Tiltottak kivételével (denylist)</option>
         </select></label>
-      <label><span>Lista (soronként egy minta)</span>
-        <textarea id="domainList" rows="4" placeholder="pl. myshoprenter.hu&#10;admin.unas.hu"></textarea></label>
-      <label><span>Write-gate extra szavak (vesszővel) — jóváhagyást kér az ilyen szövegű kattintásnál</span>
-        <input type="text" id="writeGateWords" placeholder="pl. archiválás, visszavonás, lezárás" /></label>
+      <label><span data-i18n="optDomainList">List (one pattern per line)</span>
+        <textarea id="domainList" rows="4" data-i18n-ph="phDomainList" placeholder="e.g. myshop.example.com"></textarea></label>
+      <label><span data-i18n="optWriteGateWords">Write-gate extra szavak (vesszővel) — jóváhagyást kér az ilyen szövegű kattintásnál</span>
+        <input type="text" id="writeGateWords" data-i18n-ph="phWriteGateWords" placeholder="e.g. archive, revoke, close" /></label>
     </section>
 
     <section class="card" id="usageCard">
-      <h2>📊 Használat</h2>
-      <p class="hint">A managed havi keret és a futások token-átlaga (lokális adat, chrome.storage).</p>
+      <h2 data-i18n="optUsageHeader">📊 Usage</h2>
+      <p class="hint" data-i18n="optUsageIntro">A managed havi keret és a futások token-átlaga (lokális adat, chrome.storage).</p>
       <div id="usageBody" class="hint">—</div>
     </section>
 
     <section class="card" id="engineCard">
-      <h2>⚙️ Motor / optimalizálás (haladó)</h2>
-      <p class="hint">Token-takarékossági kapcsolók és a managed OpenRouter-route. (Alapból bekapcsolva, ami biztonságos.)</p>
-      <label class="backup-checkbox"><input type="checkbox" id="optDomFirst" /> DOM-first (kép csak ha tényleg kell)</label>
-      <label class="backup-checkbox"><input type="checkbox" id="optAutoWait" /> Auto-wait (DOM-csendesedés megvárása)</label>
-      <label class="backup-checkbox"><input type="checkbox" id="optPrune" /> Régi screenshotok nyírása a kontextusból</label>
-      <label class="backup-checkbox"><input type="checkbox" id="optCap" /> Felbontás-cap (768px) + JPEG</label>
-      <label class="backup-checkbox"><input type="checkbox" id="optAssumeVision" /> Minden modellnek küldjön képet (assumeVision — kikapcsolva ajánlott)</label>
+      <h2 data-i18n="optEngineHeader">⚙️ Engine / optimization (advanced)</h2>
+      <p class="hint" data-i18n="optEngineIntro">Token-takarékossági kapcsolók és a managed OpenRouter-route. (Alapból bekapcsolva, ami biztonságos.)</p>
+      <label class="backup-checkbox"><input type="checkbox" id="optDomFirst" /> <span data-i18n="optDomFirst">DOM-first (kép csak ha tényleg kell)</span></label>
+      <label class="backup-checkbox"><input type="checkbox" id="optAutoWait" /> <span data-i18n="optAutoWait">Auto-wait (DOM-csendesedés megvárása)</span></label>
+      <label class="backup-checkbox"><input type="checkbox" id="optPrune" /> <span data-i18n="optPrune">Régi screenshotok nyírása a kontextusból</span></label>
+      <label class="backup-checkbox"><input type="checkbox" id="optCap" /> <span data-i18n="optCap">Felbontás-cap (768px) + JPEG</span></label>
+      <label class="backup-checkbox"><input type="checkbox" id="optAssumeVision" /> <span data-i18n="optAssumeVision">Minden modellnek küldjön képet (assumeVision — kikapcsolva ajánlott)</span></label>
       <hr />
-      <label class="backup-checkbox"><input type="checkbox" id="optRouteEnabled" /> Managed OpenRouter-route (olcsó alap → GUI-nehéz fallback)</label>
-      <label><span>Primary modell-ID</span><input type="text" id="optRoutePrimary" placeholder="pl. z-ai/glm-5.2" /></label>
-      <label><span>Fallback modell-ID (GUI-nehéz)</span><input type="text" id="optRouteFallback" placeholder="pl. z-ai/glm-4.6v" /></label>
-      <label><span>Havi managed keret (Ft)</span><input type="number" id="optCreditCap" placeholder="1500" /></label>
-      <label><span>Max agent lépés / futás</span><input type="number" id="optMaxIter" placeholder="80" /></label>
+      <label class="backup-checkbox"><input type="checkbox" id="optRouteEnabled" /> <span data-i18n="optRouteEnabled">Managed OpenRouter-route (olcsó alap → GUI-nehéz fallback)</span></label>
+      <label><span data-i18n="optRoutePrimary">Primary model ID</span><input type="text" id="optRoutePrimary" placeholder="z-ai/glm-5.2" /></label>
+      <label><span data-i18n="optRouteFallback">Fallback model ID (GUI-heavy)</span><input type="text" id="optRouteFallback" placeholder="z-ai/glm-4.6v" /></label>
+      <label><span data-i18n="optCreditCap">Monthly managed budget (HUF)</span><input type="number" id="optCreditCap" placeholder="1500" /></label>
+      <label><span data-i18n="optMaxIter">Max agent steps per run</span><input type="number" id="optMaxIter" placeholder="80" /></label>
     </section>
 
     <section class="card" id="mcpCard">
-      <h2>🔌 MCP szerverek (kísérleti — V5-előkészítés)</h2>
-      <p class="hint">Lokális MCP szerverek (HTTP / JSON-RPC). Soronként: <code>név|http://localhost:PORT/útvonal</code>. Az agent a beépített eszközök MELLÉ megkapja az itteni MCP-eszközöket. (SSE-only szerverek egyelőre korlátosan; teszt szükséges.)</p>
+      <h2 data-i18n="optMcpHeader">🔌 MCP servers (experimental)</h2>
+      <p class="hint" data-i18n-html="optMcpIntro">Lokális MCP szerverek (HTTP / JSON-RPC). Soronként: <code>név|http://localhost:PORT/útvonal</code>. Az agent a beépített eszközök MELLÉ megkapja az itteni MCP-eszközöket. (SSE-only szerverek egyelőre korlátosan; teszt szükséges.)</p>
       <textarea id="mcpServers" rows="3" placeholder="marketing-os|http://localhost:8000/mcp"></textarea>
     </section>
 
     <section class="card" id="freeModelsCard">
       <h2 data-i18n="optFreeHeader">🆓 Ingyenes tierrel induló providerek (BYOK)</h2>
       <p class="hint" data-i18n="optFreeIntro">Ezek a providerek ingyenes tierrel indulnak (rate-limittel). Tesztelésre, hobbihoz és az agenthez is jók.</p>
-      <p class="hint" style="border-left:3px solid #e0a800;padding-left:8px;background:rgba(224,168,0,.08)">
+      <p class="hint" data-i18n-html="optFreeWarn" style="border-left:3px solid #e0a800;padding-left:8px;background:rgba(224,168,0,.08)">
         ⚠️ <strong>Az „ingyenes" NEM garantált, és Mila nem tudja a kulcsodból megállapítani.</strong>
         Pl. a <strong>Google AI Studio</strong>: amint <strong>bekapcsolod a billinget</strong> a fiókodon, megszűnik az „ingyenes tier" — onnantól tokenenként fizetsz.
         Hogy nálad tényleg ingyen van-e, a TE fiókod/csomagod dönti el, nem a modell neve — <strong>mindig nézd meg a provider saját használat/számlázás felületét.</strong>
         A garantáltan költségmentes és privát út: <strong>helyi modell</strong> (LM Studio / Ollama) a fenti Custom endpointon — a gépeden fut, soha nincs token-költség.
       </p>
       <ul class="free-providers">
-        <li><strong>Groq</strong> – gyors, agent módban is; nagyvonalú napi limit. <a href="https://console.groq.com/keys" target="_blank">Kulcs</a></li>
-        <li><strong>Google Gemini</strong> – Studio-kulcs ingyenes tierrel <em>(CSAK amíg nincs billing a fiókon!)</em>. <a href="https://aistudio.google.com/apikey" target="_blank">Kulcs</a></li>
-        <li><strong>OpenRouter</strong> – ingyenes modellek (`...:free` suffix), pl. <code>meta-llama/llama-3.3-70b-instruct:free</code>. <a href="https://openrouter.ai/keys" target="_blank">Kulcs</a></li>
+        <li data-i18n-html="optFreeGroq"><strong>Groq</strong> – gyors, agent módban is; nagyvonalú napi limit. <a href="https://console.groq.com/keys" target="_blank">Kulcs</a></li>
+        <li data-i18n-html="optFreeGemini"><strong>Google Gemini</strong> – Studio-kulcs ingyenes tierrel <em>(CSAK amíg nincs billing a fiókon!)</em>. <a href="https://aistudio.google.com/apikey" target="_blank">Kulcs</a></li>
+        <li data-i18n-html="optFreeOpenRouter"><strong>OpenRouter</strong>: <code>:free</code>, <code>openrouter/free</code>. <a href="https://openrouter.ai/keys" target="_blank">Key</a></li>
       </ul>
     </section>
 
@@ -73,7 +73,7 @@
       <h2 data-i18n="optKeysHeader">API keys</h2>
       <label><span data-i18n="optKeyAnthropic">Anthropic API key (required for Agent mode)</span>
         <input type="password" id="key-anthropic" placeholder="sk-ant-..." autocomplete="off" />
-        <small>Beszerzés: <a href="https://console.anthropic.com/" target="_blank">console.anthropic.com</a></small></label>
+        <small><span data-i18n="optGetKeyAt">Get one at:</span> <a href="https://console.anthropic.com/" target="_blank">console.anthropic.com</a></small></label>
 
       <label><span data-i18n="optKeyOpenAI">OpenAI API key</span>
         <input type="password" id="key-openai" placeholder="sk-..." autocomplete="off" />
@@ -85,15 +85,15 @@
 
       <label><span data-i18n="optKeyGroq">Groq API key</span>
         <input type="password" id="key-groq" placeholder="gsk_..." autocomplete="off" />
-        <small><a href="https://console.groq.com/keys" target="_blank">console.groq.com/keys</a> – Agent: qwen/qwen3.8-27b (vision+tool) vagy openai/gpt-oss-120b (text)</small></label>
+        <small><a href="https://console.groq.com/keys" target="_blank">console.groq.com/keys</a> · <span data-i18n="optHintGroq">Agent: qwen/qwen3.8-27b (vision+tool) or openai/gpt-oss-120b (text)</span></small></label>
 
       <label><span data-i18n="optKeyXai">xAI Grok API key</span>
         <input type="password" id="key-xai" placeholder="xai-..." autocomplete="off" />
-        <small><a href="https://console.x.ai/" target="_blank">console.x.ai</a> – Agent: grok-4.3 (olcsó, vision+tool) vagy grok-4.7</small></label>
+        <small><a href="https://console.x.ai/" target="_blank">console.x.ai</a> · <span data-i18n="optHintXai">Agent: grok-4.3 (cheap, vision+tool) or grok-4.7</span></small></label>
 
       <label><span data-i18n="optKeyDeepseek">DeepSeek API key</span>
         <input type="password" id="key-deepseek" placeholder="sk-..." autocomplete="off" />
-        <small><a href="https://platform.deepseek.com/api_keys" target="_blank">platform.deepseek.com/api_keys</a> – Agent: deepseek-flash (vision+tool) vagy deepseek-v4-pro (text)</small></label>
+        <small><a href="https://platform.deepseek.com/api_keys" target="_blank">platform.deepseek.com/api_keys</a> · <span data-i18n="optHintDeepseek">Agent: deepseek-flash (vision+tool) or deepseek-v4-pro (text)</span></small></label>
 
       <label><span data-i18n="optKeyOpenRouter">OpenRouter API key</span>
         <input type="password" id="key-openrouter" placeholder="sk-or-..." autocomplete="off" />
@@ -102,14 +102,14 @@
 
     <section class="card">
       <h2 data-i18n="optKeyCustom">Custom (OpenAI-compatible) endpoint</h2>
-      <p class="hint">Bármilyen OpenAI-kompatibilis endpoint: helyi modell (LM Studio <code>http://localhost:1234/v1</code>, Ollama <code>http://localhost:11434/v1</code>), gateway vagy előfizetés-proxy. A base URL lehet <code>.../v1</code> vagy teljes <code>.../v1/chat/completions</code> — mindkettő jó.</p>
+      <p class="hint" data-i18n-html="optCustomIntro">Bármilyen OpenAI-kompatibilis endpoint: helyi modell (LM Studio <code>http://localhost:1234/v1</code>, Ollama <code>http://localhost:11434/v1</code>), gateway vagy előfizetés-proxy. A base URL lehet <code>.../v1</code> vagy teljes <code>.../v1/chat/completions</code> — mindkettő jó.</p>
       <label><span data-i18n="optEndpointUrl">Endpoint base URL</span>
         <input type="text" id="customEndpoint" placeholder="http://localhost:1234/v1" /></label>
       <label><span data-i18n="optKeyOptional">API key (optional)</span>
         <input type="password" id="key-custom" data-i18n-ph="optKeyOptional" placeholder="optional" autocomplete="off" /></label>
-      <label><span>Egyéni fejlécek (opcionális, JSON)</span>
+      <label><span data-i18n="optCustomHeaders">Custom headers (optional, JSON)</span>
         <textarea id="customHeaders" rows="2" placeholder='{"x-api-key": "..."}'></textarea></label>
-      <p class="hint">Ha a gateway/proxy egyedi autentikációt vár (pl. <code>x-api-key</code> vagy más fejléc), ide írd JSON-ként. Felülírja az alap <code>Authorization: Bearer</code>-t.</p>
+      <p class="hint" data-i18n-html="optCustomHeadersHint">Ha a gateway/proxy egyedi autentikációt vár (pl. <code>x-api-key</code> vagy más fejléc), ide írd JSON-ként. Felülírja az alap <code>Authorization: Bearer</code>-t.</p>
     </section>
 
     <section class="card">
@@ -144,7 +144,7 @@
         <button class="btn-fetch" data-provider="openrouter" data-i18n="optBtnFetch">Fetch</button>
       </div>
       <div class="model-list-row">
-        <label><span>Saját</span><textarea id="models-custom" rows="3" placeholder="llama-3.1-8b-instant"></textarea></label>
+        <label><span data-i18n="optModelsCustom">Custom</span><textarea id="models-custom" rows="3" placeholder="llama-3.1-8b-instant"></textarea></label>
         <button class="btn-fetch" data-provider="custom" data-i18n="optBtnFetch">Fetch</button>
       </div>
       <div id="fetchStatus" class="fetch-status"></div>
@@ -179,7 +179,7 @@
         <label><span data-i18n="optSkillOpening">Opening thought (required)</span>
           <textarea id="skillOpeningThought" rows="3" data-i18n-ph="phSkillOpening" placeholder="The first thing the agent should keep in mind on this page…"></textarea></label>
         <label><span data-i18n="optSkillContent">Content (markdown)</span>
-          <textarea id="skillContent" rows="14" data-i18n-ph="phSkillContent" placeholder="## Generalplaceholder="## Általános&#10;- Bal menüben..."#10;- In the left menu…"></textarea></label>
+          <textarea id="skillContent" rows="14" data-i18n-ph="phSkillContent" placeholder="## General&#10;- In the left menu…"></textarea></label>
         <div class="skill-editor-actions">
           <button id="saveSkillBtn" class="btn-primary" data-i18n="optBtnSave">Save</button>
           <button id="cancelSkillBtn" class="btn-secondary" data-i18n="optBtnCancel">Cancel</button>
@@ -221,7 +221,7 @@
       <span id="saveStatus"></span>
     </div>
     <footer class="app-credit">
-      <span>Mila · készítette <strong>Molnár Barna</strong></span>
+      <span data-i18n-html="optCredit">Mila · made by <strong>Molnár Barna</strong></span>
       <a href="https://www.linkedin.com/in/barna-moln%C3%A1r-01b7b41b0/" target="_blank" rel="noopener">LinkedIn</a>
     </footer>
   </div>

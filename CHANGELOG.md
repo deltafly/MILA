@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.21.0 — Beállítások oldal angolul is
+- **🟢 Az options oldal teljesen kétnyelvű:** eddig angol böngészőben is magyarul jelent meg a domain-szabály, a Használat, a Motor, az MCP, az ingyenes providerek blokkja, a kulcsok alatti tippek, az egyéni endpoint súgója és a JS-ből írt összes állapotüzenet (modell-lekérés, skill import/export, mentés/visszatöltés, futási log). 80 új kulcs került az en/hu messages.json-ba. A súgószövegekben lévő linkek és kódrészletek a csomagban szállított `data-i18n-html` kulcsokon át jönnek.
+- **🔴 Skill-szerkesztő mindig látszott:** az options.css-ből hiányzott a `.hidden` szabály, ezért az „Új skill” űrlap és a Törlés gomb betöltéskor is kint volt.
+- Javítva egy elrontott placeholder a skill-tartalom mezőn, és az oldal címe „MultiChat Agent” helyett „Mila”.
+
 ## 4.20.0 — widget_set + Chrome Web Store-build
 - **🟢 `widget_set` eszköz (csomagolt widget-műveletek):** a makacs admin-widgetek beállítása a lap saját API-jával, tetszőleges kód nélkül. Műveletek: `ckeditor` (4 és 5), `tinymce`, `select` / `chosen` / `select2` (opció értéke VAGY látható szövege, többes választás is), `input` (rejtett, számított és React-vezérelt mező natív setterrel + input/change), `checkbox`, `read` (ellenőrzés). Minden frame-ben keres. Rossz opciónál felsorolja az elérhetőket. A rutinok rögzítik és `{{var}}`-ral visszajátsszák. Valódi könyvtárakon tesztelve (CKEditor 4.22 és 5, TinyMCE 6, Chosen 1.8, Select2 4.1): minden eset átment, a change esemény egyszer fut le.
 - **🟢 Két build (`tools/build.py`):** a `mila-store` zipből a `@dev-only` blokkok (a szabad `run_js`) kikerülnek, mert az MV3-szabály tiltja a modell által írt kód futtatását. A build leáll, ha `eval` / `new Function` / `RUN_JS` marad a saját kódban, és szintaxist ellenőriz. A `mila-dev` zip (és a repó) változatlanul tartalmazza a `run_js`-t, a promptban végső eszközként. Áruházi buildben az ismeretlen rutinlépés jelzést ad, nem csendben ugorja át.

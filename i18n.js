@@ -31,6 +31,14 @@ function applyI18n(root) {
     if (msg && msg !== key) el.setAttribute("placeholder", msg);
   });
 
+  // HTML-tartalom: <el data-i18n-html="kulcs"> — CSAK a csomagban szállított, saját szövegekhez
+  // (linkek, <code>, <strong> a súgószövegekben). Felhasználói/távoli adat SOHA nem kerülhet ide.
+  scope.querySelectorAll("[data-i18n-html]").forEach((el) => {
+    const key = el.getAttribute("data-i18n-html");
+    const msg = t(key);
+    if (msg && msg !== key) el.innerHTML = msg;
+  });
+
   // Title + aria-label: <button data-i18n-title="kulcs">
   scope.querySelectorAll("[data-i18n-title]").forEach((el) => {
     const key = el.getAttribute("data-i18n-title");

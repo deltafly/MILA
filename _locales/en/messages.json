@@ -90,10 +90,10 @@
     "message": "API keys, model lists, skills, system prompt. Everything is stored locally (chrome.storage.local)."
   },
   "optFreeHeader": {
-    "message": "🆓 Free models (BYOK)"
+    "message": "🆓 Providers with a free tier (BYOK)"
   },
   "optFreeIntro": {
-    "message": "These providers offer free API access (with rate limits). Ideal for testing, hobby use, and the agent."
+    "message": "These providers start with a free tier (rate-limited). Good for testing, hobby use and the agent."
   },
   "optKeysHeader": {
     "message": "API keys"
@@ -261,7 +261,7 @@
     "message": "E.g. Managing the WP admin"
   },
   "phSkillContent": {
-    "message": "## General&#10;- In the left menu…"
+    "message": "## General\n- In the left menu…"
   },
   "phSkillName": {
     "message": "E.g. WordPress Admin"
@@ -292,5 +292,316 @@
   },
   "missingKey": {
     "message": "⚠ API key missing (⚙)"
+  },
+  "optDomainHeader": {
+    "message": "🛡️ Agent site rule"
+  },
+  "optDomainIntro": {
+    "message": "Limit which sites the agent may act on (safety / governance). One pattern per line; a URL matches if it contains it."
+  },
+  "optDomainMode": {
+    "message": "Mode"
+  },
+  "optDomainOff": {
+    "message": "Off (runs anywhere)"
+  },
+  "optDomainAllow": {
+    "message": "Only allowed sites (allowlist)"
+  },
+  "optDomainDeny": {
+    "message": "Everywhere except blocked sites (denylist)"
+  },
+  "optDomainList": {
+    "message": "List (one pattern per line)"
+  },
+  "phDomainList": {
+    "message": "e.g. myshop.example.com\nadmin.example.org"
+  },
+  "optWriteGateWords": {
+    "message": "Extra write-gate words (comma-separated): Mila asks for approval before clicking something with this text"
+  },
+  "phWriteGateWords": {
+    "message": "e.g. archive, revoke, close"
+  },
+  "optUsageHeader": {
+    "message": "📊 Usage"
+  },
+  "optUsageIntro": {
+    "message": "Monthly managed budget and average tokens per run (local data, chrome.storage)."
+  },
+  "optEngineHeader": {
+    "message": "⚙️ Engine / optimization (advanced)"
+  },
+  "optEngineIntro": {
+    "message": "Token-saving switches and the managed OpenRouter route. (The safe ones are on by default.)"
+  },
+  "optDomFirst": {
+    "message": "DOM-first (screenshot only when really needed)"
+  },
+  "optAutoWait": {
+    "message": "Auto-wait (wait for the page to settle)"
+  },
+  "optPrune": {
+    "message": "Prune old screenshots from the context"
+  },
+  "optCap": {
+    "message": "Resolution cap (768 px) + JPEG"
+  },
+  "optAssumeVision": {
+    "message": "Send images to every model (assumeVision; off is recommended)"
+  },
+  "optRouteEnabled": {
+    "message": "Managed OpenRouter route (cheap primary → GUI-heavy fallback)"
+  },
+  "optRoutePrimary": {
+    "message": "Primary model ID"
+  },
+  "optRouteFallback": {
+    "message": "Fallback model ID (GUI-heavy)"
+  },
+  "optCreditCap": {
+    "message": "Monthly managed budget (HUF)"
+  },
+  "optMaxIter": {
+    "message": "Max agent steps per run"
+  },
+  "optMcpHeader": {
+    "message": "🔌 MCP servers (experimental)"
+  },
+  "optMcpIntro": {
+    "message": "Local MCP servers (HTTP / JSON-RPC). One per line: <code>name|http://localhost:PORT/path</code>. The agent gets these MCP tools next to its built-in tools. (SSE-only servers have limited support for now; test first.)"
+  },
+  "optFreeWarn": {
+    "message": "⚠️ <strong>\"Free\" is not guaranteed, and Mila cannot tell from your key.</strong> Example: on <strong>Google AI Studio</strong>, once you <strong>enable billing</strong> on the account, the free tier ends and you pay per token. Whether it is free for you depends on your account and plan, not on the model name, so <strong>always check the provider's own usage/billing page.</strong> The guaranteed free and private option is a <strong>local model</strong> (LM Studio / Ollama) on the Custom endpoint below: it runs on your machine and never costs tokens."
+  },
+  "optFreeGroq": {
+    "message": "<strong>Groq</strong>: fast, works in agent mode, generous daily limit. <a href=\"https://console.groq.com/keys\" target=\"_blank\">Key</a>"
+  },
+  "optFreeGemini": {
+    "message": "<strong>Google Gemini</strong>: AI Studio key with a free tier <em>(ONLY while the account has no billing!)</em>. <a href=\"https://aistudio.google.com/apikey\" target=\"_blank\">Key</a>"
+  },
+  "optFreeOpenRouter": {
+    "message": "<strong>OpenRouter</strong>: free models (<code>:free</code> suffix) and the <code>openrouter/free</code> router, which picks a free model that fits the request (images, tools). <a href=\"https://openrouter.ai/keys\" target=\"_blank\">Key</a>"
+  },
+  "optGetKeyAt": {
+    "message": "Get one at:"
+  },
+  "optHintGroq": {
+    "message": "Agent: qwen/qwen3.8-27b (vision+tool) or openai/gpt-oss-120b (text)"
+  },
+  "optHintXai": {
+    "message": "Agent: grok-4.3 (cheap, vision+tool) or grok-4.7"
+  },
+  "optHintDeepseek": {
+    "message": "Agent: deepseek-flash (vision+tool) or deepseek-v4-pro (text)"
+  },
+  "optCustomIntro": {
+    "message": "Any OpenAI-compatible endpoint: a local model (LM Studio <code>http://localhost:1234/v1</code>, Ollama <code>http://localhost:11434/v1</code>), a gateway or a subscription proxy. The base URL can be <code>.../v1</code> or the full <code>.../v1/chat/completions</code>; both work."
+  },
+  "optCustomHeaders": {
+    "message": "Custom headers (optional, JSON)"
+  },
+  "optCustomHeadersHint": {
+    "message": "If the gateway or proxy expects its own authentication (e.g. <code>x-api-key</code> or another header), enter it here as JSON. It replaces the default <code>Authorization: Bearer</code>."
+  },
+  "optModelsCustom": {
+    "message": "Custom"
+  },
+  "optCredit": {
+    "message": "Mila · made by <strong>Molnár Barna</strong>"
+  },
+  "msgBadHeadersJson": {
+    "message": "The Custom headers field is not a valid JSON object (e.g. {\"x-api-key\": \"...\"}). Fix it or clear it. Nothing was saved."
+  },
+  "skillBuiltinBadge": {
+    "message": "built-in"
+  },
+  "skillView": {
+    "message": "View"
+  },
+  "skillEdit": {
+    "message": "Edit"
+  },
+  "skillBuiltinTitle": {
+    "message": "Built-in skill (read-only)"
+  },
+  "skillEditTitle": {
+    "message": "Edit skill"
+  },
+  "skillNewTitle": {
+    "message": "New skill"
+  },
+  "msgSkillNameMatch": {
+    "message": "Name and match are required."
+  },
+  "msgSkillOpening": {
+    "message": "The opening thought is required: the agent reads it first. Describe in a sentence or two what it should keep in mind on this site."
+  },
+  "logResult": {
+    "message": "Result:"
+  },
+  "usageMonth": {
+    "message": "Monthly managed budget ($p1$): <strong>$p2$ Ft</strong> · $p3$ in / $p4$ out tokens",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      },
+      "p2": {
+        "content": "$2"
+      },
+      "p3": {
+        "content": "$3"
+      },
+      "p4": {
+        "content": "$4"
+      }
+    }
+  },
+  "usageRuns": {
+    "message": "Runs (last $p1$): average <strong>$p2$</strong> in / <strong>$p3$</strong> out tokens per run",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      },
+      "p2": {
+        "content": "$2"
+      },
+      "p3": {
+        "content": "$3"
+      }
+    }
+  },
+  "backupSaved": {
+    "message": "✓ Backup downloaded. Keep it somewhere safe (it contains API keys)."
+  },
+  "backupError": {
+    "message": "❌ Backup error: "
+  },
+  "restoreSettings": {
+    "message": "settings restored"
+  },
+  "restoreSkills": {
+    "message": "$p1$ new skill(s)",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "restoreChats": {
+    "message": "$p1$ conversation(s)",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "restoreDone": {
+    "message": "✓ Done: $p1$. The page will reload.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "restoreError": {
+    "message": "❌ Restore error: "
+  },
+  "skillExported": {
+    "message": "✓ Skill exported: "
+  },
+  "skillNoneToExport": {
+    "message": "You have no skills of your own to export. (Built-in skills can be exported one by one.)"
+  },
+  "skillsExported": {
+    "message": "✓ $p1$ skill(s) exported into one .md pack.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "fileReadError": {
+    "message": "File read error"
+  },
+  "skillNoneFound": {
+    "message": "❌ No valid skill found in the file(s) (missing --- frontmatter / name)."
+  },
+  "skillsImported": {
+    "message": "✓ $p1$ skill(s) imported ($p2$ found in the file(s)).",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      },
+      "p2": {
+        "content": "$2"
+      }
+    }
+  },
+  "fetchNoKey": {
+    "message": "⚠ $p1$ API key is missing.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "fetchLoading": {
+    "message": "🔄 Fetching $p1$ models...",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "fetchNone": {
+    "message": "❌ No models came back from $p1$.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "fetchLoaded": {
+    "message": "✓ $p1$: $p2$ agent-capable models loaded",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      },
+      "p2": {
+        "content": "$2"
+      }
+    }
+  },
+  "fetchFiltered": {
+    "message": " ($p1$ non-agent/duplicate models filtered out)",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "fetchSaveHint": {
+    "message": ". Save with the \"Save\" button below."
+  },
+  "builtinReliabilityName": {
+    "message": "Reliability principles (universal)"
+  },
+  "builtinReliabilityDesc": {
+    "message": "Active on every site. Keeps the agent from getting stuck or reasoning from a stale page state."
+  },
+  "logsEmpty": {
+    "message": "No agent runs logged yet."
+  },
+  "logError": {
+    "message": "Error:"
+  },
+  "logSteps": {
+    "message": "$p1$ steps",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
   }
 }

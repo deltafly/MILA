@@ -280,3 +280,6 @@ code { background: var(--bg-elev-2); padding: 1px 5px; border-radius: 4px;
 /* v4.5 — skill actions (export/edit gombok egy sorban) */
 .skill-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
 .skill-export-btn { font-size: 12px; padding: 4px 8px; }
+
+/* Rejtett elemek (skill-szerkesztő, Törlés gomb) — eddig hiányzott, ezért mindig látszottak. */
+.hidden { display: none !important; }

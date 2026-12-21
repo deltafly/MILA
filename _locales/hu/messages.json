@@ -90,10 +90,10 @@
     "message": "API kulcsok, modellisták, skillek, system prompt. Minden helyben tárolódik (chrome.storage.local)."
   },
   "optFreeHeader": {
-    "message": "🆓 Ingyenes modellek (BYOK)"
+    "message": "🆓 Ingyenes tierrel induló providerek (BYOK)"
   },
   "optFreeIntro": {
-    "message": "Ezek a szolgáltatók ingyenes API-hozzáférést adnak (rate limit mellett). Ideális tesztelésre, hobbi használatra, agentre."
+    "message": "Ezek a providerek ingyenes tierrel indulnak (rate-limittel). Tesztelésre, hobbihoz és az agenthez is jók."
   },
   "optKeysHeader": {
     "message": "API kulcsok"
@@ -261,7 +261,7 @@
     "message": "Pl. WP admin felület kezelése"
   },
   "phSkillContent": {
-    "message": "## Általános&#10;- Bal menüben…"
+    "message": "## Általános\n- A bal menüben…"
   },
   "phSkillName": {
     "message": "Pl. WordPress Admin"
@@ -292,5 +292,316 @@
   },
   "missingKey": {
     "message": "⚠ Hiányzik az API kulcs (⚙)"
+  },
+  "optDomainHeader": {
+    "message": "🛡️ Agent domain-szabály"
+  },
+  "optDomainIntro": {
+    "message": "Korlátozhatod, mely oldalakon cselekedhet az agent (biztonság/governance). Soronként egy minta — az URL ezt tartalmazza."
+  },
+  "optDomainMode": {
+    "message": "Mód"
+  },
+  "optDomainOff": {
+    "message": "Kikapcsolva (bárhol futhat)"
+  },
+  "optDomainAllow": {
+    "message": "Csak engedélyezett (allowlist)"
+  },
+  "optDomainDeny": {
+    "message": "Tiltottak kivételével (denylist)"
+  },
+  "optDomainList": {
+    "message": "Lista (soronként egy minta)"
+  },
+  "phDomainList": {
+    "message": "pl. myshoprenter.hu\nadmin.unas.hu"
+  },
+  "optWriteGateWords": {
+    "message": "Write-gate extra szavak (vesszővel) — jóváhagyást kér az ilyen szövegű kattintásnál"
+  },
+  "phWriteGateWords": {
+    "message": "pl. archiválás, visszavonás, lezárás"
+  },
+  "optUsageHeader": {
+    "message": "📊 Használat"
+  },
+  "optUsageIntro": {
+    "message": "A managed havi keret és a futások token-átlaga (lokális adat, chrome.storage)."
+  },
+  "optEngineHeader": {
+    "message": "⚙️ Motor / optimalizálás (haladó)"
+  },
+  "optEngineIntro": {
+    "message": "Token-takarékossági kapcsolók és a managed OpenRouter-route. (Alapból bekapcsolva, ami biztonságos.)"
+  },
+  "optDomFirst": {
+    "message": "DOM-first (kép csak ha tényleg kell)"
+  },
+  "optAutoWait": {
+    "message": "Auto-wait (DOM-csendesedés megvárása)"
+  },
+  "optPrune": {
+    "message": "Régi screenshotok nyírása a kontextusból"
+  },
+  "optCap": {
+    "message": "Felbontás-cap (768px) + JPEG"
+  },
+  "optAssumeVision": {
+    "message": "Minden modellnek küldjön képet (assumeVision — kikapcsolva ajánlott)"
+  },
+  "optRouteEnabled": {
+    "message": "Managed OpenRouter-route (olcsó alap → GUI-nehéz fallback)"
+  },
+  "optRoutePrimary": {
+    "message": "Primary modell-ID"
+  },
+  "optRouteFallback": {
+    "message": "Fallback modell-ID (GUI-nehéz)"
+  },
+  "optCreditCap": {
+    "message": "Havi managed keret (Ft)"
+  },
+  "optMaxIter": {
+    "message": "Max agent lépés / futás"
+  },
+  "optMcpHeader": {
+    "message": "🔌 MCP szerverek (kísérleti — V5-előkészítés)"
+  },
+  "optMcpIntro": {
+    "message": "Lokális MCP szerverek (HTTP / JSON-RPC). Soronként: <code>név|http://localhost:PORT/útvonal</code>. Az agent a beépített eszközök MELLÉ megkapja az itteni MCP-eszközöket. (SSE-only szerverek egyelőre korlátosan; teszt szükséges.)"
+  },
+  "optFreeWarn": {
+    "message": "⚠️ <strong>Az „ingyenes\" NEM garantált, és Mila nem tudja a kulcsodból megállapítani.</strong> Pl. a <strong>Google AI Studio</strong>: amint <strong>bekapcsolod a billinget</strong> a fiókodon, megszűnik az „ingyenes tier\" — onnantól tokenenként fizetsz. Hogy nálad tényleg ingyen van-e, a TE fiókod/csomagod dönti el, nem a modell neve — <strong>mindig nézd meg a provider saját használat/számlázás felületét.</strong> A garantáltan költségmentes és privát út: <strong>helyi modell</strong> (LM Studio / Ollama) a lenti Custom endpointon — a gépeden fut, soha nincs token-költség."
+  },
+  "optFreeGroq": {
+    "message": "<strong>Groq</strong> – gyors, agent módban is; nagyvonalú napi limit. <a href=\"https://console.groq.com/keys\" target=\"_blank\">Kulcs</a>"
+  },
+  "optFreeGemini": {
+    "message": "<strong>Google Gemini</strong> – Studio-kulcs ingyenes tierrel <em>(CSAK amíg nincs billing a fiókon!)</em>. <a href=\"https://aistudio.google.com/apikey\" target=\"_blank\">Kulcs</a>"
+  },
+  "optFreeOpenRouter": {
+    "message": "<strong>OpenRouter</strong> – ingyenes modellek (<code>:free</code> utótag) és az <code>openrouter/free</code> router, amely a kéréshez illő (kép, eszköz) ingyenes modellt választ. <a href=\"https://openrouter.ai/keys\" target=\"_blank\">Kulcs</a>"
+  },
+  "optGetKeyAt": {
+    "message": "Beszerzés:"
+  },
+  "optHintGroq": {
+    "message": "Agent: qwen/qwen3.8-27b (vision+tool) vagy openai/gpt-oss-120b (text)"
+  },
+  "optHintXai": {
+    "message": "Agent: grok-4.3 (olcsó, vision+tool) vagy grok-4.7"
+  },
+  "optHintDeepseek": {
+    "message": "Agent: deepseek-flash (vision+tool) vagy deepseek-v4-pro (text)"
+  },
+  "optCustomIntro": {
+    "message": "Bármilyen OpenAI-kompatibilis endpoint: helyi modell (LM Studio <code>http://localhost:1234/v1</code>, Ollama <code>http://localhost:11434/v1</code>), gateway vagy előfizetés-proxy. A base URL lehet <code>.../v1</code> vagy teljes <code>.../v1/chat/completions</code> — mindkettő jó."
+  },
+  "optCustomHeaders": {
+    "message": "Egyéni fejlécek (opcionális, JSON)"
+  },
+  "optCustomHeadersHint": {
+    "message": "Ha a gateway/proxy egyedi autentikációt vár (pl. <code>x-api-key</code> vagy más fejléc), ide írd JSON-ként. Felülírja az alap <code>Authorization: Bearer</code>-t."
+  },
+  "optModelsCustom": {
+    "message": "Saját"
+  },
+  "optCredit": {
+    "message": "Mila · készítette <strong>Molnár Barna</strong>"
+  },
+  "msgBadHeadersJson": {
+    "message": "Az Egyéni fejlécek mező nem érvényes JSON-objektum (pl. {\"x-api-key\": \"...\"}). Javítsd, vagy ürítsd ki. A mentés nem történt meg."
+  },
+  "skillBuiltinBadge": {
+    "message": "beépített"
+  },
+  "skillView": {
+    "message": "Megnéz"
+  },
+  "skillEdit": {
+    "message": "Szerkeszt"
+  },
+  "skillBuiltinTitle": {
+    "message": "Beépített skill (csak olvasható)"
+  },
+  "skillEditTitle": {
+    "message": "Skill szerkesztése"
+  },
+  "skillNewTitle": {
+    "message": "Új skill"
+  },
+  "msgSkillNameMatch": {
+    "message": "Név és match kötelező."
+  },
+  "msgSkillOpening": {
+    "message": "A nyitó gondolat kötelező — ezt olvassa elöl az agent. Írd le egy-két mondatban, mit tartson észben ezen az oldalon."
+  },
+  "logResult": {
+    "message": "Eredmény:"
+  },
+  "usageMonth": {
+    "message": "Havi managed keret ($p1$): <strong>$p2$ Ft</strong> · $p3$ in / $p4$ out token",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      },
+      "p2": {
+        "content": "$2"
+      },
+      "p3": {
+        "content": "$3"
+      },
+      "p4": {
+        "content": "$4"
+      }
+    }
+  },
+  "usageRuns": {
+    "message": "Futások (utolsó $p1$): átlag <strong>$p2$</strong> in / <strong>$p3$</strong> out token/futás",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      },
+      "p2": {
+        "content": "$2"
+      },
+      "p3": {
+        "content": "$3"
+      }
+    }
+  },
+  "backupSaved": {
+    "message": "✓ Mentés letöltve. Tartsd biztonságos helyen (API-kulcsokat tartalmaz)."
+  },
+  "backupError": {
+    "message": "❌ Mentés hiba: "
+  },
+  "restoreSettings": {
+    "message": "beállítások visszatöltve"
+  },
+  "restoreSkills": {
+    "message": "$p1$ új skill",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "restoreChats": {
+    "message": "$p1$ beszélgetés",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "restoreDone": {
+    "message": "✓ Kész: $p1$. Az oldal újratöltődik.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "restoreError": {
+    "message": "❌ Visszatöltés hiba: "
+  },
+  "skillExported": {
+    "message": "✓ Skill exportálva: "
+  },
+  "skillNoneToExport": {
+    "message": "Nincs saját skilled az exporthoz. (A beépített skillt egyenként exportálhatod.)"
+  },
+  "skillsExported": {
+    "message": "✓ $p1$ saját skill exportálva egy .md packbe.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "fileReadError": {
+    "message": "Fájl olvasási hiba"
+  },
+  "skillNoneFound": {
+    "message": "❌ Nem találtam érvényes skillt a fájl(ok)ban (hiányzó --- frontmatter / name)."
+  },
+  "skillsImported": {
+    "message": "✓ $p1$ skill importálva ($p2$ találat a fájl(ok)ban).",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      },
+      "p2": {
+        "content": "$2"
+      }
+    }
+  },
+  "fetchNoKey": {
+    "message": "⚠ Hiányzik a(z) $p1$ API kulcs.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "fetchLoading": {
+    "message": "🔄 $p1$ modellek lekérése...",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "fetchNone": {
+    "message": "❌ Nem érkezett vissza modell $p1$-tól.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "fetchLoaded": {
+    "message": "✓ $p1$: $p2$ agent-képes modell betöltve",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      },
+      "p2": {
+        "content": "$2"
+      }
+    }
+  },
+  "fetchFiltered": {
+    "message": " ($p1$ nem-agent/duplikált modell kiszűrve)",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "fetchSaveHint": {
+    "message": ". Mentsd el lent a \"Mentés\" gombbal."
+  },
+  "builtinReliabilityName": {
+    "message": "Megbízhatósági alapelvek (univerzális)"
+  },
+  "builtinReliabilityDesc": {
+    "message": "Minden oldalon aktív. Megakadályozza a beragadást és az elavult oldalállapotból való következtetést."
+  },
+  "logsEmpty": {
+    "message": "Még nincs agent futás logolva."
+  },
+  "logError": {
+    "message": "Hiba:"
+  },
+  "logSteps": {
+    "message": "$p1$ lépés",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
   }
 }

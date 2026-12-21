@@ -52,7 +52,7 @@ async function save() {
       const parsed = JSON.parse(customHeadersRaw);
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("nem objektum");
     } catch (e) {
-      alert("Az Egyéni fejlécek mező nem érvényes JSON-objektum (pl. {\"x-api-key\": \"...\"}). Javítsd, vagy ürítsd ki. A mentés nem történt meg.");
+      alert(t("msgBadHeadersJson"));
       return;
     }
   }
@@ -126,13 +126,13 @@ async function renderSkills() {
     item.className = "skill-item" + (sk.id.startsWith("builtin-") ? " builtin" : "");
     item.innerHTML = `
       <div class="skill-info">
-        <strong>${escapeHtmlOpt(sk.name)}</strong>
-        ${sk.id.startsWith("builtin-") ? '<span class="skill-badge">beépített</span>' : ""}
-        <div class="skill-meta">match: <code>${escapeHtmlOpt(sk.match)}</code> · ${escapeHtmlOpt(sk.description || "")}</div>
+        <strong>${escapeHtmlOpt(sk.id === "builtin-reliability" ? t("builtinReliabilityName") : sk.name)}</strong>
+        ${sk.id.startsWith("builtin-") ? '<span class="skill-badge">' + t("skillBuiltinBadge") + '</span>' : ""}
+        <div class="skill-meta">match: <code>${escapeHtmlOpt(sk.match)}</code> · ${escapeHtmlOpt(sk.id === "builtin-reliability" ? t("builtinReliabilityDesc") : (sk.description || ""))}</div>
       </div>
       <div class="skill-actions">
         <button class="skill-export-btn btn-secondary" data-id="${sk.id}" data-i18n="optSkillExportOne" title=".md export">Export .md</button>
-        <button class="skill-edit-btn" data-id="${sk.id}">${sk.id.startsWith("builtin-") ? "Megnéz" : "Szerkeszt"}</button>
+        <button class="skill-edit-btn" data-id="${sk.id}">${sk.id.startsWith("builtin-") ? t("skillView") : t("skillEdit")}</button>
       </div>
     `;
     item.querySelector(".skill-edit-btn").addEventListener("click", () => editSkill(sk));
@@ -144,7 +144,7 @@ async function renderSkills() {
 function editSkill(sk) {
   editingSkillId = sk.id;
   document.getElementById("skillEditor").classList.remove("hidden");
-  document.getElementById("skillEditorTitle").textContent = sk.id.startsWith("builtin-") ? "Beépített skill (csak olvasható)" : "Skill szerkesztése";
+  document.getElementById("skillEditorTitle").textContent = sk.id.startsWith("builtin-") ? t("skillBuiltinTitle") : t("skillEditTitle");
   document.getElementById("skillName").value = sk.name || "";
   document.getElementById("skillMatch").value = sk.match || "";
   document.getElementById("skillDescription").value = sk.description || "";
@@ -161,7 +161,7 @@ function editSkill(sk) {
 function newSkill() {
   editingSkillId = "new";
   document.getElementById("skillEditor").classList.remove("hidden");
-  document.getElementById("skillEditorTitle").textContent = "Új skill";
+  document.getElementById("skillEditorTitle").textContent = t("skillNewTitle");
   ["skillName", "skillMatch", "skillDescription", "skillOpeningThought", "skillContent"].forEach((id) => {
     document.getElementById(id).value = "";
     document.getElementById(id).readOnly = false;
@@ -177,11 +177,11 @@ async function saveSkillFromForm() {
   const openingThought = document.getElementById("skillOpeningThought").value.trim();
   const content = document.getElementById("skillContent").value;
   if (!name || !match) {
-    alert("Név és match kötelező.");
+    alert(t("msgSkillNameMatch"));
     return;
   }
   if (!openingThought) {
-    alert("A nyitó gondolat kötelező — ezt olvassa elöl az agent. Írd le egy-két mondatban, mit tartson észben ezen az oldalon.");
+    alert(t("msgSkillOpening"));
     return;
   }
   const skill = {
@@ -216,7 +216,7 @@ async function renderLogs() {
   const listEl = document.getElementById("logsList");
   listEl.innerHTML = "";
   if (!logs.length) {
-    listEl.innerHTML = '<div class="empty-logs">Még nincs agent futás logolva.</div>';
+    listEl.innerHTML = '<div class="empty-logs">' + t("logsEmpty") + '</div>';
     return;
   }
   for (const run of logs.slice(0, 20)) {
@@ -228,12 +228,12 @@ async function renderLogs() {
       <summary>
         <span class="log-status">${run.status === "error" ? "❌" : run.status === "done" ? "✓" : "⏳"}</span>
         <span class="log-task">${escapeHtmlOpt((run.task || "—").slice(0, 80))}</span>
-        <span class="log-meta">${escapeHtmlOpt(run.provider)} / ${escapeHtmlOpt(run.model)} · ${dur} · ${(run.steps || []).length} step</span>
+        <span class="log-meta">${escapeHtmlOpt(run.provider)} / ${escapeHtmlOpt(run.model)} · ${dur} · ${t("logSteps", [String((run.steps || []).length)])}</span>
       </summary>
       <div class="log-body">
         <div class="log-tab-info">📍 ${escapeHtmlOpt(run.tabUrl || "")}</div>
-        ${run.finalAnswer ? `<div class="log-final"><strong>Eredmény:</strong> ${escapeHtmlOpt(run.finalAnswer)}</div>` : ""}
-        ${run.error ? `<div class="log-err"><strong>Hiba:</strong> ${escapeHtmlOpt(run.error)}</div>` : ""}
+        ${run.finalAnswer ? `<div class="log-final"><strong>${t("logResult")}</strong> ${escapeHtmlOpt(run.finalAnswer)}</div>` : ""}
+        ${run.error ? `<div class="log-err"><strong>${t("logError")}</strong> ${escapeHtmlOpt(run.error)}</div>` : ""}
         <ol class="log-steps">
           ${(run.steps || []).map(s => `
             <li class="log-step log-step-${s.type}">
@@ -273,8 +273,8 @@ async function renderUsage() {
   const avgIn = rt.length ? Math.round(rt.reduce((s, x) => s + (x.in || 0), 0) / rt.length) : 0;
   const avgOut = rt.length ? Math.round(rt.reduce((s, x) => s + (x.out || 0), 0) / rt.length) : 0;
   el.innerHTML =
-    `<div>Havi managed keret (${escapeHtmlOpt(c.month || "—")}): <strong>${Math.round(c.spentFt || 0)} Ft</strong> · ${(c.tokensIn || 0)} in / ${(c.tokensOut || 0)} out token</div>` +
-    `<div>Futások (utolsó ${rt.length}): átlag <strong>${avgIn}</strong> in / <strong>${avgOut}</strong> out token/futás</div>`;
+    `<div>${t("usageMonth", [escapeHtmlOpt(c.month || "—"), String(Math.round(c.spentFt || 0)), String(c.tokensIn || 0), String(c.tokensOut || 0)])}</div>` +
+    `<div>${t("usageRuns", [String(rt.length), String(avgIn), String(avgOut)])}</div>`;
 }
 
 function gChk(id) { const e = document.getElementById(id); return !!(e && e.checked); }
@@ -315,9 +315,9 @@ async function doBackupExport() {
   try {
     const includeConversations = document.getElementById("backupInclChats").checked;
     await exportBackup({ includeConversations });
-    showBackupStatus("✓ Mentés letöltve. Tartsd biztonságos helyen (API-kulcsokat tartalmaz).", "ok");
+    showBackupStatus(t("backupSaved"), "ok");
   } catch (err) {
-    showBackupStatus("❌ Mentés hiba: " + err.message, "err");
+    showBackupStatus(t("backupError") + err.message, "err");
   }
 }
 
@@ -327,13 +327,13 @@ async function doBackupImport(file) {
     const restoreConversations = document.getElementById("backupInclChats").checked;
     const report = await importBackupFromFile(file, { restoreConversations });
     const parts = [];
-    if (report.settings) parts.push("beállítások visszatöltve");
-    parts.push(report.skillsAdded + " új skill");
-    if (report.conversations) parts.push(report.conversations + " beszélgetés");
-    showBackupStatus("✓ Kész: " + parts.join(", ") + ". Az oldal újratöltődik.", "ok");
+    if (report.settings) parts.push(t("restoreSettings"));
+    parts.push(t("restoreSkills", [String(report.skillsAdded)]));
+    if (report.conversations) parts.push(t("restoreChats", [String(report.conversations)]));
+    showBackupStatus(t("restoreDone", [parts.join(", ")]), "ok");
     setTimeout(() => location.reload(), 1200);
   } catch (err) {
-    showBackupStatus("❌ Visszatöltés hiba: " + err.message, "err");
+    showBackupStatus(t("restoreError") + err.message, "err");
   }
 }
 
@@ -376,7 +376,7 @@ function showSkillStatus(msg, kind) {
 function exportSingleSkill(sk) {
   try {
     downloadText(skillToMarkdown(sk), slugify(sk.name) + ".md");
-    showSkillStatus("✓ Skill exportálva: " + sk.name, "ok");
+    showSkillStatus(t("skillExported") + sk.name, "ok");
   } catch (err) {
     showSkillStatus("❌ Export hiba: " + err.message, "err");
   }
@@ -386,12 +386,12 @@ async function exportAllSkills() {
   try {
     const userSkills = await getUserSkills();
     if (!userSkills.length) {
-      showSkillStatus("Nincs saját skilled az exporthoz. (A beépített skillt egyenként exportálhatod.)", "err");
+      showSkillStatus(t("skillNoneToExport"), "err");
       return;
     }
     const stamp = new Date().toISOString().slice(0, 10);
     downloadText(skillsToMarkdownPack(userSkills), `multichat-skills-${stamp}.md`);
-    showSkillStatus(`✓ ${userSkills.length} saját skill exportálva egy .md packbe.`, "ok");
+    showSkillStatus(t("skillsExported", [String(userSkills.length)]), "ok");
   } catch (err) {
     showSkillStatus("❌ Export hiba: " + err.message, "err");
   }
@@ -401,7 +401,7 @@ function readFileText(file) {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(r.result);
-    r.onerror = () => reject(new Error("Fájl olvasási hiba"));
+    r.onerror = () => reject(new Error(t("fileReadError")));
     r.readAsText(file);
   });
 }
@@ -419,10 +419,10 @@ async function importSkillFiles(files) {
       }
     }
     if (total === 0) {
-      showSkillStatus("❌ Nem találtam érvényes skillt a fájl(ok)ban (hiányzó --- frontmatter / name).", "err");
+      showSkillStatus(t("skillNoneFound"), "err");
       return;
     }
-    showSkillStatus(`✓ ${added} skill importálva (${total} találat a fájl(ok)ban).`, "ok");
+    showSkillStatus(t("skillsImported", [String(added), String(total)]), "ok");
     await renderSkills();
   } catch (err) {
     showSkillStatus("❌ Import hiba: " + err.message, "err");
@@ -473,18 +473,18 @@ async function fetchModelList(provider) {
   const apiKey = (keyEl?.value || "").trim();
 
   if (!apiKey && provider !== "custom") {
-    statusEl.textContent = `⚠ Hiányzik a(z) ${provider} API kulcs.`;
+    statusEl.textContent = t("fetchNoKey", [provider]);
     statusEl.className = "fetch-status err";
     return;
   }
 
-  statusEl.textContent = `🔄 ${provider} modellek lekérése...`;
+  statusEl.textContent = t("fetchLoading", [provider]);
   statusEl.className = "fetch-status";
 
   try {
     const raw = await listModelsForProvider(provider, apiKey);
     if (!raw.length) {
-      statusEl.textContent = `❌ Nem érkezett vissza modell ${provider}-tól.`;
+      statusEl.textContent = t("fetchNone", [provider]);
       statusEl.className = "fetch-status err";
       return;
     }
@@ -500,9 +500,9 @@ async function fetchModelList(provider) {
     const textarea = document.getElementById("models-" + provider);
     textarea.value = models.join("\n");
     statusEl.textContent =
-      `✓ ${provider}: ${models.length} agent-képes modell betöltve` +
-      (removed > 0 ? ` (${removed} nem-agent/duplikált modell kiszűrve)` : "") +
-      `. Mentsd el lent a "Mentés" gombbal.`;
+      t("fetchLoaded", [provider, String(models.length)]) +
+      (removed > 0 ? t("fetchFiltered", [String(removed)]) : "") +
+      t("fetchSaveHint");
     statusEl.className = "fetch-status ok";
   } catch (err) {
     statusEl.textContent = `❌ ${provider} hiba: ${err.message}`;
