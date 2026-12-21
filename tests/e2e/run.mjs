@@ -136,6 +136,7 @@ try {
         await Promise.race([handleSend(), new Promise((_, x) => setTimeout(() => x(new Error("agent run timed out")), 60000))]);
       })()`);
     } catch (e) { runError = e.message; }
+    const i18nInfo = await panel.c.evaluate(`({ ui: chrome.i18n.getUILanguage(), loc: chrome.i18n.getMessage("@@ui_locale"), hu: isHuUI(), send: chrome.i18n.getMessage("btnSend"), nav: navigator.language })`).catch((e) => e.message);
     const chatText = await panel.c.evaluate(`document.getElementById("chat")?.innerText || ""`).catch(() => "");
     const checks = [];
     const expect = (ok, label) => checks.push({ ok: !!ok, label });
@@ -151,6 +152,7 @@ try {
     console.log(`${bad.length ? "FAIL" : "ok  "}  ${sc.name}  (${current.requests.length} model calls)`);
     for (const c of checks) if (!c.ok || process.env.VERBOSE) console.log(`      ${c.ok ? "✓" : "✗"} ${c.label}`);
     if (bad.length && chatText) console.log("      chat: " + chatText.replace(/\s+/g, " ").slice(-400));
+    if (bad.length) console.log("      i18n: " + JSON.stringify(i18nInfo));
     panel.c.close(); page.c.close();
     await fetch(`http://127.0.0.1:${port}/json/close/${panel.t.id}`).catch(() => {});
     await fetch(`http://127.0.0.1:${port}/json/close/${page.t.id}`).catch(() => {});
