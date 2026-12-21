@@ -102,7 +102,7 @@
     "message": "Kulcs"
   },
   "optKeyAnthropic": {
-    "message": "Anthropic API kulcs (Agent módhoz kötelező)"
+    "message": "Anthropic API kulcs (Claude)"
   },
   "optKeyOpenAI": {
     "message": "OpenAI API kulcs"
@@ -691,5 +691,55 @@
         "content": "$2"
       }
     }
+  },
+  "optTabProviders": {
+    "message": "🔑 Szolgáltatók és kulcsok"
+  },
+  "optTabAgent": {
+    "message": "🤖 Agent"
+  },
+  "optTabSkills": {
+    "message": "🧠 Skillek"
+  },
+  "optTabLogs": {
+    "message": "📊 Használat és napló"
+  },
+  "optTabData": {
+    "message": "💾 Mentés és adatok"
+  },
+  "optAgentBasicsHeader": {
+    "message": "Alapok"
+  },
+  "optFreeWhat": {
+    "message": "Mit jelent az „ingyenes”?"
+  },
+  "optAllSaved": {
+    "message": "Minden változás mentve"
+  },
+  "optUnsaved": {
+    "message": "● Mentetlen változások (Ctrl+S)"
+  },
+  "optKeySet": {
+    "message": "✓ beállítva"
+  },
+  "optFoldOff": {
+    "message": "nincs beállítva"
+  },
+  "optModelsOwn": {
+    "message": "$p1$ szolgáltatónál saját lista",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "optModelsBuiltin": {
+    "message": "beépített listák"
+  },
+  "optEngineDefault": {
+    "message": "alapbeállítás"
+  },
+  "optEngineChanged": {
+    "message": "módosítva"
   }
 }

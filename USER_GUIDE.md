@@ -200,20 +200,21 @@ Skills export and import as `.md` files, one by one or as a pack. The file start
 
 ## 8. Settings
 
-Open them with ⚙. The main parts:
+Open them with ⚙. The page has five tabs (the address remembers the tab, e.g. `options.html#skills`):
 
-- **API keys** per provider, and a custom OpenAI-compatible endpoint.
-- **Model lists:** **Fetch** loads the available models and filters out those that cannot work as agents (image generation, audio, embeddings and the like).
-- **Agent site rule** and the word list for irreversible actions.
-- **Usage:** the optional monthly budget and the average tokens per run.
-- **Engine / optimization:** token-saving switches (screenshot sizing and pruning, waiting for the page to settle) and an optional OpenRouter route (a cheap primary model with a stronger fallback when stuck).
-- **MCP servers** (experimental), see section 10.
-- **Extra system prompt:** your own instructions, added to every run.
-- **Skills**, the **run log** (JSON export for debugging) and **backup**.
+| Tab | What is on it |
+|---|---|
+| **🔑 Providers & keys** | API keys per provider (a ✓ shows which are set), providers with a free tier, and two folded parts: a custom OpenAI-compatible endpoint and the model lists (**Fetch** loads the available models and filters out those that cannot work as agents) |
+| **🤖 Agent** | Extra system prompt, max steps per run, monthly budget; the agent site rule and the word list for irreversible actions; MCP servers (experimental, see section 10); folded: engine / optimization (token-saving switches and an optional OpenRouter route) |
+| **🧠 Skills** | Skills and the skill folder (section 7) |
+| **📊 Usage & log** | Monthly usage, average tokens per run, the run log (JSON export for debugging) |
+| **💾 Backup & data** | Backup to and restore from file, deleting all chats |
+
+The bar at the bottom saves the first two tabs: it says when something is unsaved, and **Ctrl+S** saves too. If you try to close the page with unsaved changes, the browser asks first. Skills, the log and the backup save with their own buttons.
 
 ## 9. Backup
 
-**⚙ Settings → Backup:**
+**⚙ Settings → 💾 Backup & data:**
 
 - **Export to file:** a JSON file with your keys, model lists, system prompt and your skills; tick the box to include chats.
 - **Import from file:** restores the settings and adds the skills to the ones you have.

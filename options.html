@@ -10,220 +10,232 @@
     <h1 data-i18n="optTitle">Mila – Settings</h1>
     <p class="lead"><span data-i18n="optIntro">API keys, model lists, skills, system prompt. Everything is stored locally (chrome.storage.local).</span></p>
 
-    <section class="card" id="domainCard">
-      <h2 data-i18n="optDomainHeader">🛡️ Agent site rule</h2>
-      <p class="hint" data-i18n="optDomainIntro">Korlátozhatod, mely oldalakon cselekedhet az agent (biztonság/governance). Soronként egy minta — az URL ezt tartalmazza.</p>
-      <label><span data-i18n="optDomainMode">Mode</span>
-        <select id="domainMode">
-          <option value="off" data-i18n="optDomainOff">Kikapcsolva (bárhol futhat)</option>
-          <option value="allow" data-i18n="optDomainAllow">Csak engedélyezett (allowlist)</option>
-          <option value="deny" data-i18n="optDomainDeny">Tiltottak kivételével (denylist)</option>
-        </select></label>
-      <label><span data-i18n="optDomainList">List (one pattern per line)</span>
-        <textarea id="domainList" rows="4" data-i18n-ph="phDomainList" placeholder="e.g. myshop.example.com"></textarea></label>
-      <label><span data-i18n="optWriteGateWords">Write-gate extra szavak (vesszővel) — jóváhagyást kér az ilyen szövegű kattintásnál</span>
-        <input type="text" id="writeGateWords" data-i18n-ph="phWriteGateWords" placeholder="e.g. archive, revoke, close" /></label>
-    </section>
+    <nav class="tabs" role="tablist" aria-label="Settings">
+      <button type="button" role="tab" class="tab" id="tabbtn-providers" data-tab="providers" aria-controls="tab-providers" data-i18n="optTabProviders">🔑 Providers &amp; keys</button>
+      <button type="button" role="tab" class="tab" id="tabbtn-agent" data-tab="agent" aria-controls="tab-agent" data-i18n="optTabAgent">🤖 Agent</button>
+      <button type="button" role="tab" class="tab" id="tabbtn-skills" data-tab="skills" aria-controls="tab-skills" data-i18n="optTabSkills">🧠 Skills</button>
+      <button type="button" role="tab" class="tab" id="tabbtn-logs" data-tab="logs" aria-controls="tab-logs" data-i18n="optTabLogs">📊 Usage &amp; log</button>
+      <button type="button" role="tab" class="tab" id="tabbtn-data" data-tab="data" aria-controls="tab-data" data-i18n="optTabData">💾 Backup &amp; data</button>
+    </nav>
+    <div class="tab-panel" id="tab-providers" role="tabpanel" aria-labelledby="tabbtn-providers">
+      <section class="card" id="keysCard">
+        <h2 data-i18n="optKeysHeader">API keys</h2>
+        <label><span data-i18n="optKeyAnthropic">Anthropic API key (Claude)</span>
+          <input type="password" id="key-anthropic" placeholder="sk-ant-..." autocomplete="off" />
+          <small><span data-i18n="optGetKeyAt">Get one at:</span> <a href="https://console.anthropic.com/" target="_blank">console.anthropic.com</a></small></label>
 
-    <section class="card" id="usageCard">
-      <h2 data-i18n="optUsageHeader">📊 Usage</h2>
-      <p class="hint" data-i18n="optUsageIntro">A managed havi keret és a futások token-átlaga (lokális adat, chrome.storage).</p>
-      <div id="usageBody" class="hint">—</div>
-    </section>
+        <label><span data-i18n="optKeyOpenAI">OpenAI API key</span>
+          <input type="password" id="key-openai" placeholder="sk-..." autocomplete="off" />
+          <small><a href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com/api-keys</a></small></label>
 
-    <section class="card" id="engineCard">
-      <h2 data-i18n="optEngineHeader">⚙️ Engine / optimization (advanced)</h2>
-      <p class="hint" data-i18n="optEngineIntro">Token-takarékossági kapcsolók és a managed OpenRouter-route. (Alapból bekapcsolva, ami biztonságos.)</p>
-      <label class="backup-checkbox"><input type="checkbox" id="optDomFirst" /> <span data-i18n="optDomFirst">DOM-first (kép csak ha tényleg kell)</span></label>
-      <label class="backup-checkbox"><input type="checkbox" id="optAutoWait" /> <span data-i18n="optAutoWait">Auto-wait (DOM-csendesedés megvárása)</span></label>
-      <label class="backup-checkbox"><input type="checkbox" id="optPrune" /> <span data-i18n="optPrune">Régi screenshotok nyírása a kontextusból</span></label>
-      <label class="backup-checkbox"><input type="checkbox" id="optCap" /> <span data-i18n="optCap">Felbontás-cap (768px) + JPEG</span></label>
-      <label class="backup-checkbox"><input type="checkbox" id="optAssumeVision" /> <span data-i18n="optAssumeVision">Minden modellnek küldjön képet (assumeVision — kikapcsolva ajánlott)</span></label>
-      <hr />
-      <label class="backup-checkbox"><input type="checkbox" id="optRouteEnabled" /> <span data-i18n="optRouteEnabled">Managed OpenRouter-route (olcsó alap → GUI-nehéz fallback)</span></label>
-      <label><span data-i18n="optRoutePrimary">Primary model ID</span><input type="text" id="optRoutePrimary" placeholder="z-ai/glm-5.2" /></label>
-      <label><span data-i18n="optRouteFallback">Fallback model ID (GUI-heavy)</span><input type="text" id="optRouteFallback" placeholder="z-ai/glm-4.6v" /></label>
-      <label><span data-i18n="optCreditCap">Monthly managed budget (HUF)</span><input type="number" id="optCreditCap" min="0" placeholder="0" /></label>
-      <label><span data-i18n="optMaxIter">Max agent steps per run</span><input type="number" id="optMaxIter" placeholder="80" /></label>
-    </section>
+        <label><span data-i18n="optKeyGemini">Google Gemini API key</span>
+          <input type="password" id="key-google" placeholder="AIza..." autocomplete="off" />
+          <small><a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a></small></label>
 
-    <section class="card" id="mcpCard">
-      <h2 data-i18n="optMcpHeader">🔌 MCP servers (experimental)</h2>
-      <p class="hint" data-i18n-html="optMcpIntro">Lokális MCP szerverek (HTTP / JSON-RPC). Soronként: <code>név|http://localhost:PORT/útvonal</code>. Az agent a beépített eszközök MELLÉ megkapja az itteni MCP-eszközöket. (SSE-only szerverek egyelőre korlátosan; teszt szükséges.)</p>
-      <textarea id="mcpServers" rows="3" placeholder="marketing-os|http://localhost:8000/mcp"></textarea>
-    </section>
+        <label><span data-i18n="optKeyGroq">Groq API key</span>
+          <input type="password" id="key-groq" placeholder="gsk_..." autocomplete="off" />
+          <small><a href="https://console.groq.com/keys" target="_blank">console.groq.com/keys</a> · <span data-i18n="optHintGroq">Agent: qwen/qwen3.8-27b (vision+tool) or openai/gpt-oss-120b (text)</span></small></label>
 
-    <section class="card" id="freeModelsCard">
-      <h2 data-i18n="optFreeHeader">🆓 Ingyenes tierrel induló providerek (BYOK)</h2>
-      <p class="hint" data-i18n="optFreeIntro">Ezek a providerek ingyenes tierrel indulnak (rate-limittel). Tesztelésre, hobbihoz és az agenthez is jók.</p>
-      <p class="hint" data-i18n-html="optFreeWarn" style="border-left:3px solid #e0a800;padding-left:8px;background:rgba(224,168,0,.08)">
-        ⚠️ <strong>Az „ingyenes" NEM garantált, és Mila nem tudja a kulcsodból megállapítani.</strong>
-        Pl. a <strong>Google AI Studio</strong>: amint <strong>bekapcsolod a billinget</strong> a fiókodon, megszűnik az „ingyenes tier" — onnantól tokenenként fizetsz.
-        Hogy nálad tényleg ingyen van-e, a TE fiókod/csomagod dönti el, nem a modell neve — <strong>mindig nézd meg a provider saját használat/számlázás felületét.</strong>
-        A garantáltan költségmentes és privát út: <strong>helyi modell</strong> (LM Studio / Ollama) a fenti Custom endpointon — a gépeden fut, soha nincs token-költség.
-      </p>
-      <ul class="free-providers">
-        <li data-i18n-html="optFreeGroq"><strong>Groq</strong> – gyors, agent módban is; nagyvonalú napi limit. <a href="https://console.groq.com/keys" target="_blank">Kulcs</a></li>
-        <li data-i18n-html="optFreeGemini"><strong>Google Gemini</strong> – Studio-kulcs ingyenes tierrel <em>(CSAK amíg nincs billing a fiókon!)</em>. <a href="https://aistudio.google.com/apikey" target="_blank">Kulcs</a></li>
-        <li data-i18n-html="optFreeOpenRouter"><strong>OpenRouter</strong>: <code>:free</code>, <code>openrouter/free</code>. <a href="https://openrouter.ai/keys" target="_blank">Key</a></li>
-      </ul>
-    </section>
+        <label><span data-i18n="optKeyXai">xAI Grok API key</span>
+          <input type="password" id="key-xai" placeholder="xai-..." autocomplete="off" />
+          <small><a href="https://console.x.ai/" target="_blank">console.x.ai</a> · <span data-i18n="optHintXai">Agent: grok-4.3 (cheap, vision+tool) or grok-4.7</span></small></label>
 
-    <section class="card">
-      <h2 data-i18n="optKeysHeader">API keys</h2>
-      <label><span data-i18n="optKeyAnthropic">Anthropic API key (required for Agent mode)</span>
-        <input type="password" id="key-anthropic" placeholder="sk-ant-..." autocomplete="off" />
-        <small><span data-i18n="optGetKeyAt">Get one at:</span> <a href="https://console.anthropic.com/" target="_blank">console.anthropic.com</a></small></label>
+        <label><span data-i18n="optKeyDeepseek">DeepSeek API key</span>
+          <input type="password" id="key-deepseek" placeholder="sk-..." autocomplete="off" />
+          <small><a href="https://platform.deepseek.com/api_keys" target="_blank">platform.deepseek.com/api_keys</a> · <span data-i18n="optHintDeepseek">Agent: deepseek-flash (vision+tool) or deepseek-v4-pro (text)</span></small></label>
 
-      <label><span data-i18n="optKeyOpenAI">OpenAI API key</span>
-        <input type="password" id="key-openai" placeholder="sk-..." autocomplete="off" />
-        <small><a href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com/api-keys</a></small></label>
-
-      <label><span data-i18n="optKeyGemini">Google Gemini API key</span>
-        <input type="password" id="key-google" placeholder="AIza..." autocomplete="off" />
-        <small><a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a></small></label>
-
-      <label><span data-i18n="optKeyGroq">Groq API key</span>
-        <input type="password" id="key-groq" placeholder="gsk_..." autocomplete="off" />
-        <small><a href="https://console.groq.com/keys" target="_blank">console.groq.com/keys</a> · <span data-i18n="optHintGroq">Agent: qwen/qwen3.8-27b (vision+tool) or openai/gpt-oss-120b (text)</span></small></label>
-
-      <label><span data-i18n="optKeyXai">xAI Grok API key</span>
-        <input type="password" id="key-xai" placeholder="xai-..." autocomplete="off" />
-        <small><a href="https://console.x.ai/" target="_blank">console.x.ai</a> · <span data-i18n="optHintXai">Agent: grok-4.3 (cheap, vision+tool) or grok-4.7</span></small></label>
-
-      <label><span data-i18n="optKeyDeepseek">DeepSeek API key</span>
-        <input type="password" id="key-deepseek" placeholder="sk-..." autocomplete="off" />
-        <small><a href="https://platform.deepseek.com/api_keys" target="_blank">platform.deepseek.com/api_keys</a> · <span data-i18n="optHintDeepseek">Agent: deepseek-flash (vision+tool) or deepseek-v4-pro (text)</span></small></label>
-
-      <label><span data-i18n="optKeyOpenRouter">OpenRouter API key</span>
-        <input type="password" id="key-openrouter" placeholder="sk-or-..." autocomplete="off" />
-        <small><a href="https://openrouter.ai/keys" target="_blank">openrouter.ai/keys</a></small></label>
-    </section>
-
-    <section class="card">
-      <h2 data-i18n="optKeyCustom">Custom (OpenAI-compatible) endpoint</h2>
-      <p class="hint" data-i18n-html="optCustomIntro">Bármilyen OpenAI-kompatibilis endpoint: helyi modell (LM Studio <code>http://localhost:1234/v1</code>, Ollama <code>http://localhost:11434/v1</code>), gateway vagy előfizetés-proxy. A base URL lehet <code>.../v1</code> vagy teljes <code>.../v1/chat/completions</code> — mindkettő jó.</p>
-      <label><span data-i18n="optEndpointUrl">Endpoint base URL</span>
-        <input type="text" id="customEndpoint" placeholder="http://localhost:1234/v1" /></label>
-      <label><span data-i18n="optKeyOptional">API key (optional)</span>
-        <input type="password" id="key-custom" data-i18n-ph="optKeyOptional" placeholder="optional" autocomplete="off" /></label>
-      <label><span data-i18n="optCustomHeaders">Custom headers (optional, JSON)</span>
-        <textarea id="customHeaders" rows="2" placeholder='{"x-api-key": "..."}'></textarea></label>
-      <p class="hint" data-i18n-html="optCustomHeadersHint">Ha a gateway/proxy egyedi autentikációt vár (pl. <code>x-api-key</code> vagy más fejléc), ide írd JSON-ként. Felülírja az alap <code>Authorization: Bearer</code>-t.</p>
-    </section>
-
-    <section class="card">
-      <h2 data-i18n="optModelsHeader">Model lists</h2>
-      <p class="hint" data-i18n="optModelsIntro">One model name per line. Leave empty to use the built-in list. The Fetch button queries the provider's API for available models (API key required).</p>
-      <div class="model-list-row">
-        <label><span>Anthropic</span><textarea id="models-anthropic" rows="4" placeholder="claude-haiku-5-5"></textarea></label>
-        <button class="btn-fetch" data-provider="anthropic" data-i18n="optBtnFetch">Fetch</button>
-      </div>
-      <div class="model-list-row">
-        <label><span>OpenAI</span><textarea id="models-openai" rows="4" placeholder="gpt-5.6-luna"></textarea></label>
-        <button class="btn-fetch" data-provider="openai" data-i18n="optBtnFetch">Fetch</button>
-      </div>
-      <div class="model-list-row">
-        <label><span>Google Gemini</span><textarea id="models-google" rows="4" placeholder="gemini-3.5-flash-lite"></textarea></label>
-        <button class="btn-fetch" data-provider="google" data-i18n="optBtnFetch">Fetch</button>
-      </div>
-      <div class="model-list-row">
-        <label><span>Groq</span><textarea id="models-groq" rows="4" placeholder="qwen/qwen3.8-27b"></textarea></label>
-        <button class="btn-fetch" data-provider="groq" data-i18n="optBtnFetch">Fetch</button>
-      </div>
-      <div class="model-list-row">
-        <label><span>xAI Grok</span><textarea id="models-xai" rows="3" placeholder="grok-4.3"></textarea></label>
-        <button class="btn-fetch" data-provider="xai" data-i18n="optBtnFetch">Fetch</button>
-      </div>
-      <div class="model-list-row">
-        <label><span>DeepSeek</span><textarea id="models-deepseek" rows="3" placeholder="deepseek-flash"></textarea></label>
-        <button class="btn-fetch" data-provider="deepseek" data-i18n="optBtnFetch">Fetch</button>
-      </div>
-      <div class="model-list-row">
-        <label><span>OpenRouter</span><textarea id="models-openrouter" rows="4" placeholder="anthropic/claude-haiku-5.5"></textarea></label>
-        <button class="btn-fetch" data-provider="openrouter" data-i18n="optBtnFetch">Fetch</button>
-      </div>
-      <div class="model-list-row">
-        <label><span data-i18n="optModelsCustom">Custom</span><textarea id="models-custom" rows="3" placeholder="llama-3.1-8b-instant"></textarea></label>
-        <button class="btn-fetch" data-provider="custom" data-i18n="optBtnFetch">Fetch</button>
-      </div>
-      <div id="fetchStatus" class="fetch-status"></div>
-    </section>
-
-    <section class="card">
-      <h2 data-i18n="optSysPromptHeader">Extra system prompt</h2>
-      <p class="hint" data-i18n="optSysPromptIntro">Extra instruction appended to every new chat / agent task. E.g. language preference, format, or "always cite the source".</p>
-      <textarea id="defaultSystemPrompt" rows="6" data-i18n-ph="phSysPrompt" placeholder="E.g. Always answer in English, and include code when needed…"></textarea>
-    </section>
-
-    <section class="card">
-      <h2 data-i18n="optSkillsHeader">🧠 Skills (site-specific knowledge)</h2>
-      <p class="hint" data-i18n="optSkillsIntro">Markdown notes for the agent on specific websites. A skill loads when the page URL contains its Match text (* = every page). Keep them in a skill folder to store them as files for the long term.</p>
-      <div class="skills-folder">
-        <button id="skillDirBtn" class="btn-secondary" data-i18n="optSkillDirConnect">📁 Choose skill folder…</button>
-        <button id="skillDirOffBtn" class="btn-secondary hidden" data-i18n="optSkillDirDisconnect">Disconnect</button>
-        <span id="skillDirStatus" class="hint"></span>
-      </div>
-      <div id="skillsList" class="skills-list"></div>
-      <div class="logs-actions">
-        <button id="addSkillBtn" class="btn-secondary" data-i18n="optSkillNew">+ New skill</button>
-        <button id="skillImportBtn" class="btn-secondary" data-i18n="optSkillImport">Import .md</button>
-        <button id="skillExportAllBtn" class="btn-secondary" data-i18n="optSkillExportAll">Export all (.md)</button>
-        <input type="file" id="skillImportInput" accept=".md,text/markdown,text/plain" multiple style="display:none" />
-      </div>
-      <div id="skillStatus" class="fetch-status"></div>
-
-      <div id="skillEditor" class="skill-editor hidden">
-        <h3 id="skillEditorTitle" data-i18n="optSkillNewTitle">New skill</h3>
-        <label><span data-i18n="optSkillName">Skill name</span>
-          <input type="text" id="skillName" data-i18n-ph="phSkillName" placeholder="E.g. WordPress Admin" /></label>
-        <label><span data-i18n="optSkillMatch">Match (the URL contains this)</span>
-          <input type="text" id="skillMatch" data-i18n-ph="phSkillMatch" placeholder="e.g. wp-admin or myshoprenter.hu" /></label>
-        <label><span data-i18n="optSkillDesc">Short description</span>
-          <input type="text" id="skillDescription" data-i18n-ph="phSkillDesc" placeholder="E.g. Managing the WP admin" /></label>
-        <label><span data-i18n="optSkillOpening">Opening thought (required)</span>
-          <textarea id="skillOpeningThought" rows="3" data-i18n-ph="phSkillOpening" placeholder="The first thing the agent should keep in mind on this page…"></textarea></label>
-        <label><span data-i18n="optSkillContent">Content (markdown)</span>
-          <textarea id="skillContent" rows="14" data-i18n-ph="phSkillContent" placeholder="## General&#10;- In the left menu…"></textarea></label>
-        <div class="skill-editor-actions">
-          <button id="saveSkillBtn" class="btn-primary" data-i18n="optBtnSave">Save</button>
-          <button id="cancelSkillBtn" class="btn-secondary" data-i18n="optBtnCancel">Cancel</button>
-          <button id="deleteSkillBtn" class="btn-danger hidden" data-i18n="optBtnDelete">Delete</button>
+        <label><span data-i18n="optKeyOpenRouter">OpenRouter API key</span>
+          <input type="password" id="key-openrouter" placeholder="sk-or-..." autocomplete="off" />
+          <small><a href="https://openrouter.ai/keys" target="_blank">openrouter.ai/keys</a></small></label>
+      </section>
+      <section class="card" id="freeModelsCard">
+        <h2 data-i18n="optFreeHeader">🆓 Ingyenes tierrel induló providerek (BYOK)</h2>
+        <p class="hint" data-i18n="optFreeIntro">Ezek a providerek ingyenes tierrel indulnak (rate-limittel). Tesztelésre, hobbihoz és az agenthez is jók.</p>
+        <ul class="free-providers">
+          <li data-i18n-html="optFreeGroq"><strong>Groq</strong> – gyors, agent módban is; nagyvonalú napi limit. <a href="https://console.groq.com/keys" target="_blank">Kulcs</a></li>
+          <li data-i18n-html="optFreeGemini"><strong>Google Gemini</strong> – Studio-kulcs ingyenes tierrel <em>(CSAK amíg nincs billing a fiókon!)</em>. <a href="https://aistudio.google.com/apikey" target="_blank">Kulcs</a></li>
+          <li data-i18n-html="optFreeOpenRouter"><strong>OpenRouter</strong>: <code>:free</code>, <code>openrouter/free</code>. <a href="https://openrouter.ai/keys" target="_blank">Key</a></li>
+        </ul>
+        <details class="more">
+          <summary data-i18n="optFreeWhat">What does “free” mean?</summary>
+            <p class="hint" data-i18n-html="optFreeWarn" class="free-warn">
+              ⚠️ <strong>Az „ingyenes" NEM garantált, és Mila nem tudja a kulcsodból megállapítani.</strong>
+              Pl. a <strong>Google AI Studio</strong>: amint <strong>bekapcsolod a billinget</strong> a fiókodon, megszűnik az „ingyenes tier" — onnantól tokenenként fizetsz.
+              Hogy nálad tényleg ingyen van-e, a TE fiókod/csomagod dönti el, nem a modell neve — <strong>mindig nézd meg a provider saját használat/számlázás felületét.</strong>
+              A garantáltan költségmentes és privát út: <strong>helyi modell</strong> (LM Studio / Ollama) a fenti Custom endpointon — a gépeden fut, soha nincs token-költség.
+            </p>
+        </details>
+      </section>
+      <details class="card fold" id="customCard">
+        <summary><h2 data-i18n="optKeyCustom">Custom (OpenAI-compatible) endpoint</h2></summary>
+        <p class="hint" data-i18n-html="optCustomIntro">Bármilyen OpenAI-kompatibilis endpoint: helyi modell (LM Studio <code>http://localhost:1234/v1</code>, Ollama <code>http://localhost:11434/v1</code>), gateway vagy előfizetés-proxy. A base URL lehet <code>.../v1</code> vagy teljes <code>.../v1/chat/completions</code> — mindkettő jó.</p>
+        <label><span data-i18n="optEndpointUrl">Endpoint base URL</span>
+          <input type="text" id="customEndpoint" placeholder="http://localhost:1234/v1" /></label>
+        <label><span data-i18n="optKeyOptional">API key (optional)</span>
+          <input type="password" id="key-custom" data-i18n-ph="optKeyOptional" placeholder="optional" autocomplete="off" /></label>
+        <label><span data-i18n="optCustomHeaders">Custom headers (optional, JSON)</span>
+          <textarea id="customHeaders" rows="2" placeholder='{"x-api-key": "..."}'></textarea></label>
+        <p class="hint" data-i18n-html="optCustomHeadersHint">Ha a gateway/proxy egyedi autentikációt vár (pl. <code>x-api-key</code> vagy más fejléc), ide írd JSON-ként. Felülírja az alap <code>Authorization: Bearer</code>-t.</p>
+      </details>
+      <details class="card fold" id="modelsCard">
+        <summary><h2 data-i18n="optModelsHeader">Model lists</h2></summary>
+        <p class="hint" data-i18n="optModelsIntro">One model name per line. Leave empty to use the built-in list. The Fetch button queries the provider's API for available models (API key required).</p>
+        <div class="model-list-row">
+          <label><span>Anthropic</span><textarea id="models-anthropic" rows="4" placeholder="claude-haiku-5-5"></textarea></label>
+          <button class="btn-fetch" data-provider="anthropic" data-i18n="optBtnFetch">Fetch</button>
         </div>
-      </div>
-    </section>
+        <div class="model-list-row">
+          <label><span>OpenAI</span><textarea id="models-openai" rows="4" placeholder="gpt-5.6-luna"></textarea></label>
+          <button class="btn-fetch" data-provider="openai" data-i18n="optBtnFetch">Fetch</button>
+        </div>
+        <div class="model-list-row">
+          <label><span>Google Gemini</span><textarea id="models-google" rows="4" placeholder="gemini-3.5-flash-lite"></textarea></label>
+          <button class="btn-fetch" data-provider="google" data-i18n="optBtnFetch">Fetch</button>
+        </div>
+        <div class="model-list-row">
+          <label><span>Groq</span><textarea id="models-groq" rows="4" placeholder="qwen/qwen3.8-27b"></textarea></label>
+          <button class="btn-fetch" data-provider="groq" data-i18n="optBtnFetch">Fetch</button>
+        </div>
+        <div class="model-list-row">
+          <label><span>xAI Grok</span><textarea id="models-xai" rows="3" placeholder="grok-4.3"></textarea></label>
+          <button class="btn-fetch" data-provider="xai" data-i18n="optBtnFetch">Fetch</button>
+        </div>
+        <div class="model-list-row">
+          <label><span>DeepSeek</span><textarea id="models-deepseek" rows="3" placeholder="deepseek-flash"></textarea></label>
+          <button class="btn-fetch" data-provider="deepseek" data-i18n="optBtnFetch">Fetch</button>
+        </div>
+        <div class="model-list-row">
+          <label><span>OpenRouter</span><textarea id="models-openrouter" rows="4" placeholder="anthropic/claude-haiku-5.5"></textarea></label>
+          <button class="btn-fetch" data-provider="openrouter" data-i18n="optBtnFetch">Fetch</button>
+        </div>
+        <div class="model-list-row">
+          <label><span data-i18n="optModelsCustom">Custom</span><textarea id="models-custom" rows="3" placeholder="llama-3.1-8b-instant"></textarea></label>
+          <button class="btn-fetch" data-provider="custom" data-i18n="optBtnFetch">Fetch</button>
+        </div>
+        <div id="fetchStatus" class="fetch-status"></div>
+      </details>
+    </div>
+    <div class="tab-panel" id="tab-agent" role="tabpanel" aria-labelledby="tabbtn-agent">
+      <section class="card" id="basicsCard">
+        <h2 data-i18n="optAgentBasicsHeader">Basics</h2>
+        <label for="defaultSystemPrompt" class="field-title"><span data-i18n="optSysPromptHeader">Extra system prompt</span></label>
+        <p class="hint" data-i18n="optSysPromptIntro">Extra instruction appended to every new chat / agent task. E.g. language preference, format, or "always cite the source".</p>
+        <textarea id="defaultSystemPrompt" rows="6" data-i18n-ph="phSysPrompt" placeholder="E.g. Always answer in English, and include code when needed…"></textarea>
+        <div class="row-2">
+          <label><span data-i18n="optMaxIter">Max agent steps per run</span><input type="number" id="optMaxIter" placeholder="80" /></label>
+          <label><span data-i18n="optCreditCap">Monthly managed budget (HUF)</span><input type="number" id="optCreditCap" min="0" placeholder="0" /></label>
+        </div>
+      </section>
+      <section class="card" id="domainCard">
+        <h2 data-i18n="optDomainHeader">🛡️ Agent site rule</h2>
+        <p class="hint" data-i18n="optDomainIntro">Korlátozhatod, mely oldalakon cselekedhet az agent (biztonság/governance). Soronként egy minta — az URL ezt tartalmazza.</p>
+        <label><span data-i18n="optDomainMode">Mode</span>
+          <select id="domainMode">
+            <option value="off" data-i18n="optDomainOff">Kikapcsolva (bárhol futhat)</option>
+            <option value="allow" data-i18n="optDomainAllow">Csak engedélyezett (allowlist)</option>
+            <option value="deny" data-i18n="optDomainDeny">Tiltottak kivételével (denylist)</option>
+          </select></label>
+        <label><span data-i18n="optDomainList">List (one pattern per line)</span>
+          <textarea id="domainList" rows="4" data-i18n-ph="phDomainList" placeholder="e.g. myshop.example.com"></textarea></label>
+        <label><span data-i18n="optWriteGateWords">Write-gate extra szavak (vesszővel) — jóváhagyást kér az ilyen szövegű kattintásnál</span>
+          <input type="text" id="writeGateWords" data-i18n-ph="phWriteGateWords" placeholder="e.g. archive, revoke, close" /></label>
+      </section>
+      <section class="card" id="mcpCard">
+        <h2 data-i18n="optMcpHeader">🔌 MCP servers (experimental)</h2>
+        <p class="hint" data-i18n-html="optMcpIntro">Lokális MCP szerverek (HTTP / JSON-RPC). Soronként: <code>név|http://localhost:PORT/útvonal</code>. Az agent a beépített eszközök MELLÉ megkapja az itteni MCP-eszközöket. (SSE-only szerverek egyelőre korlátosan; teszt szükséges.)</p>
+        <textarea id="mcpServers" rows="3" placeholder="marketing-os|http://localhost:8000/mcp"></textarea>
+      </section>
+      <details class="card fold" id="engineCard">
+        <summary><h2 data-i18n="optEngineHeader">⚙️ Engine / optimization (advanced)</h2></summary>
+        <p class="hint" data-i18n="optEngineIntro">Token-takarékossági kapcsolók és a managed OpenRouter-route. (Alapból bekapcsolva, ami biztonságos.)</p>
+        <label class="backup-checkbox"><input type="checkbox" id="optDomFirst" /> <span data-i18n="optDomFirst">DOM-first (kép csak ha tényleg kell)</span></label>
+        <label class="backup-checkbox"><input type="checkbox" id="optAutoWait" /> <span data-i18n="optAutoWait">Auto-wait (DOM-csendesedés megvárása)</span></label>
+        <label class="backup-checkbox"><input type="checkbox" id="optPrune" /> <span data-i18n="optPrune">Régi screenshotok nyírása a kontextusból</span></label>
+        <label class="backup-checkbox"><input type="checkbox" id="optCap" /> <span data-i18n="optCap">Felbontás-cap (768px) + JPEG</span></label>
+        <label class="backup-checkbox"><input type="checkbox" id="optAssumeVision" /> <span data-i18n="optAssumeVision">Minden modellnek küldjön képet (assumeVision — kikapcsolva ajánlott)</span></label>
+        <hr />
+        <label class="backup-checkbox"><input type="checkbox" id="optRouteEnabled" /> <span data-i18n="optRouteEnabled">Managed OpenRouter-route (olcsó alap → GUI-nehéz fallback)</span></label>
+        <label><span data-i18n="optRoutePrimary">Primary model ID</span><input type="text" id="optRoutePrimary" placeholder="z-ai/glm-5.2" /></label>
+        <label><span data-i18n="optRouteFallback">Fallback model ID (GUI-heavy)</span><input type="text" id="optRouteFallback" placeholder="z-ai/glm-4.6v" /></label>
+      </details>
+    </div>
+    <div class="tab-panel" id="tab-skills" role="tabpanel" aria-labelledby="tabbtn-skills">
+      <section class="card">
+        <h2 data-i18n="optSkillsHeader">🧠 Skills (site-specific knowledge)</h2>
+        <p class="hint" data-i18n="optSkillsIntro">Markdown notes for the agent on specific websites. A skill loads when the page URL contains its Match text (* = every page). Keep them in a skill folder to store them as files for the long term.</p>
+        <div class="skills-folder">
+          <button id="skillDirBtn" class="btn-secondary" data-i18n="optSkillDirConnect">📁 Choose skill folder…</button>
+          <button id="skillDirOffBtn" class="btn-secondary hidden" data-i18n="optSkillDirDisconnect">Disconnect</button>
+          <span id="skillDirStatus" class="hint"></span>
+        </div>
+        <div id="skillsList" class="skills-list"></div>
+        <div class="logs-actions">
+          <button id="addSkillBtn" class="btn-secondary" data-i18n="optSkillNew">+ New skill</button>
+          <button id="skillImportBtn" class="btn-secondary" data-i18n="optSkillImport">Import .md</button>
+          <button id="skillExportAllBtn" class="btn-secondary" data-i18n="optSkillExportAll">Export all (.md)</button>
+          <input type="file" id="skillImportInput" accept=".md,text/markdown,text/plain" multiple style="display:none" />
+        </div>
+        <div id="skillStatus" class="fetch-status"></div>
 
-    <section class="card">
-      <h2 data-i18n="optLogHeader">📋 Agent run log</h2>
-      <p class="hint" data-i18n="optLogIntro">Every step of the last 50 agent runs is stored for debugging. Exportable to JSON.</p>
-      <div id="logsList" class="logs-list"></div>
-      <div class="logs-actions">
-        <button id="refreshLogsBtn" class="btn-secondary" data-i18n="optBtnRefresh">Refresh</button>
-        <button id="exportLogsBtn" class="btn-secondary" data-i18n="optBtnExportJson">Export JSON</button>
-        <button id="clearLogsBtn" class="btn-danger" data-i18n="optBtnClearLogs">Clear logs</button>
-      </div>
-    </section>
+        <div id="skillEditor" class="skill-editor hidden">
+          <h3 id="skillEditorTitle" data-i18n="optSkillNewTitle">New skill</h3>
+          <label><span data-i18n="optSkillName">Skill name</span>
+            <input type="text" id="skillName" data-i18n-ph="phSkillName" placeholder="E.g. WordPress Admin" /></label>
+          <label><span data-i18n="optSkillMatch">Match (the URL contains this)</span>
+            <input type="text" id="skillMatch" data-i18n-ph="phSkillMatch" placeholder="e.g. wp-admin or myshoprenter.hu" /></label>
+          <label><span data-i18n="optSkillDesc">Short description</span>
+            <input type="text" id="skillDescription" data-i18n-ph="phSkillDesc" placeholder="E.g. Managing the WP admin" /></label>
+          <label><span data-i18n="optSkillOpening">Opening thought (required)</span>
+            <textarea id="skillOpeningThought" rows="3" data-i18n-ph="phSkillOpening" placeholder="The first thing the agent should keep in mind on this page…"></textarea></label>
+          <label><span data-i18n="optSkillContent">Content (markdown)</span>
+            <textarea id="skillContent" rows="14" data-i18n-ph="phSkillContent" placeholder="## General&#10;- In the left menu…"></textarea></label>
+          <div class="skill-editor-actions">
+            <button id="saveSkillBtn" class="btn-primary" data-i18n="optBtnSave">Save</button>
+            <button id="cancelSkillBtn" class="btn-secondary" data-i18n="optBtnCancel">Cancel</button>
+            <button id="deleteSkillBtn" class="btn-danger hidden" data-i18n="optBtnDelete">Delete</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div class="tab-panel" id="tab-logs" role="tabpanel" aria-labelledby="tabbtn-logs">
+      <section class="card" id="usageCard">
+        <h2 data-i18n="optUsageHeader">📊 Usage</h2>
+        <p class="hint" data-i18n="optUsageIntro">A managed havi keret és a futások token-átlaga (lokális adat, chrome.storage).</p>
+        <div id="usageBody" class="hint">—</div>
+      </section>
+      <section class="card">
+        <h2 data-i18n="optLogHeader">📋 Agent run log</h2>
+        <p class="hint" data-i18n="optLogIntro">Every step of the last 50 agent runs is stored for debugging. Exportable to JSON.</p>
+        <div id="logsList" class="logs-list"></div>
+        <div class="logs-actions">
+          <button id="refreshLogsBtn" class="btn-secondary" data-i18n="optBtnRefresh">Refresh</button>
+          <button id="exportLogsBtn" class="btn-secondary" data-i18n="optBtnExportJson">Export JSON</button>
+          <button id="clearLogsBtn" class="btn-danger" data-i18n="optBtnClearLogs">Clear logs</button>
+        </div>
+      </section>
+    </div>
+    <div class="tab-panel" id="tab-data" role="tabpanel" aria-labelledby="tabbtn-data">
+      <section class="card" id="backupCard">
+        <h2 data-i18n="optBackupHeader">💾 Backup (settings + skills)</h2>
+        <p class="hint" data-i18n="optBackupIntro">Save your settings and skills to a file so you can restore them after an update. The file contains your API keys in plain text — keep it private.</p>
+        <label class="backup-checkbox"><input type="checkbox" id="backupInclChats" /> <span data-i18n="optBackupInclChats">Include conversations</span></label>
+        <div class="logs-actions">
+          <button id="backupExportBtn" class="btn-primary" data-i18n="optBtnBackupExport">Export to file</button>
+          <button id="backupImportBtn" class="btn-secondary" data-i18n="optBtnBackupImport">Restore from file</button>
+          <input type="file" id="backupImportInput" accept="application/json,.json" style="display:none" />
+        </div>
+        <div id="backupStatus" class="fetch-status"></div>
+      </section>
+      <section class="card danger-zone">
+        <h2 data-i18n="optDangerHeader">Danger zone</h2>
+        <button id="clearHistory" class="btn-danger" data-i18n="optBtnClearChats">Delete all conversations</button>
+      </section>
+    </div>
 
-    <section class="card" id="backupCard">
-      <h2 data-i18n="optBackupHeader">💾 Backup (settings + skills)</h2>
-      <p class="hint" data-i18n="optBackupIntro">Save your settings and skills to a file so you can restore them after an update. The file contains your API keys in plain text — keep it private.</p>
-      <label class="backup-checkbox"><input type="checkbox" id="backupInclChats" /> <span data-i18n="optBackupInclChats">Include conversations</span></label>
-      <div class="logs-actions">
-        <button id="backupExportBtn" class="btn-primary" data-i18n="optBtnBackupExport">Export to file</button>
-        <button id="backupImportBtn" class="btn-secondary" data-i18n="optBtnBackupImport">Restore from file</button>
-        <input type="file" id="backupImportInput" accept="application/json,.json" style="display:none" />
-      </div>
-      <div id="backupStatus" class="fetch-status"></div>
-    </section>
-
-    <section class="card danger-zone">
-      <h2 data-i18n="optDangerHeader">Danger zone</h2>
-      <button id="clearHistory" class="btn-danger" data-i18n="optBtnClearChats">Delete all conversations</button>
-    </section>
-
-    <div class="actions">
-      <button id="saveBtn" class="btn-primary" data-i18n="optBtnSave">Save</button>
+    <div class="savebar" id="saveBar">
+      <span id="dirtyNote" class="dirty-note" data-i18n="optAllSaved">All changes saved</span>
       <span id="saveStatus"></span>
+      <button id="saveBtn" class="btn-primary" data-i18n="optBtnSave">Save</button>
     </div>
     <footer class="app-credit">
       <span data-i18n-html="optCredit">Mila · made by <strong>Molnár Barna</strong></span>

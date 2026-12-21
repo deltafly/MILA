@@ -133,6 +133,8 @@ async function save() {
     creditFek: { ...(prevOpt.creditFek || {}), capFt: Math.max(0, parseInt(gVal("optCreditCap"), 10) || 0), budgetSet: true },
   };
   await chrome.storage.local.set({ settings });
+  setDirty(false);
+  refreshSummaries();
   showStatus(t("msgSaved"));
 }
 
@@ -539,6 +541,8 @@ async function fetchModelList(provider) {
     const removed = raw.length - models.length;
     const textarea = document.getElementById("models-" + provider);
     textarea.value = models.join("\n");
+    setDirty(true);
+    refreshSummaries();
     statusEl.textContent =
       t("fetchLoaded", [provider, String(models.length)]) +
       (removed > 0 ? t("fetchFiltered", [String(removed)]) : "") +
@@ -617,4 +621,94 @@ async function listModelsForProvider(provider, apiKey) {
   }
 }
 
-load();
+// ============================================================
+// FÜLEK, MENTETLEN-JELZÉS, ÖSSZEFOGLALÓK
+// A beállítások öt fülön vannak; a cím (#agent, #skills …) a fület is megjegyzi, így a lap
+// újratöltése vagy egy közvetlen link ugyanoda visz. A Mentés-sáv a „Szolgáltatók” és az
+// „Agent” fül mezőire vonatkozik (a skillek, a napló és a mentés saját gombbal ment).
+const TABS = ["providers", "agent", "skills", "logs", "data"];
+const SAVED_TABS = new Set(["providers", "agent"]);
+let _dirty = false;
+let _tab = "providers";
+
+function showTab(name, { focus = false } = {}) {
+  if (!TABS.includes(name)) name = "providers";
+  _tab = name;
+  for (const k of TABS) {
+    const btn = document.getElementById("tabbtn-" + k);
+    const pan = document.getElementById("tab-" + k);
+    const on = k === name;
+    btn.setAttribute("aria-selected", on ? "true" : "false");
+    btn.tabIndex = on ? 0 : -1;
+    pan.hidden = !on;
+  }
+  if (focus) document.getElementById("tabbtn-" + name).focus();
+  if (location.hash.slice(1) !== name) history.replaceState(null, "", "#" + name);
+  updateSaveBar();
+}
+document.querySelectorAll(".tab").forEach((btn) => {
+  btn.addEventListener("click", () => showTab(btn.dataset.tab));
+  btn.addEventListener("keydown", (e) => {
+    const i = TABS.indexOf(btn.dataset.tab);
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      showTab(TABS[(i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length], { focus: true });
+    }
+  });
+});
+window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
+
+function setDirty(v) { _dirty = !!v; updateSaveBar(); }
+function updateSaveBar() {
+  const bar = document.getElementById("saveBar");
+  if (!bar) return;
+  bar.hidden = !(SAVED_TABS.has(_tab) || _dirty);
+  bar.classList.toggle("dirty", _dirty);
+  document.getElementById("dirtyNote").textContent = t(_dirty ? "optUnsaved" : "optAllSaved");
+  document.getElementById("saveBtn").disabled = !_dirty;
+}
+for (const k of SAVED_TABS) {
+  const pan = document.getElementById("tab-" + k);
+  const mark = (e) => { if (e.target.closest && e.target.closest("summary")) return; setDirty(true); refreshSummaries(); };
+  pan.addEventListener("input", mark);
+  pan.addEventListener("change", mark);
+}
+window.addEventListener("beforeunload", (e) => { if (_dirty) { e.preventDefault(); e.returnValue = ""; } });
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); if (_dirty) save(); }
+});
+
+// „✓ beállítva” a kulcsok mellett, és rövid állapot a lenyitható kártyák fejlécében.
+function refreshSummaries() {
+  PROVIDERS.forEach((p) => {
+    const keyEl = document.getElementById("key-" + p);
+    const label = keyEl && keyEl.closest("label");
+    const title = label && label.querySelector("span");
+    if (!title) return;
+    let badge = title.querySelector(".key-state");
+    if (!badge) { badge = document.createElement("span"); badge.className = "key-state"; title.appendChild(badge); }
+    badge.textContent = keyEl.value.trim() ? t("optKeySet") : "";
+  });
+  const note = (cardId, text) => {
+    const sum = document.querySelector(`#${cardId} > summary`);
+    if (!sum) return;
+    let n = sum.querySelector(".fold-note");
+    if (!n) { n = document.createElement("span"); n.className = "fold-note"; sum.appendChild(n); }
+    n.textContent = text;
+  };
+  const ep = gVal("customEndpoint");
+  note("customCard", ep ? ep : t("optFoldOff"));
+  const own = PROVIDERS.filter((p) => gVal("models-" + p)).length;
+  note("modelsCard", own ? t("optModelsOwn", [String(own)]) : t("optModelsBuiltin"));
+  const def = ["optDomFirst", "optAutoWait", "optPrune", "optCap"].every(gChk) && !gChk("optAssumeVision") && !gChk("optRouteEnabled");
+  note("engineCard", def ? t("optEngineDefault") : t("optEngineChanged"));
+}
+
+showTab(location.hash.slice(1) || "providers");
+load().then(() => {
+  setDirty(false);
+  if (gVal("customEndpoint")) document.getElementById("customCard").open = true;
+  refreshSummaries();
+  // Az i18n a DOMContentLoaded-kor írja át a feliratokat (a jelvényeket is törölné); ha az később fut, újrarajzolunk.
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { refreshSummaries(); updateSaveBar(); });
+});

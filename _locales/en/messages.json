@@ -102,7 +102,7 @@
     "message": "Key"
   },
   "optKeyAnthropic": {
-    "message": "Anthropic API key (required for Agent mode)"
+    "message": "Anthropic API key (Claude)"
   },
   "optKeyOpenAI": {
     "message": "OpenAI API key"
@@ -691,5 +691,55 @@
         "content": "$2"
       }
     }
+  },
+  "optTabProviders": {
+    "message": "🔑 Providers & keys"
+  },
+  "optTabAgent": {
+    "message": "🤖 Agent"
+  },
+  "optTabSkills": {
+    "message": "🧠 Skills"
+  },
+  "optTabLogs": {
+    "message": "📊 Usage & log"
+  },
+  "optTabData": {
+    "message": "💾 Backup & data"
+  },
+  "optAgentBasicsHeader": {
+    "message": "Basics"
+  },
+  "optFreeWhat": {
+    "message": "What does “free” mean?"
+  },
+  "optAllSaved": {
+    "message": "All changes saved"
+  },
+  "optUnsaved": {
+    "message": "● Unsaved changes (Ctrl+S)"
+  },
+  "optKeySet": {
+    "message": "✓ set"
+  },
+  "optFoldOff": {
+    "message": "not set"
+  },
+  "optModelsOwn": {
+    "message": "own list for $p1$ provider(s)",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "optModelsBuiltin": {
+    "message": "built-in lists"
+  },
+  "optEngineDefault": {
+    "message": "default settings"
+  },
+  "optEngineChanged": {
+    "message": "changed"
   }
 }

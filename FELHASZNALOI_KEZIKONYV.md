@@ -200,20 +200,21 @@ A skillek `.md` fájlként exportálhatók és importálhatók (egyenként vagy 
 
 ## 8. Beállítások
 
-A ⚙ gomb nyitja. A fontosabb részek:
+A ⚙ gomb nyitja. Az oldal öt fülre oszlik (a cím megjegyzi a fület, pl. `options.html#skills`):
 
-- **API-kulcsok** szolgáltatónként, és egy saját, OpenAI-kompatibilis végpont.
-- **Modellisták:** a **Lekérdez** gomb lekéri az elérhető modelleket, és kiszűri azokat, amelyek agentként nem használhatók (képgenerálás, hang, embedding és hasonlók).
-- **Agent oldalszabály** és a visszafordíthatatlan lépések szólistája.
-- **Használat:** az opcionális havi keret és a futások token-átlaga.
-- **Motor / optimalizálás:** token-takarékossági kapcsolók (képernyőképek méretezése és nyírása, az oldal megnyugvásának kivárása) és egy opcionális OpenRouter-útvonal (olcsó alapmodell, elakadásnál erősebb tartalék).
-- **MCP-szerverek** (kísérleti), lásd 10. fejezet.
-- **Extra rendszerprompt:** saját utasítás, ami minden futáshoz hozzáadódik.
-- **Skillek**, **futásnapló** (JSON-export hibakereséshez) és **biztonsági mentés**.
+| Fül | Mi van rajta |
+|---|---|
+| **🔑 Szolgáltatók és kulcsok** | API-kulcsok szolgáltatónként (a ✓ mutatja, melyik van beállítva), az ingyenes kerettel induló szolgáltatók, és két lenyitható rész: saját, OpenAI-kompatibilis végpont és a modellisták (a **Lekérdez** gomb lekéri az elérhető modelleket, és kiszűri az agentként nem használhatókat) |
+| **🤖 Agent** | Kiegészítő rendszerprompt, max lépés futásonként, havi keret; az agent oldalszabálya és a visszafordíthatatlan lépések szólistája; MCP-szerverek (kísérleti, lásd 10. fejezet); lenyitható: motor / optimalizálás (token-takarékossági kapcsolók és egy opcionális OpenRouter-útvonal) |
+| **🧠 Skillek** | Skillek és a skill-mappa (7. fejezet) |
+| **📊 Használat és napló** | Havi használat, átlagos token futásonként, futásnapló (JSON-export hibakereséshez) |
+| **💾 Mentés és adatok** | Mentés fájlba és visszatöltés, az összes beszélgetés törlése |
+
+Az alsó sáv az első két fület menti: jelzi, ha valami nincs mentve, és a **Ctrl+S** is ment. Ha mentetlen változással zárnád be az oldalt, a böngésző előbb rákérdez. A skillek, a napló és a mentés a saját gombjaikkal mentenek.
 
 ## 9. Biztonsági mentés
 
-**⚙ Beállítások → Biztonsági mentés:**
+**⚙ Beállítások → 💾 Mentés és adatok:**
 
 - **Mentés fájlba:** JSON-fájl a kulcsokkal, modellistákkal, rendszerprompttal és a saját skilljeiddel; ha bepipálod, a beszélgetésekkel is.
 - **Visszatöltés fájlból:** visszaállítja a beállításokat, a skilleket pedig hozzáadja a meglévőkhöz.

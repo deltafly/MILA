@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.27.0 — Áttekinthető beállítások
+A beállítások oldal eddig 13 kártya egymás alatt, egyetlen hosszú lista volt, a Mentés gomb a legalján.
+- **Öt fül:** 🔑 Szolgáltatók és kulcsok · 🤖 Agent · 🧠 Skillek · 📊 Használat és napló · 💾 Mentés és adatok. A cím megjegyzi a fület (`#agent`, `#skills` …), a fülek nyilakkal is válthatók.
+- **Mindig látható Mentés-sáv:** jelzi, ha van mentetlen változás, a Ctrl+S is ment, és bezáráskor a böngésző rákérdez, ha valami nincs mentve. Amíg nincs változás, a gomb inaktív.
+- **Kevesebb zaj:** a ritkán kellő részek (saját végpont, modellisták, motor/optimalizálás) lenyithatók, a fejlécük rövid állapotot mutat (pl. „beépített listák”, „alapbeállítás”). Az „ingyenes” hosszú figyelmeztetése egy „Mit jelent az ingyenes?” lenyitóba került.
+- **Kulcsok két oszlopban**, mellettük „✓ beállítva” jelzés. Az Anthropic-kulcs címkéje már nem állítja, hogy az agenthez kötelező (bármelyik szolgáltatóval működik).
+- Az **Agent** fül elején egy helyen van a kiegészítő rendszerprompt, a max lépésszám és a havi keret (eddig három különböző kártyán).
+- Javítva: a jelölőnégyzetek felirata új sorba csúszott; a „Beszerzés:” és az ajánlott-modell sor a kulcsok alatt szétesett; a szám- és legördülő mezők stílus nélküliek voltak; látható fókuszkeret billentyűzetes használathoz.
+
 ## 4.26.0 — Olcsóbb agent, skillek fájlként
 Éles mérés (Groq, ingyenes keret), ugyanaz a feladat (terméknév + ár + mentés): a 4.25-ben 5-6 modellhívás és kb. 21 ezer input token, most 3 hívás és 7,4 ezer token (−65%). Mind az öt éles forgatókönyv zöld.
 - **🟢 `fill_form`: egy hívás egy űrlap.** Több mező kitöltése és a Mentés egyetlen eszközhívásban. Eddig minden mező külön modellhívás volt, és minden hívás újraküldte a teljes kontextust. A rutinfelvétel a `fill_form`-ot mezőnkénti lépésekre bontja, így a rutinok és a CSV-futtatás ugyanúgy működnek.
