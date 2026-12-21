@@ -740,14 +740,14 @@ function bindEvents() {
   const workDirBtn = document.getElementById("workDirBtn");
   if (workDirBtn) {
     // induláskor jelezzük, ha már van perzisztált mappa
-    getWorkFolder().then((d) => { if (d) workDirBtn.title = `Munkamappa: ${d.name} (kattints a cseréhez)`; }).catch(() => {});
+    getWorkFolder().then((d) => { if (d) workDirBtn.title = L(`Munkamappa: ${d.name} (kattints a cseréhez)`, `Work folder: ${d.name} (click to change)`); }).catch(() => {});
     workDirBtn.addEventListener("click", async () => {
       try {
         const name = await pickWorkFolder();
-        workDirBtn.title = `Munkamappa: ${name} (kattints a cseréhez)`;
-        updateStatus(`📁 Munkamappa: ${name}`);
+        workDirBtn.title = L(`Munkamappa: ${name} (kattints a cseréhez)`, `Work folder: ${name} (click to change)`);
+        updateStatus(`📁 ${L("Munkamappa", "Work folder")}: ${name}`);
         setTimeout(() => updateStatus(""), 2500);
-      } catch (e) { if (e && e.name !== "AbortError") updateStatus("Mappa kijelölése megszakadt."); }
+      } catch (e) { if (e && e.name !== "AbortError") updateStatus(L("Mappa kijelölése megszakadt.", "Choosing the folder was interrupted.")); }
     });
   }
   const exportChatBtn = document.getElementById("exportChatBtn");
@@ -2340,7 +2340,7 @@ async function loadMcpTools() {
       }
     } catch (e) {
       console.warn("MCP szerver hiba:", sv.url, e);
-      appendSystemMessage(L(`⚠️ Az MCP-szerver nem elérhető: ${escapeHtml(sv.url)}`, `⚠️ MCP server unreachable: ${escapeHtml(sv.url)}`));
+      appendSystemMessage(L(`⚠️ Az MCP-szerver nem elérhető: ${sv.url}`, `⚠️ MCP server unreachable: ${sv.url}`));
     }
   }
   return _mcpTools;
@@ -2499,6 +2499,11 @@ function isRequestTooLarge(err) {
 // / "Please retry in 10.1s"; OpenAI/egyéb: Retry-After). Ha nincs, 0-t ad → a hívó default-ot használ.
 function parseRetrySeconds(err) {
   const t = (err && err.message) || "";
+  // Groq: "Please try again in 7m12.5s" / "in 2.4s" / "in 450ms"
+  const g = t.match(/try again in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)s)?(?:([\d.]+)ms)?/i);
+  if (g && (g[1] || g[2] || g[3] || g[4])) {
+    return Math.ceil((+g[1] || 0) * 3600 + (+g[2] || 0) * 60 + (parseFloat(g[3]) || 0) + (parseFloat(g[4]) || 0) / 1000);
+  }
   let m = t.match(/retry in ([\d.]+)\s*s/i) || t.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/i) ||
           t.match(/retry[-\s]?after["\s:]+(\d+)/i);
   return m ? Math.ceil(parseFloat(m[1])) : 0;

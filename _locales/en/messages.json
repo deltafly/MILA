@@ -601,5 +601,47 @@
   "uiLang": {
     "message": "en",
     "description": "Language code of this message file; the code reads it to know which language the UI really shows."
+  },
+  "routinesTitle": {
+    "message": "Routines"
+  },
+  "exportChatTitle": {
+    "message": "Export chat (.md)"
+  },
+  "promptsTitle": {
+    "message": "Prompt library"
+  },
+  "modelLabel": {
+    "message": "Model"
+  },
+  "providerLabel": {
+    "message": "Provider"
+  },
+  "searchPlaceholder": {
+    "message": "Search…"
+  },
+  "routinesHeading": {
+    "message": "🔁 Routines"
+  },
+  "rtImport": {
+    "message": "📥 Import"
+  },
+  "rtExportAll": {
+    "message": "📤 Export all"
+  },
+  "promptsHeading": {
+    "message": "✨ Prompts"
+  },
+  "promptSaveCurrent": {
+    "message": "➕ Save current"
+  },
+  "messageLabel": {
+    "message": "Message"
+  },
+  "pageCtxTitle": {
+    "message": "Add the current page's text to the chat"
+  },
+  "workDirTitle": {
+    "message": "Choose a work folder (Mila uploads from and saves to it)"
   }
 }

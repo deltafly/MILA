@@ -126,5 +126,6 @@
   document.addEventListener("DOMContentLoaded", () => {
     const b = document.getElementById("mcpBridgeBtn");
     if (b) b.addEventListener("click", toggle);
+    updateBtn();
   });
 })();

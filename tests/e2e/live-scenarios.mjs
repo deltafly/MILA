@@ -1,5 +1,7 @@
 // Live scenarios: the same demo admin pages, driven by a REAL model (LIVE=provider/model).
 // Only the outcome on the page is checked; the path the model takes is up to it.
+import { routineBulkCheck } from "./scenarios.mjs";
+
 export const liveScenarios = [
   {
     name: "live form: rename and save",
@@ -39,5 +41,11 @@ export const liveScenarios = [
       const out = await page.evaluate(`document.getElementById("out")?.textContent || ""`);
       expect(out === "Saved: Arbor sofa XL", `page shows "Saved: Arbor sofa XL" (got "${out}")`);
     },
+  },
+  {
+    name: "live routine: record, save, bulk run from CSV (one row with a changed layout)",
+    fixture: "bulk.html?sku=A1",
+    task: "Set the product name to Arbor sofa, the price to 199000 and save.",
+    async check(args) { await routineBulkCheck(args, { variantRow: true, timeoutS: 900 }); },
   },
 ];

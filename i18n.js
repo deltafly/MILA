@@ -49,6 +49,12 @@ function applyI18n(root) {
     }
   });
 
+  // Csak aria-label (pl. legördülők): <select data-i18n-aria="kulcs">
+  scope.querySelectorAll("[data-i18n-aria]").forEach((el) => {
+    const msg = t(el.getAttribute("data-i18n-aria"));
+    if (msg && msg !== el.getAttribute("data-i18n-aria")) el.setAttribute("aria-label", msg);
+  });
+
   // <html lang> beállítása az aktuális UI-nyelvre
   try {
     const ui = chrome.i18n.getMessage("uiLang") || chrome.i18n.getUILanguage();

@@ -1,5 +1,18 @@
 # Changelog
 
+## 4.25.0 — Tömeges rutin CSV-ből, éles rutin-teszt, felületi javítások
+- **🟢 Tömeges futtatás CSV-ből.** A rutin előnézetében a „📄 Tömegesen CSV-ből” gomb a táblázat minden sorára lefuttatja a rutint, modellhívás nélkül. Az Excelből mentett `;`-s és a `,`-s CSV is jó, idézőjeles mezővel együtt. A Mila javasolja, melyik oszlop melyik mezőbe kerüljön, ez átállítható, vagy adható fix érték minden sorra. Egy `url` oszlop esetén minden sor a saját oldalán indul. Van „Csak az első sor (próba)” gomb, leállítás futás közben, a végén összesítő és letölthető eredmény-CSV soronkénti `mila_status` és `mila_error` oszloppal. Elakadt lépésnél csak akkor hív AI-t, ha ez be van kapcsolva; az AI által talált új elem a következő sorokra azonnal él, a rutinba mentés a végén jóváhagyással történik. Visszafordíthatatlan lépéshez (pl. törlés) egyszer, előre kell engedélyt adni.
+- **🟢 Éles rutin-teszt (Groq, ingyenes keret).** Az agent felveszi a futást, rutinként mentjük, majd CSV-ből három terméken fut, ebből egy oldal megváltozott elrendezésű. Mindhárom sor sikerült. A teszt két hibát hozott elő:
+  - Az AI-javítás nem váltott modellt rate-limitnél, és a kiválasztott (épp limitált) modellel próbálkozott tovább. Most a fő agenthez hasonlóan szabad modellre vált, és csak ha nincs ilyen, akkor vár; túl nagy kérésnél takarékos módra vált.
+  - A Groq „try again in 7m12.5s” várakozási idejét a Mila nem értette (12 mp-et várt). Most percet, másodpercet és ezredmásodpercet is olvas.
+- **🟢 A rutin a saját kezdőoldalán indul.** Ha az első lépés nem oldalmegnyitás, és a lap máshol áll, a Mila előbb megnyitja a felvétel kezdő URL-jét.
+- **🟢 Változók alapértéke.** A felvételkor beírt érték lesz a változó alapértéke; az előnézet a mező nevét mutatja `«v1»` helyett.
+- A rutin-űrlapok (mentés, paraméterek, előnézet, tömeges futtatás) eddig stílus nélkül, középre zártan és dőlten jelentek meg; most rendes űrlapok. Az előnézetben dupla volt a számozás.
+- Kontraszt: a kitöltött narancs gombokon a fehér felirat 3,1:1 volt; sötétebb árnyalattal 4,95:1. A törlés gomb és a beállítások lábléce is javítva.
+- Angol felületen magyarul maradt oldalsáv-feliratok: Rutinok, Promptok, Bezár, Keresés, Export mind, Aktuális mentése, munkamappa, lapszöveg, MCP-híd, a legördülők és az üzenetmező akadálymentes neve.
+- Rendszerüzenetekben a nevek és célok duplán escape-elve jelentek meg (`&quot;`).
+- Tesztek: új mock-forgatókönyv (felvétel, mentés, CSV-futtatás modellhívás nélkül, idézőjeles mező) és élő forgatókönyv megváltozott elrendezésű sorral.
+
 ## 4.24.0 — Éles teszt Groq ingyenes kerettel: négy hiba javítva, takarékos mód
 Az első éles próbán (Groq, Qwen 3.8 27B, ingyenes keret) a négy demó admin feladatból egy sikerült. A javítások után mind a négy sikerül, kevesebb lépésből.
 - **🟢 Az átmeneti percenkénti keret nem „túl nagy kérés”.** A Groq „Limit 8000, Used 5200, Requested 4000” hibáját a Mila végleges hibának vette, és leállt. Most csak akkor „túl nagy”, ha egyetlen kérés meghaladja a keretet; különben kivárja, vagy másik modellre vált.

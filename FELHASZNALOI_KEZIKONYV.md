@@ -132,6 +132,8 @@ Egy sikeres agent-futás után megjelenik a **💾 Mentés rutinként** gomb. A 
 
 - **Változók:** a beírt szövegekből változó lesz. Futtatáskor a Mila megkérdezi az értékeket, és ha kéred, megjegyzi őket legközelebbre.
 - **Önjavítás:** ha az oldal megváltozott, és egy lépés eleme már nem található, a Mila arra az egy lépésre bekapcsolja az AI-t. A futás végén felajánlja, hogy a javított lépést elmenti a rutinba.
+- **Kezdőoldal:** ha a rutin nem oldalmegnyitással kezdődik, és épp másik oldalon állsz, a Mila előbb megnyitja azt az oldalt, ahol felvetted.
+- **Tömeges futtatás CSV-ből:** a rutin előnézetében a **📄 Tömegesen CSV-ből** gomb a táblázat minden sorára lefuttatja a rutint (például 200 termék árára). A táblázatot Excelből CSV-ként mentsd; az első sor a fejléc, a `;` és a `,` elválasztó is jó. A Mila javasolja, melyik oszlop melyik mezőbe kerüljön; ezt átállíthatod, vagy megadhatsz egy minden sorra érvényes fix értéket. Ha van `url` oszlop, minden sor a saját oldalán indul (például a termék szerkesztő linkjén). Az összes sor előtt érdemes a **Csak az első sor (próba)** gombbal kipróbálni. A sorok modell nélkül futnak; csak egy elakadt lépésnél hív AI-t, és csak ha ezt bekapcsolva hagyod. A végén összesítőt kapsz, és letöltheted a táblázatot soronként `mila_status` és `mila_error` oszloppal. A „lefutott” azt jelenti, hogy minden lépés végrehajtódott; néhány eredményt érdemes az oldalon is megnézni.
 - **Könyvtár:** a 🔁 gomb alatt futtathatod, törölheted, importálhatod és exportálhatod a rutinokat.
 - **Emlékeztető:** a ⏰ gombbal napi vagy heti emlékeztetőt kérhetsz. A rutin nem fut le magától; az értesítésre kattintva egy kattintással indíthatod.
 

@@ -17,7 +17,82 @@ export function findIndex(state, needle) {
   return hit.i;
 }
 
+
+const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Routine test, shared by the mock and the live suite: save the run that just finished as a
+// routine, then run it from a CSV over other products. The bulk run itself makes no model
+// calls unless a step gets stuck (the ?v=2 row has a changed layout on purpose).
+export async function routineBulkCheck({ page, panel, base, requests, expect }, { variantRow = false, timeoutS = 90 } = {}) {
+  expect((await page.evaluate(`document.getElementById("out").textContent`)) === "Saved: Arbor sofa", "agent run saved A1 as Arbor sofa");
+  const saved = await panel.evaluate(`(async () => {
+    document.getElementById("saveRoutineBtn").click();
+    document.getElementById("rtName").value = "Price update";
+    document.getElementById("rtSave").click();
+    await new Promise((r) => setTimeout(r, 400));
+    const r = (await getRoutines())[0];
+    return r ? { steps: r.steps.map((s) => s.action), vars: r.variables.map((v) => v.label + "=" + v.value) } : null;
+  })()`);
+  expect(saved && saved.vars.length === 2, `routine saved with 2 variables (got ${JSON.stringify(saved)})`);
+  expect(saved && saved.steps.filter((a) => a === "click").length >= 1, "routine has the Save click");
+  await page.evaluate(`localStorage.removeItem("saves")`);
+  const callsBefore = requests.length;
+  const rows = [
+    ["url", "name", "price"],
+    [`${base}/bulk.html?sku=A2`, "Birch chair", "45000"],
+    [`${base}/bulk.html?sku=A3`, "\"Oak table; large\"", "120000"],
+  ];
+  if (variantRow) rows.push([`${base}/bulk.html?sku=A4&v=2`, "Brass lamp", "30000"]);
+  const csv = rows.map((r) => r.join(";")).join("\r\n");
+  await panel.evaluate(`(async () => {
+    const r = (await getRoutines())[0];
+    const w = openBulkForm(r, ${JSON.stringify(csv)}, "products.csv");
+    w.querySelector("#bkRun").click();
+  })()`);
+  let finished = false;
+  for (let i = 0; i < timeoutS * 2 && !finished; i++) {
+    await sleepMs(500);
+    finished = await panel.evaluate(`(() => {
+      const yes = [...document.querySelectorAll(".confirm-yes")].find((b) => !b.dataset.done);
+      if (yes) { yes.dataset.done = "1"; yes.click(); }
+      const box = [...document.querySelectorAll(".bulk-progress")].pop();
+      return !!box && !box.querySelector("#bkStop");
+    })()`);
+  }
+  expect(finished, "bulk run finished");
+  const report = await panel.evaluate(`[...document.querySelectorAll(".bulk-progress")].pop()?.innerText || ""`);
+  const saves = JSON.parse((await page.evaluate(`localStorage.getItem("saves")`)) || "[]");
+  const got = (sku) => saves.filter((x) => x.sku === sku).pop();
+  expect(got("A2")?.name === "Birch chair" && got("A2")?.price === "45000", `A2 saved as Birch chair / 45000 (got ${JSON.stringify(got("A2"))})`);
+  expect(got("A3")?.name === "Oak table; large" && got("A3")?.price === "120000", `A3 saved with the quoted name (got ${JSON.stringify(got("A3"))})`);
+  if (variantRow) {
+    expect(got("A4")?.name === "Brass lamp" && got("A4")?.price === "30000", `A4 (changed layout) saved via AI fix (got ${JSON.stringify(got("A4"))})`);
+    const chat = await panel.evaluate(`document.getElementById("chat").innerText`);
+    expect(/AI fallback|AI-fallback/.test(chat), "the changed layout used the AI fix");
+    try { (await import("node:fs")).writeFileSync(new URL("./live-logs/bulk-chat.txt", import.meta.url), chat); } catch (e) {}
+  } else {
+    expect(requests.length === callsBefore, `bulk run made no model calls (made ${requests.length - callsBefore})`);
+  }
+  expect(saves.length === rows.length - 1, `one save per row (got ${saves.length}): ${report.replace(/\s+/g, " ").slice(0, 200)}`);
+}
+
 export const scenarios = [
+  {
+    name: "routine: record, save, bulk run from CSV",
+    fixture: "bulk.html?sku=A1",
+    task: "Set the product name to Arbor sofa, the price to 199000 and save.",
+    next(req, ctx) {
+      const s = ctx.scratch;
+      s.step = (s.step || 0) + 1;
+      if (s.step === 1) return { tool: "get_page_state", args: {} };
+      if (s.step === 2) { s.st = lastToolResult(req); return { tool: "type", args: { index: findIndex(s.st, "Product name"), text: "Arbor sofa", clear: true } }; }
+      if (s.step === 3) return { tool: "type", args: { index: findIndex(s.st, "Price"), text: "199000", clear: true } };
+      if (s.step === 4) return { tool: "click", args: { index: findIndex(s.st, "Save") } };
+      if (s.step === 5) return { tool: "done", args: { summary: "Saved." } };
+      return { text: "done" };
+    },
+    async check(args) { await routineBulkCheck(args); },
+  },
   {
     name: "form: type + click + done",
     fixture: "form.html",

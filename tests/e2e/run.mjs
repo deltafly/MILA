@@ -161,7 +161,7 @@ try {
     const expect = (ok, label) => checks.push({ ok: !!ok, label });
     if (runError) expect(false, "run finished: " + runError);
     if (current.scriptError) expect(false, "scenario script: " + current.scriptError);
-    try { await sc.check({ page: page.c, requests: current.requests, chatText, expect, scratch: current.scratch }); } catch (e) { expect(false, "check threw: " + e.message); }
+    try { await sc.check({ page: page.c, panel: panel.c, base, requests: current.requests, chatText, expect, scratch: current.scratch }); } catch (e) { expect(false, "check threw: " + e.message); }
     const pageEx = page.c.exceptions.filter((x) => !/favicon/.test(x));
     expect(panel.c.exceptions.length === 0, "no exceptions in side panel" + (panel.c.exceptions.length ? ": " + panel.c.exceptions[0].slice(0, 200) : ""));
     if (process.env.DUMP_DIR) fs.writeFileSync(path.join(process.env.DUMP_DIR, sc.name.replace(/\W+/g, "_") + ".json"), JSON.stringify(current.requests, null, 2));

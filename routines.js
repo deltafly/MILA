@@ -40,8 +40,9 @@ function detectVariables(steps) {
       const key = "v" + (++n);
       const loc = s.locator || {};
       const label = (loc.placeholder || loc.ariaLabel || loc.text || s.text || ("Mező " + n)).toString().slice(0, 60);
+      const sample = typeof s.value === "string" ? s.value : "";
       s.value = { var: key };
-      vars.push({ key, label, source: "prompt", value: "" });
+      vars.push({ key, label, source: "prompt", value: sample }); // a felvett érték az alapérték
     }
   }
   return vars;
@@ -53,7 +54,7 @@ function offerSaveRoutine(run) {
   const bar = document.createElement("div");
   bar.className = "msg system";
   const label = `💾 ${L("Mentés rutinként", "Save as routine")} (${run.steps.length} ${L("lépés", "steps")})`;
-  bar.innerHTML = `<button class="btn-secondary" id="saveRoutineBtn">${label}</button><span id="saveRoutineHint" style="margin-left:8px;font-size:12px;opacity:.8;"></span>`;
+  bar.innerHTML = `<button class="btn-secondary" id="saveRoutineBtn">${label}</button><span id="saveRoutineHint" class="rt-hint" style="margin-left:8px"></span>`;
   chatEl.appendChild(bar);
   chatEl.scrollTop = chatEl.scrollHeight;
   bar.querySelector("#saveRoutineBtn").addEventListener("click", () => openSaveRoutineForm(run));
@@ -115,7 +116,7 @@ async function cycleSchedule(r) {
       }
     }
   } catch (e) {}
-  appendSystemMessage(`⏰ ${escapeHtml(r.name)}: ${next === "off" ? L("ütemezés ki", "schedule off") : (next === "daily" ? L("napi emlékeztető", "daily reminder") : L("heti emlékeztető", "weekly reminder"))}`);
+  appendSystemMessage(`⏰ ${r.name}: ${next === "off" ? L("ütemezés ki", "schedule off") : (next === "daily" ? L("napi emlékeztető", "daily reminder") : L("heti emlékeztető", "weekly reminder"))}`);
   openRoutinesPanel();
 }
 
@@ -161,11 +162,11 @@ async function openRoutinesPanel() {
 }
 
 // Egy lépés ember által olvasható leírása (előnézethez).
-function stepHuman(s) {
+function stepHuman(s, vars) {
   if (s.action === "navigate") return `${L("Megnyitja", "Opens")}: ${s.url || ""}`;
   if (s.action === "click") return `${L("Rákattint", "Clicks")}: ${s.text || "—"}`;
   if (s.action === "type") {
-    const v = (s.value && s.value.var) ? "«" + s.value.var + "»" : (typeof s.value === "string" ? s.value : (s.text || ""));
+    const v = (s.value && s.value.var) ? "«" + (((vars || []).find((x) => x.key === s.value.var) || {}).label || s.value.var) + "»" : (typeof s.value === "string" ? s.value : (s.text || ""));
     const f = (s.locator && (s.locator.placeholder || s.locator.ariaLabel || s.locator.text)) || "";
     return `${L("Beír", "Types")}${f ? " (" + f + ")" : ""}: ${v}`;
   }
@@ -182,7 +183,7 @@ function stepHuman(s) {
 function previewRoutine(r) {
   const wrap = document.createElement("div");
   wrap.className = "msg system";
-  const steps = (r.steps || []).map((s, i) => `<li>${i + 1}. ${escapeHtml(stepHuman(s))}</li>`).join("");
+  const steps = (r.steps || []).map((s) => `<li>${escapeHtml(stepHuman(s, r.variables))}</li>`).join("");
   const heal = (r.stats && r.stats.healNeeded) ? ` <span title="${L("egy korábbi futáskor egy lépés elavult", "a step was stale in a previous run")}">⚠️</span>` : "";
   wrap.innerHTML = `
     <div class="rt-form">
@@ -190,12 +191,14 @@ function previewRoutine(r) {
       <ol style="margin:4px 0 0 16px;padding:0;font-size:13px;line-height:1.5">${steps}</ol>
       <div class="rt-row">
         <button class="btn-primary" id="rpRun">▶ ${L("Futtatás", "Run")}</button>
+        <button class="btn-secondary" id="rpCsv" title="${L("A rutin a táblázat minden sorára lefut", "Runs the routine once for every row of a table")}">📄 ${L("Tömegesen CSV-ből", "Bulk from CSV")}</button>
         <button class="btn-secondary" id="rpNo">${L("Mégse", "Cancel")}</button>
       </div>
     </div>`;
   chatEl.appendChild(wrap);
   chatEl.scrollTop = chatEl.scrollHeight;
   wrap.querySelector("#rpNo").addEventListener("click", () => wrap.remove());
+  wrap.querySelector("#rpCsv").addEventListener("click", () => { wrap.remove(); openBulkFromFile(r); });
   wrap.querySelector("#rpRun").addEventListener("click", () => {
     wrap.querySelector(".rt-form").innerHTML = `<span class="handoff-done">▶ ${L("Indítás…", "Starting…")}</span>`;
     runRoutine(r);
@@ -228,13 +231,14 @@ async function aiFallbackStep(tabId, goal) {
     const system = (await buildAgentSystemPrompt(tabInfo)) +
       "\n\n# Scope\nDo ONLY this one sub-task of a saved routine, then call done(). Nothing else. Sub-task: " + goal;
     let messages = await adapter.buildInitialMessages(goal, []);
+    const req = { model: pickFallbackModel(provider, model), apiKey, system, messages, tools: adapter.buildTools(AGENT_TOOLS) };
     let healLocator = null;
-    appendSystemMessage(`🤖 ${L("AI-fallback erre a lépésre", "AI fallback for this step")}: ${escapeHtml((goal || "").slice(0, 80))}`);
+    appendSystemMessage(`🤖 ${L("AI-fallback erre a lépésre", "AI fallback for this step")}: ${(goal || "").slice(0, 80)}`);
     for (let i = 0; i < 5; i++) {
       if (typeof OPT !== "undefined" && OPT.pruneOldScreenshots && adapter.pruneScreenshots) {
         try { adapter.pruneScreenshots(messages); } catch (e) {}
       }
-      const resp = await withTimeout(adapter.call({ model, apiKey, system, messages, tools: adapter.buildTools(AGENT_TOOLS), signal: undefined }), 90000, "AI-fallback");
+      const resp = await fallbackCall(adapter, req);
       const parsed = adapter.parseResponse(resp);
       const toolCalls = parsed.toolCalls || [];
       if (!toolCalls.length) break;
@@ -262,26 +266,82 @@ async function aiFallbackStep(tabId, goal) {
     return { ok: !!healLocator, locator: healLocator };
   } catch (e) {
     console.warn("[routine] AI-fallback hiba:", e);
+    appendSystemMessage(`⚠️ ${L("AI-javítás sikertelen", "AI fix failed")}: ${String(e.message || e).slice(0, 300)}`);
     return { ok: false };
   }
 }
 
+// Az AI-fallback modellje: a kiválasztott, kivéve ha épp rate-limit alatt van (a fő agent-futás
+// ezt feljegyzi) — ilyenkor a szolgáltató egy szabad modellje.
+function pickFallbackModel(provider, model) {
+  try {
+    if ((_modelCooldownUntil.get(model) || 0) <= Date.now()) return model;
+    const free = availableModels(provider, Date.now());
+    return free.find((m) => modelSupportsVision(provider, m)) || free[0] || model;
+  } catch (e) { return model; }
+}
+
+// Az AI-fallback modellhívása a fő agent-hurok védelmeivel: rate-limitnél előbb másik szabad
+// modellre vált (az ingyenes keret modellenként külön van), ha nincs ilyen, kivárja a legkorábbi
+// felszabadulást; túl nagy kérésnél takarékos módra vált (kép nélkül, rövidebb elemlista).
+async function fallbackCall(adapter, req) {
+  const provider = providerSelect.value;
+  let lean = false;
+  for (let attempt = 1; attempt <= 6; attempt++) {
+    try {
+      if (lean && typeof shrinkForLowBudget === "function") shrinkForLowBudget(req.messages);
+      try { _agentModel = req.model; } catch (e) {}
+      return await withTimeout(adapter.call({ ...req, signal: undefined }), 90000, "AI-fallback");
+    } catch (e) {
+      if (!lean && typeof isRequestTooLarge === "function" && isRequestTooLarge(e)) { lean = true; continue; }
+      const rate = e && (e.status === 429 || e.status === 503 || /\b(429|rate.?limit|quota|overloaded|too many requests)\b/i.test(e.message || ""));
+      if (!rate || attempt === 6) throw e;
+      const retryS = typeof parseRetrySeconds === "function" ? parseRetrySeconds(e) : 0;
+      try { _modelCooldownUntil.set(req.model, Date.now() + Math.max(retryS * 1000, 60000)); } catch (x) {}
+      const free = (typeof availableModels === "function" ? availableModels(provider, Date.now()) : []).filter((m) => m !== req.model);
+      if (free.length) {
+        const next = free.find((m) => modelSupportsVision(provider, m)) || free[0];
+        appendSystemMessage(`🔄 ${L(`Rate-limit (${req.model}) → váltok: ${next}`, `Rate limit (${req.model}) → switching to ${next}`)}`);
+        req.model = next;
+        continue;
+      }
+      const soon = typeof soonestFreeAt === "function" ? soonestFreeAt(provider) - Date.now() : 0;
+      const waitS = Math.min(65, Math.max(Math.ceil(soon / 1000), retryS + 1, 12));
+      appendSystemMessage(`⏳ ${L(`Rate-limit, várok ${waitS} mp-et…`, `Rate limit, waiting ${waitS} s…`)}`);
+      await new Promise((r) => setTimeout(r, waitS * 1000));
+      try { const f = availableModels(provider, Date.now()); if (f.length && !f.includes(req.model)) req.model = f[0]; } catch (x) {}
+    }
+  }
+}
+
 // ---- Visszajátszás ----
-async function runRoutine(routine) {
-  const values = await promptVariables(routine.variables || []);
-  if (values === null) return; // mégse
-  const tabRes = await chrome.runtime.sendMessage({ type: "GET_ACTIVE_TAB" });
-  if (!tabRes || !tabRes.ok) { appendErrorMessage(L("Nincs használható lap.", "No usable tab.")); return; }
-  const tabId = tabRes.tab.id;
-  appendSystemMessage(`🔁 ${L("Rutin indul", "Running routine")}: ${escapeHtml(routine.name)}`);
+// Egy futás (egy kitöltés) a rutin lépéseivel. Nem ír hibát a chatbe: eredményt ad vissza,
+// így az egyszeri futás és a tömeges (CSV) futás ugyanazt a motort használja.
+// ctx: { bulk, aiFallback (alap: true), allowDestructive (true/false/undefined = kérdez),
+//        skipFirst (az első navigate lépést a CSV-sor URL-je helyettesíti), abort() }
+// → { ok: true, heals } | { ok: false, stepNo, step, error, stopped }
+async function replaySteps(routine, values, tabId, ctx = {}) {
+  const heals = []; // {step, locator}: az AI-fallback által talált friss locatorok
+  const sub = (v) => String(v).replace(/\{\{([\w.-]+)\}\}/g, (m, k) => (values[k] != null ? String(values[k]) : m));
+  const useAi = ctx.aiFallback !== false;
+  const fail = (stepNo, step, error) => ({ ok: false, stepNo, step, error: error || "" });
+  // Elakadt lépés: AI-fallback (ha engedélyezett), különben hiba.
+  const recover = async (stepNo, step, goal) => {
+    if (!useAi) return fail(stepNo, step, L("az elem nem található", "element not found"));
+    const fb = await aiFallbackStep(tabId, goal);
+    if (!fb.ok) return fail(stepNo, step, L("az elem nem található, az AI sem találta", "element not found, the AI could not find it either"));
+    if (fb.locator) heals.push({ step, locator: fb.locator });
+    return null;
+  };
 
   let stepNo = 0;
-  const pendingHeals = []; // {step, locator} — AI-fallback által javított locatorok (jóváhagyásra)
   for (const step of routine.steps) {
     stepNo++;
+    if (ctx.abort && ctx.abort()) return { ...fail(stepNo, step, L("leállítva", "stopped")), stopped: true };
+    if (ctx.skipFirst && stepNo === 1) continue;
     try {
       if (step.action === "navigate") {
-        await chrome.runtime.sendMessage({ type: "NAVIGATE", tabId, url: step.url });
+        await chrome.runtime.sendMessage({ type: "NAVIGATE", tabId, url: sub(step.url || "") });
         await settle(tabId, 15000);
       } else if (step.action === "go_back") {
         await chrome.runtime.sendMessage({ type: "GO_BACK", tabId });
@@ -295,39 +355,47 @@ async function runRoutine(routine) {
       } else if (step.action === "widget_set") {
         // Csomagolt widget-művelet (CKEditor/Chosen/Select2/rejtett mező) — {{var}} helyettesítés az értékben.
         let value = step.value;
-        const sub = (v) => String(v).replace(/\{\{(\w+)\}\}/g, (m, k) => (values[k] != null ? String(values[k]) : m));
+        if (value && typeof value === "object" && !Array.isArray(value) && value.var) value = values[value.var] != null ? values[value.var] : "";
         try { value = Array.isArray(value) ? value.map(sub) : (value == null ? value : sub(value)); } catch (e) {}
         const r = await chrome.runtime.sendMessage({ type: "WIDGET_SET", tabId, op: step.op, target: step.target, value, allFrames: true });
-        if (!r || !r.ok) appendSystemMessage(L(`⚠️ ${stepNo}. lépés (widget_set) hiba: ${(r && r.error) || "ismeretlen"}`, `Step ${stepNo} (widget_set) error: ${(r && r.error) || "unknown"}`));
+        if (!r || !r.ok) {
+          const err = (r && r.error) || L("ismeretlen", "unknown");
+          if (ctx.bulk) return fail(stepNo, step, "widget_set: " + err);
+          appendSystemMessage(L(`⚠️ ${stepNo}. lépés (widget_set) hiba: ${err}`, `Step ${stepNo} (widget_set) error: ${err}`));
+        }
         await settle(tabId);
       /* @dev-only:start */
       } else if (step.action === "run_js") {
         // JS-injektálás a lap MAIN-world-jébe (CKEditor/Chosen/stb. widgetek beállítása).
-        // A {{var}} placeholdereket a rutin-változókkal helyettesítjük.
-        let code = step.code || "";
-        try { code = code.replace(/\{\{(\w+)\}\}/g, (m, v) => (values[v] != null ? String(values[v]) : m)); } catch (e) {}
-        const r = await chrome.runtime.sendMessage({ type: "RUN_JS", tabId, code, allFrames: step.allFrames !== false });
-        if (!r || !r.ok) appendSystemMessage(L(`⚠️ ${stepNo}. lépés (run_js) hiba: ${(r && r.error) || "ismeretlen"}`, `Step ${stepNo} (run_js) error: ${(r && r.error) || "unknown"}`));
+        const r = await chrome.runtime.sendMessage({ type: "RUN_JS", tabId, code: sub(step.code || ""), allFrames: step.allFrames !== false });
+        if (!r || !r.ok) {
+          const err = (r && r.error) || L("ismeretlen", "unknown");
+          if (ctx.bulk) return fail(stepNo, step, "run_js: " + err);
+          appendSystemMessage(L(`⚠️ ${stepNo}. lépés (run_js) hiba: ${err}`, `Step ${stepNo} (run_js) error: ${err}`));
+        }
         await settle(tabId);
       /* @dev-only:end */
       } else if (step.action === "click") {
-        // write-gate: visszafordíthatatlan gyanús lépésnél jóváhagyás
-        if (typeof OPT !== "undefined" && OPT.writeGate && OPT.writeGate.enabled &&
+        // write-gate: visszafordíthatatlan gyanús lépésnél jóváhagyás (tömegesnél előre, egyszer)
+        if (ctx.allowDestructive !== true && typeof OPT !== "undefined" && OPT.writeGate && OPT.writeGate.enabled &&
             typeof isDestructiveText === "function" && isDestructiveText(step.text)) {
-          const ok = await askConfirm(L(
+          const ok = ctx.allowDestructive === false ? false : await askConfirm(L(
             `Megerősítés egy lehetséges visszafordíthatatlan lépéshez: „${(step.text || "").slice(0, 60)}". Engedélyezed?`,
             `Confirm a possibly irreversible step: "${(step.text || "").slice(0, 60)}". Allow?`
           ));
-          if (!ok) { appendSystemMessage(L(`⏹️ ${stepNo}. lépés kihagyva (nem engedélyezted).`, `Step ${stepNo} skipped (declined).`)); continue; }
+          if (!ok) {
+            if (ctx.bulk) return fail(stepNo, step, L("nem engedélyezett lépés", "step not allowed"));
+            appendSystemMessage(L(`⏹️ ${stepNo}. lépés kihagyva (nem engedélyezted).`, `Step ${stepNo} skipped (declined).`));
+            continue;
+          }
         }
         const beforeUrl = step.expectNav ? await getTabUrl(tabId) : "";
         let usedFallback = false;
-        const res = await replayResolveAct(tabId, { type: "LOCATOR_CLICK", locator: step.locator });
+        const res = await replayResolveAct(tabId, { type: "LOCATOR_CLICK" }, step);
         if (!res.found) {
           usedFallback = true;
-          const fb = await aiFallbackStep(tabId, clickGoal(step));
-          if (!fb.ok) return haltRoutine(routine, stepNo, step);
-          if (fb.locator) pendingHeals.push({ step, locator: fb.locator });
+          const bad = await recover(stepNo, step, clickGoal(step));
+          if (bad) return bad;
         }
         await settle(tabId);
         // POSTCONDITION: ha a lépés navigációt várt, de az URL nem változott, a locator
@@ -335,34 +403,68 @@ async function runRoutine(routine) {
         if (!usedFallback && step.expectNav) {
           const afterUrl = await getTabUrl(tabId);
           if (afterUrl && beforeUrl && afterUrl === beforeUrl) {
-            appendSystemMessage(L(`↻ ${stepNo}. lépés: a várt oldalváltás elmaradt — AI-fallback.`, `Step ${stepNo}: expected navigation didn't happen — AI fallback.`));
-            const fb = await aiFallbackStep(tabId, clickGoal(step));
-            if (!fb.ok) return haltRoutine(routine, stepNo, step);
-            if (fb.locator) pendingHeals.push({ step, locator: fb.locator });
+            if (!ctx.bulk) appendSystemMessage(L(`↻ ${stepNo}. lépés: a várt oldalváltás elmaradt — AI-fallback.`, `Step ${stepNo}: expected navigation didn't happen — AI fallback.`));
+            const bad = await recover(stepNo, step, clickGoal(step));
+            if (bad) return bad;
             await settle(tabId);
           }
         }
       } else if (step.action === "type") {
-        const text = (step.value && step.value.var) ? (values[step.value.var] || "") : (typeof step.value === "string" ? step.value : (step.text || ""));
-        const res = await replayResolveAct(tabId, { type: "LOCATOR_TYPE", locator: step.locator, text, clear: step.clear !== false });
+        const text = (step.value && step.value.var) ? String(values[step.value.var] ?? "") : (typeof step.value === "string" ? sub(step.value) : (step.text || ""));
+        const res = await replayResolveAct(tabId, { type: "LOCATOR_TYPE", text, clear: step.clear !== false }, step);
         if (!res.found) {
-          const fb = await aiFallbackStep(tabId, typeGoal(step, text));
-          if (!fb.ok) return haltRoutine(routine, stepNo, step);
-          if (fb.locator) pendingHeals.push({ step, locator: fb.locator });
+          const bad = await recover(stepNo, step, typeGoal(step, text));
+          if (bad) return bad;
         }
         if (step.submit) { try { await chrome.runtime.sendMessage({ type: "CDP_PRESS_KEY", tabId, key: "Enter" }); } catch (e) {} }
         await settle(tabId);
       } else {
-        // Ismeretlen / ebben a buildben nem támogatott lépés (pl. run_js az áruházi buildben) → jelezzük, nem némán ugorjuk át.
+        // Ismeretlen / ebben a buildben nem támogatott lépés (pl. run_js az áruházi buildben).
+        if (ctx.bulk) return fail(stepNo, step, L(`a(z) ${step.action} lépés ebben a buildben nem támogatott`, `step ${step.action} is not supported in this build`));
         appendSystemMessage(L(`⚠️ ${stepNo}. lépés (${step.action}) ebben a Mila-buildben nem támogatott — kihagyva.`, `Step ${stepNo} (${step.action}) is not supported in this Mila build — skipped.`));
       }
     } catch (e) {
-      return haltRoutine(routine, stepNo, step, e.message);
+      return fail(stepNo, step, e.message);
     }
   }
+  return { ok: true, heals };
+}
 
-  // Highlight-overlay tisztítás a futás végén
+// A rutin kezdőpontja: ha az első lépés nem navigáció, és a lap nem a rutin oldalán áll,
+// előbb megnyitjuk a felvétel kezdő URL-jét (különben a lépések rossz oldalon futnának).
+async function ensureRoutineStart(routine, tabId, url) {
+  const target = url || routine.startUrl || "";
+  if (!target) return;
+  if (!url) {
+    if ((routine.steps[0] || {}).action === "navigate") return;
+    const cur = await getTabUrl(tabId);
+    if (cur && hostOf(cur) === hostOf(target)) return;
+  }
+  await chrome.runtime.sendMessage({ type: "NAVIGATE", tabId, url: target });
+  await settle(tabId, 15000);
+}
+
+// Önjavítás: a friss locator a lépés ELSŐ helyére kerül, a régi tartalék marad (alt).
+function applyHeals(heals) {
+  for (const h of heals) {
+    const old = h.step.locator;
+    h.step.locator = h.locator;
+    h.step.alt = [old, ...(h.step.alt || [])].filter(Boolean).slice(0, 3);
+  }
+}
+
+async function runRoutine(routine) {
+  const values = await promptVariables(routine.variables || []);
+  if (values === null) return; // mégse
+  const tabRes = await chrome.runtime.sendMessage({ type: "GET_ACTIVE_TAB" });
+  if (!tabRes || !tabRes.ok) { appendErrorMessage(L("Nincs használható lap.", "No usable tab.")); return; }
+  const tabId = tabRes.tab.id;
+  appendSystemMessage(`🔁 ${L("Rutin indul", "Running routine")}: ${routine.name}`);
+  try { await ensureRoutineStart(routine, tabId); } catch (e) {}
+
+  const res = await replaySteps(routine, values, tabId, {});
   try { await chrome.runtime.sendMessage({ type: "RUN_IN_TAB", tabId, frameId: 0, payload: { type: "HIGHLIGHT_OFF" } }); } catch (e) {}
+  if (!res.ok) return haltRoutine(routine, res.stepNo, res.step, res.error);
 
   routine.stats = routine.stats || {};
   routine.stats.runs = (routine.stats.runs || 0) + 1;
@@ -371,17 +473,18 @@ async function runRoutine(routine) {
 
   // ÖNJAVÍTÁS (jóváhagyással): ha az AI-fallback friss, működő locatorokat talált,
   // felajánljuk a rutin frissítését — így legközelebb már AI nélkül megy.
+  const pendingHeals = res.heals;
   if (pendingHeals.length) {
     const ok = await askConfirm(L(
       `${pendingHeals.length} lépés locatora elavult volt — az AI megoldotta. Frissítsem a rutint a friss locatorokkal (legközelebb AI nélkül megy)?`,
       `${pendingHeals.length} step locator(s) were stale — AI handled them. Update the routine with the fresh locators (next run without AI)?`
     ));
-    if (ok) { pendingHeals.forEach((p) => { p.step.locator = p.locator; }); routine.updatedAt = Date.now(); }
+    if (ok) { applyHeals(pendingHeals); routine.updatedAt = Date.now(); }
     else { routine.stats.healNeeded = true; }
   }
 
   try { await saveRoutineObj(routine); } catch (e) {}
-  appendSystemMessage(`✓ ${L("Rutin kész", "Routine done")}: ${escapeHtml(routine.name)} (${routine.steps.length} ${L("lépés", "steps")}${pendingHeals.length ? ", " + pendingHeals.length + " " + L("AI-javítás", "AI-fix") : ""})`);
+  appendSystemMessage(`✓ ${L("Rutin kész", "Routine done")}: ${routine.name} (${routine.steps.length} ${L("lépés", "steps")}${pendingHeals.length ? ", " + pendingHeals.length + " " + L("AI-javítás", "AI-fix") : ""})`);
 }
 
 async function settle(tabId, loadMs) {
@@ -391,18 +494,23 @@ async function settle(tabId, loadMs) {
   await new Promise((r) => setTimeout(r, 500));
 }
 
-// Locatort feloldja és cselekszik: előbb a top frame, majd minden frame.
-async function replayResolveAct(tabId, payload) {
-  try {
-    const r = await chrome.runtime.sendMessage({ type: "RUN_IN_TAB", tabId, frameId: 0, payload });
-    if (r && r.ok && r.result && r.result.found) return r.result;
-  } catch (e) {}
-  try {
-    const all = await chrome.runtime.sendMessage({ type: "RUN_IN_ALL_FRAMES", tabId, payload });
-    for (const fr of (all && all.results) || []) {
-      if (fr.result && fr.result.found) return fr.result;
-    }
-  } catch (e) {}
+// Locatort feloldja és cselekszik: előbb a top frame, majd minden frame; a fő locator után
+// a tartalékokat (step.alt: korábbi önjavítás előtti/utáni változatok) is kipróbálja.
+async function replayResolveAct(tabId, payload, step) {
+  const locs = step ? [step.locator, ...(step.alt || [])].filter(Boolean) : [payload.locator];
+  for (const locator of locs) {
+    const p = { ...payload, locator };
+    try {
+      const r = await chrome.runtime.sendMessage({ type: "RUN_IN_TAB", tabId, frameId: 0, payload: p });
+      if (r && r.ok && r.result && r.result.found) return r.result;
+    } catch (e) {}
+    try {
+      const all = await chrome.runtime.sendMessage({ type: "RUN_IN_ALL_FRAMES", tabId, payload: p });
+      for (const fr of (all && all.results) || []) {
+        if (fr.result && fr.result.found) return fr.result;
+      }
+    } catch (e) {}
+  }
   return { found: false };
 }
 
@@ -412,11 +520,278 @@ async function haltRoutine(routine, stepNo, step, err) {
   try { await saveRoutineObj(routine); } catch (e) {}
   const what = step.text || step.url || step.action || "";
   appendErrorMessage(
-    `⚠️ ${L(`A(z) ${stepNo}. lépést nem sikerült visszajátszani`, `Couldn't replay step ${stepNo}`)} ("${escapeHtml(what.toString().slice(0, 60))}")` +
-    (err ? ": " + escapeHtml(err) : "") + ". " +
+    `⚠️ ${L(`A(z) ${stepNo}. lépést nem sikerült visszajátszani`, `Couldn't replay step ${stepNo}`)} ("${what.toString().slice(0, 60)}")` +
+    (err ? ": " + err : "") + ". " +
     L("Az oldal valószínűleg megváltozott. Fejezd be Agent módban (írd be a feladatot), vagy vedd fel újra a rutint.",
       "The page likely changed. Finish in Agent mode (type the task), or re-record the routine.")
   );
+}
+
+// ---- Tömeges futtatás CSV-ből ----
+// A rutin egyszer lefut a táblázat minden sorára, modellhívás nélkül (csak elakadáskor, ha
+// engedélyezed, AI-javítással). A végén riport és letölthető eredmény-CSV.
+
+// CSV-olvasó: idézőjeles mezők ("" = "), sortörés idézőjelen belül, BOM; elválasztó , ; vagy TAB
+// (az első sor alapján — a magyar Excel ;-t ment).
+function parseCsv(text) {
+  text = String(text || "").replace(/^\uFEFF/, "");
+  const first = text.split(/\r?\n/, 1)[0] || "";
+  const count = (ch) => { let n = 0, q = false; for (const c of first) { if (c === '"') q = !q; else if (!q && c === ch) n++; } return n; };
+  const delim = [";", "\t", ","].reduce((best, d) => (count(d) > count(best) ? d : best), ",");
+  const rows = [];
+  let row = [], field = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else q = false; }
+      else field += c;
+    } else if (c === '"' && field === "") q = true;
+    else if (c === delim) { row.push(field); field = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(field); field = "";
+      rows.push(row); row = [];
+    } else field += c;
+  }
+  if (field !== "" || row.length) { row.push(field); rows.push(row); }
+  const nonEmpty = rows.filter((r) => r.some((x) => String(x).trim() !== ""));
+  if (!nonEmpty.length) return { headers: [], rows: [], delim };
+  const headers = nonEmpty[0].map((h, i) => String(h).trim() || ("col" + (i + 1)));
+  const out = nonEmpty.slice(1).map((r) => {
+    const o = {};
+    headers.forEach((h, i) => { o[h] = r[i] != null ? String(r[i]) : ""; });
+    return o;
+  });
+  return { headers, rows: out, delim };
+}
+
+function csvCell(v, delim) {
+  const s = String(v == null ? "" : v);
+  return /["\r\n]/.test(s) || s.includes(delim) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+const URL_HEADERS = ["url", "link", "href", "cím", "cim", "oldal", "page"];
+function normHeader(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, ""); }
+
+// Változó → oszlop tipp: kulcs, címke, részleges egyezés, végül sorrend szerint.
+function guessMapping(variables, headers) {
+  const used = new Set();
+  const free = headers.filter((h) => !URL_HEADERS.includes(normHeader(h)));
+  const map = {};
+  for (const v of variables) {
+    const keys = [v.key, v.label].map(normHeader).filter(Boolean);
+    let hit = headers.find((h) => !used.has(h) && keys.includes(normHeader(h)));
+    if (!hit) hit = headers.find((h) => !used.has(h) && normHeader(h).length > 2 && keys.some((k) => k.includes(normHeader(h)) || normHeader(h).includes(k)));
+    if (hit) { map[v.key] = hit; used.add(hit); }
+  }
+  for (const v of variables) {
+    if (map[v.key]) continue;
+    const next = free.find((h) => !used.has(h));
+    if (next) { map[v.key] = next; used.add(next); }
+  }
+  return map;
+}
+
+function pickCsvFile() {
+  return new Promise((resolve) => {
+    const inp = document.createElement("input");
+    inp.type = "file";
+    inp.accept = ".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain";
+    inp.addEventListener("change", async () => {
+      const f = inp.files && inp.files[0];
+      resolve(f ? { name: f.name, text: await f.text() } : null);
+    });
+    inp.click();
+  });
+}
+
+async function openBulkFromFile(routine) {
+  const f = await pickCsvFile();
+  if (!f) return;
+  openBulkForm(routine, f.text, f.name);
+}
+
+// Oszlop-hozzárendelő űrlap. Visszaadja a wrap elemet (a tesztek is ezen keresztül indítják).
+function openBulkForm(routine, csvText, fileName) {
+  const parsed = parseCsv(csvText);
+  const wrap = document.createElement("div");
+  wrap.className = "msg system bulk-form";
+  if (!parsed.rows.length) {
+    wrap.innerHTML = `<div class="rt-form">❌ ${L("A fájlban nincs adatsor (az első sor a fejléc).", "The file has no data rows (the first row is the header).")}</div>`;
+    chatEl.appendChild(wrap);
+    return wrap;
+  }
+  const vars = (routine.variables || []).filter((v) => v.source !== "fixed");
+  const guess = guessMapping(vars, parsed.headers);
+  const urlGuess = parsed.headers.find((h) => URL_HEADERS.includes(normHeader(h))) || "";
+  const opts = (sel) => [`<option value="">${L("— fix érték —", "— fixed value —")}</option>`]
+    .concat(parsed.headers.map((h) => `<option value="${escapeHtml(h)}"${h === sel ? " selected" : ""}>${escapeHtml(h)}</option>`)).join("");
+  const sample = parsed.rows[0];
+  const hasDestructive = typeof isDestructiveText === "function" && (routine.steps || []).some((s) => s.action === "click" && isDestructiveText(s.text));
+  wrap.innerHTML = `
+    <div class="rt-form">
+      <strong>📄 ${L("Tömeges futtatás", "Bulk run")}: ${escapeHtml(routine.name)}</strong>
+      <div class="rt-hint">${escapeHtml(fileName || "CSV")} · ${parsed.rows.length} ${L("sor", "rows")} · ${parsed.headers.length} ${L("oszlop", "columns")}</div>
+      ${vars.map((v) => `
+        <label class="rt-var">${escapeHtml(v.label)}
+          <select data-k="${escapeHtml(v.key)}">${opts(guess[v.key])}</select>
+          <input data-fixed="${escapeHtml(v.key)}" type="text" value="${escapeHtml(v.value || "")}" placeholder="${L("érték minden sorra", "value for every row")}" ${guess[v.key] ? 'style="display:none"' : ""} />
+        </label>`).join("")}
+      <label class="rt-var">${L("Oldal minden sorhoz (URL-oszlop)", "Page for each row (URL column)")}
+        <select data-url="1"><option value="">${L("— a rutin saját kezdőoldala —", "— the routine's own start page —")}</option>${parsed.headers.map((h) => `<option value="${escapeHtml(h)}"${h === urlGuess ? " selected" : ""}>${escapeHtml(h)}</option>`).join("")}</select>
+      </label>
+      <label class="rt-hint rt-row" style="align-items:center"><input type="checkbox" id="bkAi" checked /> ${L("Elakadáskor AI-javítás (modellhívás, csak ha kell)", "AI fix when a step gets stuck (model call, only when needed)")}</label>
+      ${hasDestructive ? `<label class="rt-hint rt-row" style="align-items:center"><input type="checkbox" id="bkDestr" /> ${L("A rutinban visszafordíthatatlan lépés is van (pl. törlés). Minden sorra engedélyezem.", "The routine has an irreversible step (e.g. delete). Allow it for every row.")}</label>` : ""}
+      <div class="rt-hint" id="bkSample"></div>
+      <div class="rt-row">
+        <button class="btn-primary" id="bkRun">▶ ${L("Mind", "All")} (${parsed.rows.length})</button>
+        <button class="btn-secondary" id="bkFirst">${L("Csak az első sor (próba)", "First row only (test)")}</button>
+        <button class="btn-secondary" id="bkNo">${L("Mégse", "Cancel")}</button>
+      </div>
+    </div>`;
+  chatEl.appendChild(wrap);
+  chatEl.scrollTop = chatEl.scrollHeight;
+
+  const readMapping = () => {
+    const mapping = {}, fixed = {};
+    wrap.querySelectorAll("select[data-k]").forEach((s) => {
+      const k = s.getAttribute("data-k");
+      if (s.value) mapping[k] = s.value;
+      else fixed[k] = wrap.querySelector(`input[data-fixed="${CSS.escape(k)}"]`).value;
+    });
+    const urlCol = wrap.querySelector("select[data-url]").value;
+    return { mapping, fixed, urlCol };
+  };
+  const showSample = () => {
+    const { mapping, fixed, urlCol } = readMapping();
+    const parts = vars.map((v) => `${v.label}: ${mapping[v.key] ? sample[mapping[v.key]] : fixed[v.key]}`);
+    if (urlCol) parts.unshift(`URL: ${sample[urlCol]}`);
+    wrap.querySelector("#bkSample").textContent = L("1. sor: ", "Row 1: ") + parts.join(" · ").slice(0, 300);
+  };
+  wrap.querySelectorAll("select[data-k]").forEach((s) => s.addEventListener("change", () => {
+    const inp = wrap.querySelector(`input[data-fixed="${CSS.escape(s.getAttribute("data-k"))}"]`);
+    inp.style.display = s.value ? "none" : "";
+    showSample();
+  }));
+  wrap.querySelectorAll("input[data-fixed], select[data-url]").forEach((x) => x.addEventListener("input", showSample));
+  wrap.querySelector("select[data-url]").addEventListener("change", showSample);
+  showSample();
+
+  const start = (onlyFirst) => {
+    const m = readMapping();
+    const destr = wrap.querySelector("#bkDestr");
+    const opts2 = { ...m, aiFallback: wrap.querySelector("#bkAi").checked, allowDestructive: destr ? destr.checked : undefined };
+    wrap.querySelector(".rt-form").innerHTML = `<span class="handoff-done">▶ ${L("Indítás…", "Starting…")}</span>`;
+    runRoutineBulk(routine, parsed, opts2, onlyFirst ? 1 : parsed.rows.length, fileName);
+  };
+  wrap.querySelector("#bkRun").addEventListener("click", () => start(false));
+  wrap.querySelector("#bkFirst").addEventListener("click", () => start(true));
+  wrap.querySelector("#bkNo").addEventListener("click", () => wrap.remove());
+  return wrap;
+}
+
+let _bulkRunning = false;
+async function runRoutineBulk(routine, parsed, opts, limit, fileName) {
+  if (_bulkRunning) { appendErrorMessage(L("Már fut egy tömeges futtatás.", "A bulk run is already running.")); return; }
+  const tabRes = await chrome.runtime.sendMessage({ type: "GET_ACTIVE_TAB" });
+  if (!tabRes || !tabRes.ok) { appendErrorMessage(L("Nincs használható lap.", "No usable tab.")); return; }
+  const tabId = tabRes.tab.id;
+  const rows = parsed.rows.slice(0, limit);
+  const firstIsNav = (routine.steps[0] || {}).action === "navigate";
+  // Kezdőoldal soronként: URL-oszlop, különben a rutin saját kezdete (navigate lépés vagy a
+  // felvétel kezdő URL-je, végső esetben a mostani lap).
+  const fallbackStart = routine.startUrl || (await getTabUrl(tabId));
+  _bulkRunning = true;
+  let stop = false;
+  const results = [];
+  const heals = [];
+  const box = document.createElement("div");
+  box.className = "msg system bulk-progress";
+  box.innerHTML = `<div class="rt-form"><strong>📄 ${escapeHtml(routine.name)}</strong><div class="rt-hint" id="bkStat"></div><div class="rt-row"><button class="btn-secondary" id="bkStop">⏹ ${L("Leállítás", "Stop")}</button></div></div>`;
+  chatEl.appendChild(box);
+  chatEl.scrollTop = chatEl.scrollHeight;
+  box.querySelector("#bkStop").addEventListener("click", () => { stop = true; box.querySelector("#bkStop").disabled = true; });
+  const stat = (i) => {
+    const ok = results.filter((r) => r.ok).length, bad = results.length - ok;
+    box.querySelector("#bkStat").textContent = `${i}/${rows.length} · ✓ ${ok} · ✗ ${bad}` + (heals.length ? ` · 🤖 ${heals.length}` : "");
+  };
+  stat(0);
+  const t0 = Date.now();
+  try {
+    for (let i = 0; i < rows.length; i++) {
+      if (stop) break;
+      const row = rows[i];
+      const values = { ...row };
+      for (const v of routine.variables || []) {
+        values[v.key] = opts.mapping[v.key] ? (row[opts.mapping[v.key]] ?? "") : (opts.fixed[v.key] ?? v.value ?? "");
+      }
+      const rowUrl = opts.urlCol ? String(row[opts.urlCol] || "").trim() : "";
+      let res;
+      try {
+        if (rowUrl) await ensureRoutineStart(routine, tabId, rowUrl);
+        else if (!firstIsNav && fallbackStart) await ensureRoutineStart(routine, tabId, fallbackStart);
+        res = await replaySteps(routine, values, tabId, {
+          bulk: true, aiFallback: opts.aiFallback, allowDestructive: opts.allowDestructive === true ? true : false,
+          skipFirst: !!rowUrl && firstIsNav, abort: () => stop,
+        });
+      } catch (e) { res = { ok: false, stepNo: 0, error: e.message }; }
+      if (res.stopped) break;
+      if (res.ok && res.heals.length) {
+        // A friss locator a további sorokra azonnal él (a régi tartalék marad); mentés a végén, jóváhagyással.
+        applyHeals(res.heals);
+        heals.push(...res.heals);
+      }
+      results.push({ row, ok: res.ok, error: res.ok ? "" : `${L("lépés", "step")} ${res.stepNo}: ${res.error || ""}` });
+      stat(i + 1);
+    }
+  } finally {
+    _bulkRunning = false;
+    try { await chrome.runtime.sendMessage({ type: "RUN_IN_TAB", tabId, frameId: 0, payload: { type: "HIGHLIGHT_OFF" } }); } catch (e) {}
+  }
+
+  const okN = results.filter((r) => r.ok).length, badN = results.length - okN;
+  routine.stats = routine.stats || {};
+  routine.stats.runs = (routine.stats.runs || 0) + okN;
+  routine.stats.lastRun = Date.now();
+  if (heals.length) {
+    const ok = await askConfirm(L(
+      `${heals.length} lépésnél az AI talált új elemet. Mentsem a rutinba (legközelebb AI nélkül megy)?`,
+      `The AI found a new element for ${heals.length} step(s). Save it into the routine (next run without AI)?`));
+    if (ok) routine.updatedAt = Date.now();
+    else {
+      // Visszaállítás: a futás közbeni javítás csak erre a futásra szólt.
+      for (const h of heals) { const alt = h.step.alt || []; h.step.locator = alt[0] || h.step.locator; h.step.alt = alt.slice(1); }
+    }
+  }
+  try { await saveRoutineObj(routine); } catch (e) {}
+
+  const secs = Math.round((Date.now() - t0) / 1000);
+  const fails = results.filter((r) => !r.ok).slice(0, 5)
+    .map((r) => `<li>${escapeHtml(Object.values(r.row).slice(0, 2).join(" · ").slice(0, 60))}: ${escapeHtml(r.error.slice(0, 120))}</li>`).join("");
+  const headers = parsed.headers.concat(["mila_status", "mila_error"]);
+  const d = parsed.delim;
+  const csvOut = "\uFEFF" + [headers.map((h) => csvCell(h, d)).join(d)]
+    .concat(results.map((r) => parsed.headers.map((h) => csvCell(r.row[h], d)).concat([r.ok ? "ok" : "error", csvCell(r.error, d)]).join(d)))
+    .join("\r\n");
+  const notRun = rows.length - results.length;
+  box.innerHTML = `
+    <div class="rt-form">
+      <strong>${badN || notRun ? "⚠️" : "✓"} ${L("Tömeges futtatás kész", "Bulk run finished")}: ${escapeHtml(routine.name)}</strong>
+      <div class="rt-hint" id="bkStat">${L(`${okN} sor lefutott, ${badN} elakadt`, `${okN} rows ran through, ${badN} got stuck`)}${notRun ? L(`, ${notRun} nem indult el (leállítva)`, `, ${notRun} not started (stopped)`) : ""} · ${secs} s</div>
+      ${fails ? `<ul style="margin:4px 0 0 16px;padding:0;font-size:12px">${fails}</ul>` : ""}
+      <div class="rt-hint">${L("A „lefutott” azt jelenti, hogy minden lépés végrehajtódott. Az eredményt az oldalon érdemes szúrópróbával megnézni.", "\"Ran through\" means every step was carried out. Spot-check the result on the site.")}</div>
+      <div class="rt-row"><button class="btn-secondary" id="bkDl">⬇ ${L("Eredmény (CSV)", "Results (CSV)")}</button></div>
+    </div>`;
+  box.querySelector("#bkDl").addEventListener("click", () => {
+    const blob = new Blob([csvOut], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = rtSlug((fileName || routine.name).replace(/\.\w+$/, "")) + "-mila-result.csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  });
+  chatEl.scrollTop = chatEl.scrollHeight;
+  return { ok: okN, failed: badN, notRun, results, csv: csvOut };
 }
 
 // Változó-bekérő mini-form profil-előtöltéssel + „megjegyzés legközelebbre".

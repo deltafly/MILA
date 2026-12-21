@@ -132,6 +132,8 @@ After a successful agent run a **💾 Save as routine** button appears. A saved 
 
 - **Variables:** typed text becomes a variable. When you run the routine, Mila asks for the values and can remember them for next time.
 - **Self-repair:** if the page changed and a step's element cannot be found, Mila uses the AI for that one step. At the end it offers to save the repaired step into the routine.
+- **Start page:** if the routine does not begin with opening a page and you are on another site, Mila first opens the page where you recorded it.
+- **Bulk run from CSV:** in the routine preview, **📄 Bulk from CSV** runs the routine once for every row of a table (for example 200 product prices). Save the table from Excel as CSV; the first row is the header, `;` and `,` both work. Mila suggests which column fills which field, you can change it, or give a fixed value for every row. If the table has a `url` column, each row starts on its own page (for example the product's edit link). Try **First row only** before running them all. Rows run without a model; only a stuck step calls the AI, and only if you leave that option on. At the end you get a summary and can download the table with a `mila_status` and `mila_error` column per row. "Ran through" means every step was carried out, so spot-check a few results on the site.
 - **Library:** under 🔁 you can run, delete, import and export routines.
 - **Reminder:** ⏰ sets a daily or weekly reminder. The routine does not run by itself; clicking the notification starts it in one click.
 

@@ -7,6 +7,8 @@
   --text-dim: #a0a0a0;
   --accent: #d97757;
   --accent-hover: #c4663f;
+  --accent-solid: #b5532e;
+  --accent-solid-hover: #a94d2a;
   --user-bubble: #2d2d2d;
   --code-bg: #0e0e0e;
   --danger: #e06c75;
@@ -41,7 +43,7 @@ body { display: flex; flex-direction: column; }
 
 .logo {
   width: 26px; height: 26px;
-  background: var(--accent);
+  background: var(--accent-solid);
   border-radius: 6px;
   display: flex; align-items: center; justify-content: center;
   font-weight: 700; color: #fff; font-size: 14px;
@@ -86,7 +88,7 @@ body { display: flex; flex-direction: column; }
   font-weight: 500;
 }
 .mode-btn.active {
-  background: var(--accent);
+  background: var(--accent-solid);
   color: #fff;
 }
 
@@ -305,8 +307,8 @@ body { display: flex; flex-direction: column; }
   cursor: pointer;
   transition: background 0.15s;
 }
-.btn-primary { background: var(--accent); color: #fff; }
-.btn-primary:hover { background: var(--accent-hover); }
+.btn-primary { background: var(--accent-solid); color: #fff; }
+.btn-primary:hover { background: var(--accent-solid-hover); }
 .btn-primary:disabled {
   background: var(--bg-elev-2);
   color: var(--text-dim);
@@ -456,3 +458,16 @@ body.dragging::before {
   font-size: 13px; color: var(--text-dim, #aaa); font-style: italic;
   padding: 8px 4px;
 }
+
+/* Rutin-űrlapok (mentés, paraméterek, előnézet, tömeges futtatás) */
+.rt-form { display: flex; flex-direction: column; gap: 8px; text-align: left; font-style: normal; }
+.rt-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rt-hint { font-size: 12px; color: var(--text-dim); }
+.rt-var { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-dim); }
+.rt-form input[type="text"], .rt-form select {
+  width: 100%; padding: 6px 8px; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: 13px;
+}
+.rt-form input[type="text"]:focus, .rt-form select:focus { outline: none; border-color: var(--accent); }
+.rt-form input[type="checkbox"] { accent-color: var(--accent); }
+.bulk-progress #bkStat { font-variant-numeric: tabular-nums; }

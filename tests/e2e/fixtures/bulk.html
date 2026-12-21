@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Demo admin – edit product</title></head>
+<body>
+<script>
+  // Product editor for the bulk (CSV) tests. ?sku=A1 picks the product; ?v=2 renders a changed
+  // layout (other ids, labels and button text) to force the routine's AI fallback.
+  const q = new URLSearchParams(location.search);
+  const sku = q.get("sku") || "A1";
+  const v2 = q.get("v") === "2";
+  const names = { A1: "Old sofa", A2: "Old chair", A3: "Old table", A4: "Old lamp" };
+  document.write(v2
+    ? `<h1>Product ${sku}</h1><div><span>Title</span> <input id="ttl" aria-label="Title" value="${names[sku] || ""}"></div>
+       <div><span>Amount (HUF)</span> <input id="amt" aria-label="Amount (HUF)" value="0"></div>
+       <button id="upd">Update product</button>`
+    : `<h1>Edit product ${sku}</h1><label>Product name <input id="name" name="name" placeholder="Product name" value="${names[sku] || ""}"></label>
+       <label>Price <input id="price" name="price" placeholder="Price" value="0"></label>
+       <button id="save">Save</button>`);
+  document.write('<p id="out"></p>');
+  const btn = document.getElementById(v2 ? "upd" : "save");
+  btn.addEventListener("click", () => {
+    const name = document.getElementById(v2 ? "ttl" : "name").value;
+    const price = document.getElementById(v2 ? "amt" : "price").value;
+    const saves = JSON.parse(localStorage.getItem("saves") || "[]");
+    saves.push({ sku, name, price });
+    localStorage.setItem("saves", JSON.stringify(saves));
+    document.getElementById("out").textContent = "Saved: " + name;
+  });
+</script>
+</body></html>

@@ -6,7 +6,7 @@
 
 **Free. Everything unlocked. No subscription, no middleman. Your keys, your models, your data.**
 
-![version](https://img.shields.io/badge/version-4.24.0-orange) ![license](https://img.shields.io/badge/license-MIT-blue) ![manifest](https://img.shields.io/badge/manifest-v3-green)
+![version](https://img.shields.io/badge/version-4.25.0-orange) ![license](https://img.shields.io/badge/license-MIT-blue) ![manifest](https://img.shields.io/badge/manifest-v3-green)
 
 > Mascot: a white French bulldog. Full guide: [English](USER_GUIDE.md) · [Magyar](FELHASZNALOI_KEZIKONYV.md)
 
@@ -49,7 +49,7 @@ The model gets one English rule set generated from the actual tool list; summari
 
 ### Routine library (record → replay)
 
-Record a run (AI-driven **or** MCP-driven) → steps are captured with **stable locators** (id/name/data-testid/role+name/aria/text/css-path), including `widget_set` and `run_js` steps → **💾 save as routine** → replay later **without AI** until the page changes. Variables (typed fields become parameters), a reusable profile, **self-healing** (an AI mini-fallback fixes a broken locator, saved on approval), preview, export/import (`.mila-routine.json`), and a daily or weekly reminder notification (routines do not run unattended).
+Record a run (AI-driven **or** MCP-driven) → steps are captured with **stable locators** (id/name/data-testid/role+name/aria/text/css-path), including `widget_set` and `run_js` steps → **💾 save as routine** → replay later **without AI** until the page changes. Variables (typed fields become parameters), a reusable profile, **self-healing** (an AI mini-fallback fixes a broken locator, saved on approval), preview, **bulk run from CSV** (one replay per row, columns mapped to the routine's variables, an optional `url` column per row, a downloadable result CSV with per-row status), export/import (`.mila-routine.json`), and a daily or weekly reminder notification (routines do not run unattended).
 
 ### Providers & the truth about "free"
 
@@ -131,7 +131,7 @@ Actionability kattintás előtt · auto-wait minden akció után · **minden akc
 
 ### Rutinkönyvtár (felvétel → visszajátszás)
 
-Egy futás (AI- **vagy** MCP-vezérelt) felvétele → a lépések **stabil locatorral** rögzülnek (a `widget_set` és `run_js` lépések is) → **💾 mentés rutinként** → később **AI nélkül** visszajátszás, amíg az oldal nem változik. Változók, profil-tár, **önjavítás** (jóváhagyással), előnézet, export/import, napi vagy heti emlékeztető (a rutin magától nem fut le).
+Egy futás (AI- **vagy** MCP-vezérelt) felvétele → a lépések **stabil locatorral** rögzülnek (a `widget_set` és `run_js` lépések is) → **💾 mentés rutinként** → később **AI nélkül** visszajátszás, amíg az oldal nem változik. Változók, profil-tár, **önjavítás** (jóváhagyással), előnézet, **tömeges futtatás CSV-ből** (soronként egy visszajátszás, oszlop → változó, opcionális `url` oszlop, letölthető eredmény-CSV soronkénti állapottal), export/import, napi vagy heti emlékeztető (a rutin magától nem fut le).
 
 Részletes útmutató: [FELHASZNALOI_KEZIKONYV.md](FELHASZNALOI_KEZIKONYV.md). Tesztek: `npm test` (lásd az angol részt).
 

@@ -601,5 +601,47 @@
   "uiLang": {
     "message": "hu",
     "description": "Language code of this message file; the code reads it to know which language the UI really shows."
+  },
+  "routinesTitle": {
+    "message": "Rutinok"
+  },
+  "exportChatTitle": {
+    "message": "Beszélgetés exportálása (.md)"
+  },
+  "promptsTitle": {
+    "message": "Prompt-könyvtár"
+  },
+  "modelLabel": {
+    "message": "Modell"
+  },
+  "providerLabel": {
+    "message": "Szolgáltató"
+  },
+  "searchPlaceholder": {
+    "message": "Keresés…"
+  },
+  "routinesHeading": {
+    "message": "🔁 Rutinok"
+  },
+  "rtImport": {
+    "message": "📥 Import"
+  },
+  "rtExportAll": {
+    "message": "📤 Export mind"
+  },
+  "promptsHeading": {
+    "message": "✨ Promptok"
+  },
+  "promptSaveCurrent": {
+    "message": "➕ Aktuális mentése"
+  },
+  "messageLabel": {
+    "message": "Üzenet"
+  },
+  "pageCtxTitle": {
+    "message": "Aktuális lap szövege a chathez"
+  },
+  "workDirTitle": {
+    "message": "Munkamappa kijelölése (Mila innen tölt fel / ide ment)"
   }
 }

@@ -27,10 +27,10 @@
     </div>
     <div class="topbar-actions">
       <button id="newChatBtn" class="icon-btn" data-i18n-title="newChatTitle" title="New chat" aria-label="New chat">＋</button>
-      <button id="routinesBtn" class="icon-btn" title="Rutinok" aria-label="Routines">🔁</button>
-      <button id="mcpBridgeBtn" class="icon-btn" title="MCP-híd: KI (kattints a bekapcsoláshoz) — a Claude/MCP-kliens vezérelheti Milát" aria-label="MCP bridge">🔌</button>
-      <button id="exportChatBtn" class="icon-btn" title="Beszélgetés exportálása (.md)" aria-label="Export chat">⤓</button>
-      <button id="promptsBtn" class="icon-btn" title="Prompt-könyvtár" aria-label="Prompts">✨</button>
+      <button id="routinesBtn" class="icon-btn" data-i18n-title="routinesTitle" title="Routines" aria-label="Routines">🔁</button>
+      <button id="mcpBridgeBtn" class="icon-btn" title="MCP bridge" aria-label="MCP bridge">🔌</button>
+      <button id="exportChatBtn" class="icon-btn" data-i18n-title="exportChatTitle" title="Export chat (.md)" aria-label="Export chat">⤓</button>
+      <button id="promptsBtn" class="icon-btn" data-i18n-title="promptsTitle" title="Prompt library" aria-label="Prompts">✨</button>
       <button id="historyBtn" class="icon-btn" data-i18n-title="historyTitle" title="History" aria-label="History">≡</button>
       <button id="settingsBtn" class="icon-btn" data-i18n-title="settingsTitle" title="Settings" aria-label="Settings">⚙</button>
     </div>
@@ -54,8 +54,8 @@
   </div>
 
   <div class="model-bar">
-    <select id="simpleModelSelect" aria-label="Modell"></select>
-    <select id="providerSelect" aria-label="Szolgáltató">
+    <select id="simpleModelSelect" data-i18n-aria="modelLabel" aria-label="Model"></select>
+    <select id="providerSelect" data-i18n-aria="providerLabel" aria-label="Provider">
       <option value="anthropic" data-i18n="provAnthropic">Anthropic (Claude) ⭐</option>
       <option value="groq" data-i18n="provGroq">Groq 🆓</option>
       <option value="google" data-i18n="provGemini">Google Gemini 🆓</option>
@@ -65,8 +65,8 @@
       <option value="deepseek" data-i18n="provDeepseek">DeepSeek</option>
       <option value="custom" data-i18n="provCustom">Custom (OpenAI-compatible)</option>
     </select>
-    <select id="modelSelect" aria-label="Modell"></select>
-    <button id="viewToggleBtn" class="view-toggle" type="button" title="Nézet váltása"></button>
+    <select id="modelSelect" data-i18n-aria="modelLabel" aria-label="Model"></select>
+    <button id="viewToggleBtn" class="view-toggle" type="button"></button>
   </div>
 
   <main id="chat" class="chat" aria-live="polite"></main>
@@ -76,31 +76,31 @@
       <strong data-i18n="historyTitle">History</strong>
       <button id="closeHistoryBtn" class="icon-btn" data-i18n-title="closeTitle" title="Close">✕</button>
     </div>
-    <input id="historySearch" type="text" placeholder="Keresés…" style="margin:6px 10px;padding:6px;border-radius:6px;border:1px solid var(--border,#444);background:transparent;color:inherit" />
+    <input id="historySearch" type="text" data-i18n-ph="searchPlaceholder" placeholder="Search…" style="margin:6px 10px;padding:6px;border-radius:6px;border:1px solid var(--border,#444);background:transparent;color:inherit" />
     <ul id="historyList" class="history-list"></ul>
   </div>
 
   <div id="routinesPanel" class="history-panel hidden">
     <div class="history-header">
-      <strong>🔁 Rutinok</strong>
-      <button id="closeRoutinesBtn" class="icon-btn" title="Bezár">✕</button>
+      <strong data-i18n="routinesHeading">🔁 Routines</strong>
+      <button id="closeRoutinesBtn" class="icon-btn" data-i18n-title="closeTitle" title="Close">✕</button>
     </div>
     <div class="rt-row" style="padding:6px 10px">
-      <button id="rtImportBtn" class="btn-secondary">📥 Import</button>
-      <button id="rtExportAllBtn" class="btn-secondary">📤 Export mind</button>
+      <button id="rtImportBtn" class="btn-secondary" data-i18n="rtImport">📥 Import</button>
+      <button id="rtExportAllBtn" class="btn-secondary" data-i18n="rtExportAll">📤 Export all</button>
       <input type="file" id="rtImportInput" accept="application/json,.json" multiple style="display:none" />
     </div>
-    <input id="rtSearch" type="text" placeholder="Keresés…" style="margin:0 10px 6px;padding:6px;border-radius:6px;border:1px solid var(--border,#444);background:transparent;color:inherit" />
+    <input id="rtSearch" type="text" data-i18n-ph="searchPlaceholder" placeholder="Search…" style="margin:0 10px 6px;padding:6px;border-radius:6px;border:1px solid var(--border,#444);background:transparent;color:inherit" />
     <ul id="routinesList" class="history-list"></ul>
   </div>
 
   <div id="promptsPanel" class="history-panel hidden">
     <div class="history-header">
-      <strong>✨ Promptok</strong>
-      <button id="closePromptsBtn" class="icon-btn" title="Bezár">✕</button>
+      <strong data-i18n="promptsHeading">✨ Prompts</strong>
+      <button id="closePromptsBtn" class="icon-btn" data-i18n-title="closeTitle" title="Close">✕</button>
     </div>
     <div class="rt-row" style="padding:6px 10px">
-      <button id="promptSaveCurrentBtn" class="btn-secondary">➕ Aktuális mentése</button>
+      <button id="promptSaveCurrentBtn" class="btn-secondary" data-i18n="promptSaveCurrent">➕ Save current</button>
     </div>
     <ul id="promptsList" class="history-list"></ul>
   </div>
@@ -115,12 +115,12 @@
       id="input"
       rows="1"
       data-i18n-ph="inputPlaceholder" placeholder="Type a message…"
-      aria-label="Üzenet"
+      data-i18n-aria="messageLabel" aria-label="Message"
     ></textarea>
     <div class="composer-actions">
       <button id="attachBtn" class="icon-btn" data-i18n-title="attachTitle" title="Attach file (image, PDF, txt)" aria-label="Attach file">📎</button>
-      <button id="pageCtxBtn" class="icon-btn" title="Aktuális lap szövege a chathez" aria-label="Add page context">📄</button>
-      <button id="workDirBtn" class="icon-btn" title="Munkamappa kijelölése (Mila innen tölt fel / ide ment)" aria-label="Work folder">📁</button>
+      <button id="pageCtxBtn" class="icon-btn" data-i18n-title="pageCtxTitle" title="Add the current page's text to the chat" aria-label="Add page context">📄</button>
+      <button id="workDirBtn" class="icon-btn" data-i18n-title="workDirTitle" title="Choose a work folder (Mila uploads from and saves to it)" aria-label="Work folder">📁</button>
       <input type="file" id="fileInput" multiple accept="image/*,application/pdf,text/*,.md,.csv,.json,.docx,.xlsx" hidden />
       <span id="statusText" class="status"></span>
       <button id="stopBtn" class="btn-secondary hidden" data-i18n="btnStop">Stop</button>

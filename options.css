@@ -2,6 +2,7 @@
   --bg: #1a1a1a; --bg-elev: #232323; --bg-elev-2: #2a2a2a;
   --border: #333; --text: #ececec; --text-dim: #a0a0a0;
   --accent: #d97757; --accent-hover: #c4663f;
+  --accent-solid: #b5532e; --accent-solid-hover: #a94d2a; --danger-solid: #b8434e;
   --danger: #e06c75; --success: #98c379;
 }
 * { box-sizing: border-box; }
@@ -38,9 +39,9 @@ code { background: var(--bg-elev-2); padding: 1px 5px; border-radius: 4px;
   border: none; border-radius: 6px; padding: 8px 18px;
   font-size: 14px; font-weight: 500; cursor: pointer;
 }
-.btn-primary { background: var(--accent); color: #fff; }
-.btn-primary:hover { background: var(--accent-hover); }
-.btn-danger { background: var(--danger); color: #fff; }
+.btn-primary { background: var(--accent-solid); color: #fff; }
+.btn-primary:hover { background: var(--accent-solid-hover); }
+.btn-danger { background: var(--danger-solid); color: #fff; }
 .btn-danger:hover { background: #c0535c; }
 #saveStatus { color: var(--success); font-size: 13px; }
 .danger-zone { border-color: var(--danger); }
@@ -75,7 +76,7 @@ code { background: var(--bg-elev-2); padding: 1px 5px; border-radius: 4px;
   white-space: nowrap;
 }
 .btn-fetch:hover {
-  background: var(--accent);
+  background: var(--accent-solid);
   color: #fff;
   border-color: var(--accent);
 }
@@ -148,7 +149,7 @@ code { background: var(--bg-elev-2); padding: 1px 5px; border-radius: 4px;
   cursor: pointer;
   font-size: 12px;
 }
-.skill-edit-btn:hover { background: var(--accent); color: #fff; }
+.skill-edit-btn:hover { background: var(--accent-solid); color: #fff; }
 
 .skill-editor {
   background: var(--bg);
@@ -272,7 +273,7 @@ code { background: var(--bg-elev-2); padding: 1px 5px; border-radius: 4px;
   justify-content: space-between;
   align-items: center;
   font-size: 13px;
-  opacity: 0.75;
+  color: var(--text-dim);
 }
 .app-credit a { text-decoration: none; }
 .app-credit a:hover { text-decoration: underline; }
