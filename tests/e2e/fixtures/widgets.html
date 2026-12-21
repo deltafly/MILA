@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Demo admin – description</title></head>
+<body><h1>Description</h1>
+<textarea id="desc" name="desc" style="display:none"></textarea><div id="fakeEditor" contenteditable="false">(editor)</div>
+<select id="cat" name="cat" style="display:none"><option value="">-</option><option value="12">Sofas</option><option value="13">Chairs</option></select>
+<div id="catUi">-</div>
+<script>
+// Minimal CKEditor-4-like stand-in: the page keeps state only through its own API.
+window.CKEDITOR={instances:{desc:{name:'desc',_d:'',element:{$:document.getElementById('desc')},setData(v){this._d=v;document.getElementById('fakeEditor').innerHTML=v;},getData(){return this._d;},updateElement(){document.getElementById('desc').value=this._d;},fire(){} }}};
+document.getElementById('cat').addEventListener('change',e=>{document.getElementById('catUi').textContent=e.target.options[e.target.selectedIndex].text;});
+</script></body></html>

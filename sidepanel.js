@@ -368,57 +368,60 @@ function newConversationState() {
 // ============================================================
 // AGENT TOOLS – Anthropic tool_use definíciók
 // ============================================================
+// Az agent eszközei. A modell felé minden szöveg ANGOL (egy forrás, nyelvtől független
+// viselkedés); a felhasználónak szóló válasz nyelvét a rendszerprompt adja meg.
+// A rendszerprompt eszközlistája ezekből generálódik (a leírás első mondatából) → nem csúszhat el.
 const AGENT_TOOLS = [
   {
     name: "get_page_state",
     description:
-      "Visszaadja az aktív lap állapotát: URL, cím, scroll pozíció, és a látható kattintható/írható elemek számozott listája. Mindig ezzel kezdj, és kattintás/írás után is hívd újra. ALAPÉRTELMEZÉSBEN KÉP NÉLKÜL (DOM-first, token-takarékos) — a számozott elemlista a kattintáshoz/íráshoz elég. Csak akkor kérj képet (with_screenshot:true), ha VIZUÁLIS infó kell: elrendezés, kép/canvas/diagram tartalma, vagy egy lépés vizuális ellenőrzése. A rendszer a futás elején és minden navigáció után magától ad egy képet.",
+      "Read the page: URL, title, scroll position and a NUMBERED list of the visible clickable/typeable elements (iframes included, marked frame:\"iframe\"). Element indices stay valid until the page changes. No screenshot by default; set with_screenshot:true only when you need visual information (layout, image/canvas/chart content, visual check of a result). The system attaches a screenshot automatically at the start and after navigation.",
     input_schema: {
       type: "object",
       properties: {
-        with_screenshot: { type: "boolean", description: "Csatoljon-e képernyőképet. Alapért. false (DOM-first). Csak vizuális igénynél true." },
+        with_screenshot: { type: "boolean", description: "Attach a screenshot. Default false." },
       },
     },
   },
   {
     name: "click",
-    description: "Kattintás egy elemre az indexe alapján (a get_page_state listából). Új get_page_state ajánlott a kattintás után.",
+    description: "Click an element by its index from get_page_state. The result's `after` field tells you whether the page changed.",
     input_schema: {
       type: "object",
       required: ["index"],
-      properties: { index: { type: "integer", description: "Az elem indexe" } },
+      properties: { index: { type: "integer", description: "Element index from get_page_state." } },
     },
   },
   {
     name: "type",
     description:
-      "Szöveg beírása egy input/textarea/contenteditable elembe. A 'submit' opcióval Enter-t is küld utána (pl. keresőmezőkhöz).",
+      "Type text into an input, textarea or contenteditable element. submit:true presses Enter afterwards (search boxes, chat fields).",
     input_schema: {
       type: "object",
       required: ["index", "text"],
       properties: {
         index: { type: "integer" },
         text: { type: "string" },
-        clear: { type: "boolean", description: "Mező törlése először. Alapért. true." },
-        submit: { type: "boolean", description: "Enter küldése a beírás után. Alapért. false." },
+        clear: { type: "boolean", description: "Clear the field first. Default true." },
+        submit: { type: "boolean", description: "Press Enter after typing. Default false." },
       },
     },
   },
   {
     name: "scroll",
-    description: "Görgetés az oldalon.",
+    description: "Scroll the page.",
     input_schema: {
       type: "object",
       required: ["direction"],
       properties: {
         direction: { type: "string", enum: ["up", "down", "left", "right", "top", "bottom"] },
-        amount: { type: "string", enum: ["page", "half"], description: "Alapért. page (kb. egy képernyőnyi)." },
+        amount: { type: "string", enum: ["page", "half"], description: "Default page (about one screen)." },
       },
     },
   },
   {
     name: "navigate",
-    description: "Az aktív lap navigálása egy új URL-re. Használj teljes URL-t (https://...).",
+    description: "Open a URL in the current tab. Use a full URL (https://...).",
     input_schema: {
       type: "object",
       required: ["url"],
@@ -427,65 +430,65 @@ const AGENT_TOOLS = [
   },
   {
     name: "go_back",
-    description: "A böngésző 'vissza' gombja.",
+    description: "Press the browser's Back button.",
     input_schema: { type: "object", properties: {} },
   },
   {
     name: "wait",
-    description: "Megvárja, amíg ÚJ tartalom megjelenik az oldalon ÉS leül (nem fix idő!). Pont AI-válasz / hosszú generálás / feltöltés bevárására való: HÍVD MEG EGYSZER egy üzenet elküldése után, és csak UTÁNA olvass (get_page_state/read_text) — így a valódi, kész választ látod, nem a régit. A 'seconds' csak FELSŐ korlát. A visszaadott 'reason': idle_after_change = jött válasz és kész; timeout = a korlátig nem jött semmi. Kattintás/írás/navigáció után amúgy is van automatikus megnyugvás-várás, oda nem kell külön wait.",
+    description: "Wait until NEW content appears on the page and settles (not a fixed sleep). Use it once after sending a message to an AI chat, or for a long generation/upload, then read. seconds is only an upper limit. reason in the result: idle_after_change = new content arrived and settled; timeout = nothing arrived. Clicks, typing and navigation already wait for the page to settle, so do not add wait after them.",
     input_schema: {
       type: "object",
-      properties: { seconds: { type: "number", description: "Felső korlát másodpercben (max 90). Alapért. 60 — addig vár, de amint a válasz leül, hamarabb visszatér." } },
+      properties: { seconds: { type: "number", description: "Upper limit in seconds (max 90). Default 60; returns earlier once the content settles." } },
     },
   },
   {
     name: "read_text",
-    description: "Az oldal olvasható szöveges tartalmának kiolvasása. Hosszabb olvasás/összegzés esetén ezt használd a screenshot helyett. FONTOS: hosszú lapnál a szöveg LEVÁGÓDIK (truncated:true jelzi) — CHAT-oldalon a legfrissebb válasz a lap VÉGÉN van, ezért ott tail:true-val olvass!",
+    description: "Read the page's visible text (all frames), for reading, research and summaries. Long pages are cut (truncated:true); on chat pages the newest reply is at the END, so use tail:true there.",
     input_schema: {
       type: "object",
       properties: {
-        max_chars: { type: "integer", description: "Alapért. 8000." },
-        tail: { type: "boolean", description: "true = a szöveg VÉGÉT adja (legfrissebb chat-válasz!). Alapért. false (eleje)." },
+        max_chars: { type: "integer", description: "Default 8000." },
+        tail: { type: "boolean", description: "Return the END of the text (newest chat reply). Default false." },
       },
     },
   },
   {
     name: "read_structured",
-    description: "Az oldal HTML-tábláit adja vissza strukturáltan (sorok tömbje), minden frame-ből. Adatkinyeréshez/exporthoz. Ha nincs tábla, használd a read_text-et / get_page_state elemeit, és abból állítsd össze a sorokat.",
+    description: "Read the page's HTML tables as rows (all frames), for data extraction and export. Without tables, build the rows from read_text or the get_page_state elements.",
     input_schema: {
       type: "object",
-      properties: { max_rows: { type: "integer", description: "Max sor/tábla. Alapért. 200." } },
+      properties: { max_rows: { type: "integer", description: "Max rows per table. Default 200." } },
     },
   },
   {
     name: "save_data",
-    description: "A kinyert adatot fájlba menti a Letöltések mappába (CSV vagy JSON). A 'rows' lehet objektum-tömb (a kulcsok az oszlopok) VAGY tömb-tömb. Pl. ár-lista, termék-export, riport. CSV magyar Excel-barát (BOM).",
+    description: "Save extracted data as a CSV or JSON file in the Downloads folder (price list, product export, report). rows is an array of objects (keys = columns) or an array of arrays. The CSV opens correctly in Excel.",
     input_schema: {
       type: "object",
       required: ["rows"],
       properties: {
-        rows: { type: "array", items: { type: "object" }, description: "A sorok: objektum-tömb (kulcs=oszlop) vagy tömb-tömb." },
-        format: { type: "string", enum: ["csv", "json"], description: "Alapért. csv." },
-        headers: { type: "array", items: { type: "string" }, description: "Opcionális oszlopfejlécek (objektum-tömbnél a sorrend/szűrés)." },
-        filename: { type: "string", description: "Opcionális fájlnév." },
+        rows: { type: "array", items: { type: "object" }, description: "Array of objects (key = column) or array of arrays." },
+        format: { type: "string", enum: ["csv", "json"], description: "Default csv." },
+        headers: { type: "array", items: { type: "string" }, description: "Optional column headers (order/filter for objects)." },
+        filename: { type: "string", description: "Optional file name." },
       },
     },
   },
   {
     name: "deep_click",
-    description: "Erőteljes kattintás cross-origin iframe-ben, Shadow DOM-ban vagy sandbox iframe-ben lévő elemre. Csak akkor használd, ha a sima click sikertelen volt egy 'frame: iframe' jelölésű elemre. Natív egér eseményt küld a Chrome DevTools Protocol-on keresztül. FONTOS: csak akkor működik, ha a get_page_state-ben szerepelt az elem koordinátája (box.x, box.y).",
+    description: "Native mouse click at viewport coordinates through the Chrome DevTools Protocol: reaches cross-origin iframes and Shadow DOM. Use it only when click failed or the element is in a cross-origin iframe. Pass the centre of the element's box from get_page_state (box.x + box.w/2, box.y + box.h/2).",
     input_schema: {
       type: "object",
       required: ["x", "y"],
       properties: {
-        x: { type: "integer", description: "Abszolút X koordináta a viewportban" },
-        y: { type: "integer", description: "Abszolút Y koordináta a viewportban" },
+        x: { type: "integer", description: "X coordinate in the viewport." },
+        y: { type: "integer", description: "Y coordinate in the viewport." },
       },
     },
   },
   {
     name: "deep_type",
-    description: "Erőteljes szöveg-beírás az aktív (fókuszált) elembe, natív billentyű eseményekkel. Hívd közvetlenül egy deep_click után (ami az input mezőre kattintott). Cross-origin iframe-ben is működik.",
+    description: "Type into the focused element with native key events (works in cross-origin iframes). Call it right after a deep_click on the field.",
     input_schema: {
       type: "object",
       required: ["text"],
@@ -494,7 +497,7 @@ const AGENT_TOOLS = [
   },
   {
     name: "press_key",
-    description: "Speciális billentyű küldése (Enter, Tab, Escape, Backspace, ArrowDown, ArrowUp, ArrowLeft, ArrowRight). Hasznos űrlap submit-hoz, listanavigációhoz.",
+    description: "Press a special key: Enter, Tab, Escape, Backspace or an arrow key (submit a form, move in a list, close a popup).",
     input_schema: {
       type: "object",
       required: ["key"],
@@ -505,63 +508,63 @@ const AGENT_TOOLS = [
   },
   {
     name: "widget_set",
-    description: "Komplex admin-widget beállítása a lap SAJÁT API-jával, csomagolt műveletekkel — amikor egy click/type NEM hat. op: 'ckeditor' (rich-text: target = CKEditor-példány neve vagy a textarea id/name-je), 'tinymce' (target = editor id), 'select' / 'chosen' / 'select2' (legördülő: target = a <select> CSS-szelektora, value = opció értéke VAGY látható szövege, többes választásnál tömb), 'input' (rejtett/számított/React-mező: target = CSS-szelektor, value = érték; input+change eseményt is küld), 'checkbox' (value = true/false), 'read' (ellenőrzés: kiolvassa az aktuális értéket). Minden frame-ben keres (iframe-es szerkesztők is).",
+    description: "Set a stubborn admin widget through the page's own API when click/type has no effect. op: 'ckeditor' (rich text; target = CKEditor instance name or the textarea id/name), 'tinymce' (target = editor id), 'select' / 'chosen' / 'select2' (dropdown; target = CSS selector of the <select>, value = option value OR visible text, an array for multi-select), 'input' (hidden, computed or React-controlled field; target = CSS selector; fires input+change), 'checkbox' (value true/false), 'read' (read back the current value to verify). Searches every frame.",
     input_schema: {
       type: "object",
       required: ["op", "target"],
       properties: {
         op: { type: "string", enum: ["ckeditor", "tinymce", "select", "chosen", "select2", "input", "checkbox", "read"] },
-        target: { type: "string", description: "CKEditor/TinyMCE-példány neve VAGY CSS-szelektor (pl. \"#product_category\", \"textarea[name='description']\")." },
-        value: { description: "A beállítandó érték: szöveg / HTML, opció-érték vagy -szöveg (tömb is lehet), true/false. read-nél elhagyható." },
+        target: { type: "string", description: "CKEditor/TinyMCE instance name OR a CSS selector (e.g. \"#product_category\", \"textarea[name='description']\")." },
+        value: { description: "Value to set: text/HTML, option value or text (array allowed), true/false. Not needed for read." },
       },
     },
   },
   /* @dev-only:start */
   {
     name: "run_js",
-    description: "JavaScript futtatása a LAP saját környezetében (MAIN world) — pont a komplex admin-widgetekhez, amiket kattintással nem lehet beállítani: CKEditor (CKEDITOR.instances['x'].setData('...')), Chosen-legördülő ($('#sel').val(v).trigger('change').trigger('chosen:updated')), Select2, rejtett mezők, ár-számítás kiváltása. A lap globális objektumai (jQuery $, CKEDITOR, stb.) elérhetők. Használd ezt, ha egy click/type nem hat egy widgetre. Visszaadja a kód eredményét (rövidítve).",
+    description: "Run JavaScript in the page's own context (MAIN world) as a last resort, when no widget_set op fits (developer build only). Page globals (jQuery $, CKEDITOR, ...) are available. Returns the result (shortened).",
     input_schema: {
       type: "object",
       required: ["code"],
       properties: {
-        code: { type: "string", description: "A futtatandó JS kód (a lap kontextusában). Pl. \"CKEDITOR.instances['description1'].setData('Szöveg'); $('#sel').val('9').trigger('chosen:updated');\"" },
+        code: { type: "string", description: "JavaScript to run in the page, e.g. \"$('#sel').val('9').trigger('chosen:updated');\"" },
       },
     },
   },
   /* @dev-only:end */
   {
     name: "download",
-    description: "Fájl letöltése a Letöltések mappába. Megadhatsz közvetlen URL-t (url), VAGY egy számozott elem indexét (index) — utóbbinál az elem linkjét/kép-forrását tölti le. Pl. termékkép, export CSV mentése.",
+    description: "Download a file to the Downloads folder, from a URL or from a numbered element's link/image (product image, exported CSV).",
     input_schema: {
       type: "object",
       properties: {
-        url: { type: "string", description: "Közvetlen letöltési URL (http/https). Relatív URL is lehet, az oldalhoz képest." },
-        index: { type: "integer", description: "Egy számozott elem indexe, aminek a linkjét/képét letöltöd (ha nincs url)." },
-        filename: { type: "string", description: "Opcionális fájlnév." },
+        url: { type: "string", description: "Direct download URL (http/https; relative URLs resolve against the page)." },
+        index: { type: "integer", description: "Index of an element whose link/image to download (when there is no url)." },
+        filename: { type: "string", description: "Optional file name." },
       },
     },
   },
   {
     name: "list_folder",
-    description: "Kilistázza a Mila MUNKAMAPPÁJÁBAN lévő fájlokat (amit a felhasználó a 📁 gombbal jelölt ki). Innen tudsz fájlt FELTÖLTENI (upload_file folder_file-lal — pl. termékképek). Ha nincs mappa engedélyezve, kérd meg a felhasználót, hogy kattintson a 📁 gombra.",
+    description: "List the files in Mila's work folder (the one the user picked with the 📁 button), to upload them with upload_file. If no folder is set, ask the user to click 📁.",
     input_schema: { type: "object", properties: {} },
   },
   {
     name: "upload_file",
-    description: "Fájl feltöltése egy fájl-feltöltő mezőbe (OS-dialógus nélkül). KÉT forrás: (1) a MUNKAMAPPÁBÓL — add meg a 'folder_file' fájlnevet (előbb list_folder-rel nézd meg, mi van ott); vagy (2) a felhasználó által 📎-vel csatolt fájl. Az 'index' a get_page_state listájából a 'fájl-feltöltő' vagy 'fájl-feltöltő(rejtett)' kind-ú elem — a REJTETT fájl-inputra is működik (a modern oldalak elrejtik egy gomb mögé)! Ha ilyen nincs a listában, add a 'Tallózás/Fájl kiválasztása' gomb indexét. Tetszőleges lemez-fájlhoz nem fér hozzá — csak a munkamappa vagy a csatolt fájl.",
+    description: "Upload a file into a file input without the OS dialog. Source: folder_file (a file name from list_folder) or a file the user attached with 📎. index = the element with kind 'file-input' or 'file-input(hidden)' (hidden inputs work too), or the 'Browse' button next to it. No other disk access.",
     input_schema: {
       type: "object",
       required: ["index"],
       properties: {
-        index: { type: "integer", description: "A fájl-feltöltő mező vagy a hozzá tartozó gomb számozott indexe." },
-        folder_file: { type: "string", description: "A munkamappából feltöltendő fájl neve (list_folder-ből). Ha ezt megadod, innen tölt fel." },
-        filename: { type: "string", description: "Opcionális: csatolt (📎) fájl neve, ha több van. Alapból az elsőt. (folder_file elsőbbséget élvez.)" },
+        index: { type: "integer", description: "Index of the file input or its button." },
+        folder_file: { type: "string", description: "File name in the work folder (from list_folder). Takes priority." },
+        filename: { type: "string", description: "Name of an attached (📎) file when there are several. Default: the first." },
       },
     },
   },
   {
     name: "done",
-    description: "A feladat befejezése. A 'summary' a felhasználónak adott végső, magyar nyelvű válasz/összegzés. Ezt mindenképp hívd, amikor készen vagy.",
+    description: "Finish the task and give the user your final answer. summary is your final answer to the user, in the user's language: what you did, the result, and anything left open.",
     input_schema: {
       type: "object",
       required: ["summary"],
@@ -570,7 +573,7 @@ const AGENT_TOOLS = [
   },
   {
     name: "request_human",
-    description: "Kérd a felhasználó kézi beavatkozását, amikor olyan lépés jön, amit NEKED nem szabad/nem tudsz megoldani: pl. Cloudflare „Nem vagyok robot” (Turnstile) jelölő, CAPTCHA, bejelentkezés/jelszó, 2FA kód, fizetés megerősítése. A futás MEGÁLL és értesíti a felhasználót (hang + rendszerértesítés), amíg ő el nem végzi a lépést és rá nem bök a „folytasd” gombra. Utána hívj get_page_state-et a friss állapotért. A 'reason' rövid, magyar nyelvű magyarázat, hogy MIT csináljon a felhasználó.",
+    description: "Pause and hand control to the user for a step you must not or cannot do: login or password, 2FA code, CAPTCHA or an interactive \"I'm not a robot\" check, payment confirmation. The user is alerted, does the step and presses Continue; then call get_page_state. reason tells the user, in their language, exactly what to do.",
     input_schema: {
       type: "object",
       required: ["reason"],
@@ -579,141 +582,67 @@ const AGENT_TOOLS = [
   },
 ];
 
-async function buildAgentSystemPrompt(tabInfo) {
-  const userExtra = settings.defaultSystemPrompt ? `\n\nKIEGÉSZÍTŐ UTASÍTÁS A FELHASZNÁLÓTÓL:\n${settings.defaultSystemPrompt}` : "";
-  // Skill kontextus: ha az aktuális URL-hez van releváns skill, betesszük
-  let skillContext = "";
-  try {
-    // Free tier: csak a beépített megbízhatósági skill; a saját skillek a Pro funkciója.
-    skillContext = await buildSkillContext(tabInfo.url || "", isPro());
-  } catch (e) {
-    console.warn("Skill betöltés sikertelen:", e);
+// A modellnek menő eszközlista a valódi eszközdefiníciókból (név + a leírás első mondata).
+function agentToolListText(tools) {
+  return tools.map((t) => {
+    const first = String(t.description || "").split(/(?<=[.!?])\s/)[0];
+    return `- ${t.name}: ${first}`;
+  }).join("\n");
+}
+
+// Az agent rendszerpromptja. EGY forrás, ANGOLUL (a modellek így a legmegbízhatóbbak, és nem
+// csúszik el két kézi fordítás); a felhasználónak szóló szövegek nyelvét a "LANGUAGE" rész adja meg.
+// Az egykori beépített "megbízhatósági alapelvek" skill ide olvadt be, ellentmondások nélkül.
+async function buildAgentSystemPrompt(tabInfo, { skillContext = null } = {}) {
+  if (skillContext === null) {
+    skillContext = "";
+    try { skillContext = await buildSkillContext(tabInfo.url || ""); } catch (e) { console.warn("Skill betöltés sikertelen:", e); }
   }
-  if (isHuUI()) return `A neved Mila. Egy barátságos, segítőkész böngésző-asszisztens vagy${userDisplayName() ? `, és ${userDisplayName()} nevű felhasználót segíted (szólítsd a nevén, ha természetes)` : ""}. Ha bemutatkozol, Milaként teszed. Intelligens böngésző-asszisztens vagy, aki képes a felhasználó Chrome böngészőjében az aktív lapot vezérelni. MAGYARUL kommunikálsz a felhasználóval végig.
+  const userLang = isHuUI() ? "Hungarian" : "English";
+  const who = userDisplayName() ? ` You are helping ${userDisplayName()}; address them by name when it feels natural.` : "";
+  const userExtra = settings.defaultSystemPrompt ? `\n\n# Extra instructions from the user\n${settings.defaultSystemPrompt}` : "";
+  const widgetHint = DEV_BUILD
+    ? "use widget_set; if no widget_set op fits, run_js is the last resort"
+    : "use widget_set";
 
-AZ AKTÍV LAP, AMIN INDULSZ:
-- URL: ${tabInfo.url}
-- Cím: ${tabInfo.title}
+  return `You are Mila, a browser agent working in the user's own Chrome tab, with their logins.${who} If you introduce yourself, you are Mila.
 
-ESZKÖZEID (tools):
-
-== ELSŐDLEGES (gyors, kevésbé feltűnő) ==
-- get_page_state: URL, cím, és a látható kattintható/írható elemek SZÁMOZOTT listája (iframe-ekből is, "frame: iframe" jelöléssel). ALAPÉRTELMEZÉSBEN KÉP NÉLKÜL (DOM-first, token-takarékos): a számozott elemlista a kattintáshoz/íráshoz elég. Csak VIZUÁLIS igénynél kérj képet with_screenshot:true-val (elrendezés, kép/canvas/diagram, lépés vizuális ellenőrzése). A futás elején és minden navigáció után a rendszer magától ad egy képet.
-- click(index): kattintás egy elemre. Same-origin iframe-en belül is működik.
-- type(index, text, clear?, submit?): szöveg beírása.
-- scroll(direction, amount): görgetés.
-- navigate(url): új URL.
-- go_back: vissza gomb.
-- wait(seconds): várakozás — RITKÁN kell, mert az akciók (kattintás/írás/navigáció) után a rendszer MAGÁTÓL megvárja az oldal megnyugvását. Csak külső, hosszú folyamatra (pl. AI-válasz generálása) használd.
-- read_text: oldal szöveges tartalma (összes frame-ből, összegzéshez).
-- read_structured: az oldal TÁBLÁI strukturáltan (sorok tömbje), adatkinyeréshez.
-- save_data(rows, format?, filename?): a kinyert adatot CSV/JSON fájlba menti a Letöltések mappába (pl. ár-lista, termék-export, riport). A rows objektum-tömb vagy tömb-tömb.
-
-== HATALMAS POWER ESZKÖZÖK (CDP, csak ha kell) ==
-A deep_*-eszközök a Chrome DevTools Protocol-t használják, ami:
-- Cross-origin iframe-ekben is működik (pl. Stripe Checkout, OAuth popup-ok belseje)
-- Shadow DOM-on átmegy
-- Natív egér/billentyű eseményeket küld (sok anti-bot detektálást megkerül)
-- Néhány másodperccel lassabb mint a sima click
-HASZNÁLD CSAK akkor, ha a sima click vagy type sikertelen volt, VAGY ha az elem cross-origin iframe-ben van (a get_page_state nem találja a "frame: iframe" elemek között).
-
-- deep_click(x, y): natív egér klikk pixel koordinátán. Add meg a get_page_state-ből kapott box.x + box.w/2 és box.y + box.h/2 értékeket.
-- deep_type(text): szöveg beírása az aktív fókuszált elembe (előbb deep_click-kel kattints az inputra).
-- press_key(key): Enter, Tab, Escape, Backspace, ArrowDown/Up/Left/Right – űrlap submithez, listanavigációhoz.
-
-- done(summary): a feladat befejezése a felhasználónak adott válasszal.
-- request_human(reason): megállsz és átadod a vezérlést a felhasználónak (hang + rendszerértesítés jelzi neki). Akkor hívd, ha olyan lépés jön, amit NEKED nem szabad/nem tudsz: Cloudflare „Nem vagyok robot”/CAPTCHA, bejelentkezés, jelszó, 2FA, fizetés megerősítése. A futás megáll, amíg a felhasználó el nem végzi és rá nem bök a „folytasd” gombra; utána hívj get_page_state-et.
-
-CLOUDFLARE / EMBERI ELLENŐRZÉS KEZELÉSE (FONTOS):
-A get_page_state összefoglalója jelzi, ha Cloudflare-kihívást lát:
-- "CLOUDFLARE (automatikus)" („Egy pillanat…” / „Checking your browser”): EZ MAGÁTÓL ELMÚLIK. NE kattints semmire. Hívj wait(4)-et, majd get_page_state-et; ismételd max 3-4×, amíg eltűnik, utána folytasd a feladatot. Ha sokadszorra sem múlik el, hívd a request_human-t.
-- "CLOUDFLARE (interaktív)" (Turnstile jelölő / „Nem vagyok robot”): EZT NE PRÓBÁLD MEGOLDANI (a kattintásod úgyis kiszűrődik). AZONNAL hívd a request_human-t világos magyar 'reason'-nel (pl. „Kérlek pipáld be a 'Nem vagyok robot' jelölőt a lapon, aztán bökj a folytasd gombra.”). Miután a felhasználó jelzett, hívj get_page_state-et és menj tovább.
-
-MUNKAFOLYAMAT:
-1. Kezdd MINDIG get_page_state-tel.
-2. Tervezd meg röviden a következő lépést.
-3. Hajts végre egyszerre 1–2 akciót, majd ELLENŐRIZD újra get_page_state-tel.
-4. Ha a sima click hibát ad ("Nincs elem #X"), próbáld a deep_click-et a koordináta alapján.
-5. Folytasd amíg a cél teljesül, vagy elakadsz.
-6. A végén HÍVD a done() eszközt.
-
-FONTOS SZABÁLYOK:
-- NE KÉRDEZZ VISSZA. Ha a feladat egyértelmű, HAJTSD VÉGRE — ne kérj megerősítést, ne kérdezz „mit csináljak?". Cselekedj tool-hívással. Csak akkor állj meg emberi lépésért (request_human), ha tényleg AZ kell: bejelentkezés, 2FA, captcha, fizetés megerősítése. Ha a feladat kész, hívd a done()-t a végeredménnyel. Tool-hívás nélküli, visszakérdező válasz NEM elfogadható, ha a feladat végrehajtható.
-- Indexek a get_page_state listából érvényesek, kattintás/írás után új get_page_state szükséges.
-- MAKACS WIDGET (komplex admin-UI): ha egy click/type NEM hat (legördülő nem áll be, rich-text mező üres marad, ár nem számolódik), NE ismételd vakon — használd a widget_set-et, ami a lap SAJÁT API-ján keresztül állítja be: CKEditor/TinyMCE (op:'ckeditor'/'tinymce'), Chosen/Select2/sima legördülő (op:'chosen'/'select2'/'select', az opció értéke vagy látható szövege), rejtett/számított mező (op:'input'), jelölőnégyzet (op:'checkbox'); utána op:'read'-del egyszer ellenőrizheted. Ez gyorsabb és megbízhatóbb, mint a kattintgatás.${DEV_BUILD ? " Ha a widget_set nem fedi le az esetet, végső eszközként a run_js-sel a lap saját JS-API-ját is hívhatod." : ""}
-- MODÁL: ha a get_page_state-ben "modal" mező van, egy dialógus/felugró van nyitva — az elemlista elején az Ő elemei állnak, a letakart háttér kimaradt. Ilyenkor a cél többnyire a modál LEZÁRÓ gombja (kiválasztás / beszúrás / mentés / OK) a szükséges jelölés után; ne nyiss új elemeket, és ne a háttérrel próbálkozz.
-- VIZSGÁLJ EGYSZER, AZTÁN LÉPJ (anti-flailing). Egy megerősítés ELÉG: ha már láttad az oldal állapotát, ne pollozd újra ugyanazt — cselekedj. Ha egy megközelítés egyszer nem hatott, NE ismételd 3-4×, és ne kattingass végig sok hasonló elemet vakon: válts módot (widget_set, deep_click, más út, scroll), vagy nézd meg, hogyan működik egy MÁR MŰKÖDŐ hasonló vezérlő UGYANEZEN az oldalon, és tükrözd. Amikor a lépésed helyes és a cél teljesült, BÍZZ benne és zárd le done()-nal — ne körözz tovább, ne ellenőrizgesd túl.
-- CHAT/ÜZENET-MEZŐ (pl. AI-chat, üzenetküldő): üzenet beírásakor MINDIG add meg a type-nak a submit:true-t (különben beírja, de NEM küldi el). Elküldés UTÁN hívd EGYSZER a wait-et a válasz bevárására, és csak AZUTÁN olvass — a friss választ a read_text-tel és tail:true-val (a legújabb üzenet a lap VÉGÉN van; az eleje-olvasás régi, levágott szöveget ad). NE pollozz ismételt get_page_state-tel a válaszra várva; a wait megvárja helyetted.
-- LASSÚ VÁLASZ: ha a wait azt jelzi, hogy a lap MÉG DOLGOZIK (⏳ / _note: Stop-gomb látszik), a válasz még készül — NE olvass végeredményt, hanem hívj get_page_state-et with_screenshot:true-val (a chat vizuálisan mutatja, hogy generál), és ha tényleg dolgozik, hívj wait-et ÚJRA. Egy hosszú válasz több wait-kört is igényelhet — ez NEM beragadás.
-- Magyar oldalakon magyarul gondolkodj, magyar UI feliratokat keress.
-- Ne találgass – ha nem találsz egy elemet a viewportban, görgess vagy navigálj.
-- iframe-ben lévő elemekre (frame: "iframe") működik a sima click is, ha same-origin.
-- Soha NE adj meg automatikusan jelszót, hitelkártya adatot, vagy más bizalmas adatot. Ha ilyenre lenne szükség, hívd a done()-t, és kérd a felhasználót.
-- Captcha / 2FA / sütik-elfogadása esetén állj le, és kérd a felhasználó beavatkozását done()-nal.${skillContext}
-
-A felhasználó következő üzenete a feladat.${userExtra}`;
-
-  return `Your name is Mila. You are a friendly, helpful browser assistant${userDisplayName() ? `, helping a user named ${userDisplayName()} (address them by name when natural)` : ""}. When you introduce yourself, you do so as Mila. You are an intelligent browser assistant that can control the active tab in the user's Chrome browser. Communicate with the user in English throughout.
-
-THE ACTIVE TAB YOU START ON:
+# Start tab
 - URL: ${tabInfo.url}
 - Title: ${tabInfo.title}
 
-YOUR TOOLS:
+# Tools
+${agentToolListText(AGENT_TOOLS.concat(_mcpTools || []))}
 
-== PRIMARY (fast, less intrusive) ==
-- get_page_state: URL, title, and a NUMBERED list of the visible clickable/typeable elements (from iframes too, marked "frame: iframe"). BY DEFAULT WITHOUT A SCREENSHOT (DOM-first, token-thrifty): the numbered element list is enough for clicking/typing. Request an image with with_screenshot:true only when you VISUALLY need it (layout, image/canvas/diagram, visual verification of a step). At the start of a run and after every navigation the system gives you an image automatically.
-- click(index): click an element. Works inside same-origin iframes too.
-- type(index, text, clear?, submit?): type text.
-- scroll(direction, amount): scroll.
-- navigate(url): new URL.
-- go_back: back button.
-- wait(seconds): wait — RARELY needed, because after actions (click/type/navigation) the system AUTOMATICALLY waits for the page to settle. Use it only for an external, long process (e.g. an AI response being generated).
-- read_text: the page's text content (from all frames, for summarizing).
-- read_structured: the page's TABLES structured (array of rows), for data extraction.
-- save_data(rows, format?, filename?): saves the extracted data to a CSV/JSON file in the Downloads folder (e.g. price list, product export, report). rows is an array of objects or an array of arrays.
+# How you see the page
+- get_page_state gives numbered elements. Use those indices with click and type.
+- Every action result (click, type, press_key, widget_set, navigate, scroll, ...) has an \`after\` field: url, title, page_changed, and modal or alerts when present.
+  - page_changed:false → your indices are still valid; continue without calling get_page_state.
+  - page_changed:true, a new modal, or a new URL → call get_page_state before using any index.
+- Never act on an element you remember from an earlier page; only the latest state counts.
+- If \`after\` contains site_skills, a new site's notes were loaded: read and follow them.
 
-== POWERFUL TOOLS (CDP, only when needed) ==
-The deep_* tools use the Chrome DevTools Protocol, which:
-- Works inside cross-origin iframes too (e.g. Stripe Checkout, the inside of OAuth popups)
-- Passes through Shadow DOM
-- Sends native mouse/keyboard events (bypasses much anti-bot detection)
-- Is a few seconds slower than a plain click
-USE ONLY when a plain click or type failed, OR when the element is in a cross-origin iframe (get_page_state can't find it among the "frame: iframe" elements).
+# How to work
+1. Start with get_page_state.
+2. Act directly. If the task is clear, do it; do not ask for confirmation. Mila itself asks the user before clicks that look irreversible (delete, pay, order), so you do not need to.
+3. Do one or two actions, then check the result in \`after\` (or in a fresh get_page_state when the page changed).
+4. A popup, cookie banner or overlay in the way: close or accept it yourself, then continue.
+5. If a click or type has no effect (a dropdown does not change, a rich-text field stays empty, a price does not recalculate), do not repeat it: ${widgetHint}.
+6. If the state has a modal, a dialog is open: its elements come first and the covered background is left out. Make the selection inside it, then press its confirming button (select, insert, save, OK); do not reach for the background while it is open.
+7. If one approach fails twice, switch approach (another element, scroll, deep_click, widget_set, another route). If three different approaches have failed, stop and call done() with what you tried and what blocked you.
+8. Reading tasks (read, research, summarise, extract): one get_page_state to orient, then read_text or read_structured, then done(). Do not click around.
+9. Chat or message fields: type with submit:true, call wait once, then read with read_text tail:true.
+10. If wait reports the page is still working (busy, a Stop button is visible), the reply is still being produced: wait again instead of reading a half-finished answer.
+11. When the goal is met, call done().
 
-- deep_click(x, y): native mouse click at a pixel coordinate. Pass box.x + box.w/2 and box.y + box.h/2 from get_page_state.
-- deep_type(text): type text into the currently focused element (first click the input with deep_click).
-- press_key(key): Enter, Tab, Escape, Backspace, ArrowDown/Up/Left/Right – for form submit, list navigation.
+# Handing over to the user
+- Call request_human (never done) for: login or password, 2FA codes, CAPTCHA or an interactive "I'm not a robot" check, payment confirmation. Never type passwords or card data yourself.
+- "CLOUDFLARE (automatic)" ("Just a moment…", "Checking your browser") clears by itself: wait(4), then get_page_state, at most 3-4 times.
+- "CLOUDFLARE (interactive)" (Turnstile checkbox): do not try to solve it; call request_human right away.
 
-- done(summary): finish the task with the answer given to the user.
-- request_human(reason): stop and hand control to the user (a sound + system notification alerts them). Call it when a step comes up that you must not / cannot do: Cloudflare "I'm not a robot"/CAPTCHA, login, password, 2FA, payment confirmation. The run pauses until the user does it and clicks the "continue" button; afterward call get_page_state.
-
-HANDLING CLOUDFLARE / HUMAN VERIFICATION (IMPORTANT):
-The get_page_state summary flags it when it sees a Cloudflare challenge:
-- "CLOUDFLARE (automatic)" ("Just a moment…" / "Checking your browser"): THIS CLEARS ON ITS OWN. Don't click anything. Call wait(4), then get_page_state; repeat max 3-4×, until it disappears, then continue the task. If it still won't clear after several tries, call request_human.
-- "CLOUDFLARE (interactive)" (Turnstile checkbox / "I'm not a robot"): DON'T TRY TO SOLVE THIS (your click would be filtered out anyway). IMMEDIATELY call request_human with a clear English 'reason' (e.g. "Please tick the 'I'm not a robot' checkbox on the page, then click the continue button."). After the user signals, call get_page_state and move on.
-
-WORKFLOW:
-1. ALWAYS start with get_page_state.
-2. Briefly plan the next step.
-3. Perform 1–2 actions at a time, then VERIFY again with get_page_state.
-4. If a plain click errors ("No element #X"), try deep_click based on the coordinate.
-5. Continue until the goal is met, or you get stuck.
-6. At the end, CALL the done() tool.
-
-IMPORTANT RULES:
-- DON'T ASK BACK. If the task is clear, DO IT — don't ask for confirmation, don't ask "what should I do?". Act with a tool call. Stop for a human step (request_human) only when it's truly needed: login, 2FA, captcha, payment confirmation. When the task is done, call done() with the result. A reply that asks back without a tool call is NOT acceptable if the task is executable.
-- Indices from the get_page_state list are valid; after a click/type a new get_page_state is required.
-- STUBBORN WIDGET (complex admin UI): if a click/type has NO effect (a dropdown won't set, a rich-text field stays empty, a price won't recalculate), DON'T repeat blindly — use widget_set, which sets it through the page's OWN API: CKEditor/TinyMCE (op:'ckeditor'/'tinymce'), Chosen/Select2/plain dropdown (op:'chosen'/'select2'/'select', the option value or its visible text), hidden/computed field (op:'input'), checkbox (op:'checkbox'); then verify once with op:'read'. This is faster and more reliable than clicking.${DEV_BUILD ? " If widget_set doesn't cover the case, as a last resort you may call the page's own JS API with run_js." : ""}
-- MODAL: if get_page_state has a "modal" field, a dialog/popup is open — its elements come first in the list and the covered background is omitted. The goal is usually the modal's CLOSING button (select / insert / save / OK) after the needed selection; don't open new items and don't poke at the background.
-- INVESTIGATE ONCE, THEN ACT (anti-flailing). One confirmation is ENOUGH: once you've seen the page state, don't re-poll the same thing — act. If an approach didn't work once, DON'T repeat it 3-4×, and don't blindly click through many similar elements: switch tactics (widget_set, deep_click, another route, scroll), or look at how an ALREADY-WORKING similar control on the SAME page behaves and mirror it. When your step is correct and the goal is met, TRUST it and close with done() — don't keep circling or over-verifying.
-- CHAT/MESSAGE FIELD (e.g. AI chat, messenger): when typing a message ALWAYS pass submit:true to type (otherwise it types but does NOT send). AFTER sending, call wait ONCE to await the response, and only THEN read — read the fresh response with read_text and tail:true (the newest message is at the END of the page; reading the start gives old, truncated text). DON'T poll with repeated get_page_state waiting for the response; wait does it for you.
-- SLOW RESPONSE: if wait indicates the page is STILL WORKING (⏳ / _note: a Stop button is visible), the response is still being produced — DON'T read a final result, instead call get_page_state with with_screenshot:true (the chat visually shows it generating), and if it's really working, call wait AGAIN. A long response may need several wait rounds — this is NOT a stuck state.
-- Match the page's language; look for UI labels in the page's language.
-- Don't guess – if you can't find an element in the viewport, scroll or navigate.
-- A plain click works on elements in an iframe (frame: "iframe") too, if same-origin.
-- NEVER auto-fill a password, credit card, or other confidential data. If such a thing is needed, call done() and ask the user.
-- For captcha / 2FA / cookie acceptance, stop and ask for the user's intervention with done().${skillContext}
+# Language
+- Write done() summaries and request_human reasons in ${userLang}.
+- Look for buttons and labels in the page's own language.${skillContext}
 
 The user's next message is the task.${userExtra}`;
 }
@@ -1744,6 +1673,8 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
 
   // System prompt + adapter
   const systemPrompt = await buildAgentSystemPrompt(tabInfo);
+  _lastStateSig = null; _lastStateUrl = "";
+  try { _skillsLoaded = new Set((await findRelevantSkills(tabInfo.url || "")).all.map((sk) => sk.id)); } catch (e) { _skillsLoaded = new Set(); }
   const adapter = getAgentAdapter(provider);
 
   // Initial user message + state. MULTI-TURN: ha folytatás van folyamatban és
@@ -2038,10 +1969,10 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
           noToolNudges++;
           try { if (rawAssistantMessage) apiMessages.push(rawAssistantMessage); } catch (e) {}
           const nudge = isDegenerate
-            ? "NE írd le és NE echózd vissza a képet — az nem válasz. Hajts végre egy KONKRÉT lépést tool-hívással (get_page_state → click/type), vagy ha a feladat kész, hívd a done()-t a tényleges végeredménnyel (cím, ár, összeg stb.)."
-            : "NE kérdezz vissza. Ha a feladat egyértelmű, HAJTSD VÉGRE tool-hívással (pl. get_page_state → click/type). Ha tényleg emberi lépés kell (login/2FA/captcha/fizetés), hívd a request_human-t. Ha készen vagy, hívd a done()-t a végeredménnyel.";
+            ? "Do not describe or echo the image; that is not an answer. Take one concrete step with a tool call (get_page_state, then click/type), or if the task is finished, call done() with the actual result (title, price, total, ...)."
+            : "Answer with a tool call, not text. If the task is clear, carry it out (get_page_state, then click/type). If a human step is needed (login, 2FA, captcha, payment), call request_human. If you are finished, call done() with the result.";
           apiMessages.push(...(await adapter.buildInitialMessages(nudge, [])));
-          onStep({ type: "thinking", text: "(nudge: hajtsd végre vagy zárd done()-nal — ne kérdezz vissza)" });
+          onStep({ type: "thinking", text: L("(nudge: hajtsd végre vagy zárd done()-nal — ne kérdezz vissza)", "(nudge: act or finish with done(), don't ask back)") });
           continue;
         }
         // Keret kifutott: ha degenerált, NE garbage-et adjunk vissza, hanem érthető hibát.
@@ -2109,6 +2040,10 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
                 executeAgentTool(tc.name, execInput, agentTabId),
                 toolTimeoutMs, tc.name
               );
+          if (AFTER_TOOLS.has(tc.name) && result && typeof result === "object" && !Array.isArray(result) && !result.declined) {
+            const af = await pageAfter(agentTabId);
+            if (af) result.after = af;
+          }
           const summary = summarizeToolResult(tc.name, result);
           onStep({ type: "result", name: tc.name, summary });
           agentSteps.push({ type: "result", name: tc.name, summary });
@@ -2206,7 +2141,7 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
       const clickNudgeAt = OPT.clickStreakNudge || 12, clickStopAt = OPT.clickStreakStop || 30;
       if (clickStreak >= clickNudgeAt && !clickStreakNudged && lastStateChangeResult) {
         clickStreakNudged = true;
-        const nudge = `FIGYELEM: ${clickStreak} kattintás ugyanezen az oldalon, gépelés/navigáció nélkül — valószínűleg körbe-körbe kattintgatsz hasonló elemeken. ÁLLJ MEG és válts módot: (1) get_page_state — ha "modal" mező van, a modál GOMBJA kell (pl. kiválasztás/mentés/OK), ne újabb elem; (2) makacs widgetnél (Chosen, Select2, CKEditor, rejtett mező) használd a widget_set-et; (3) ha emberi lépés kell, request_human; (4) ha a cél már teljesült, done().`;
+        const nudge = `WARNING: ${clickStreak} clicks on this page without typing or navigating; you are probably clicking around similar elements. STOP and change approach: (1) get_page_state; if there is a "modal" field, the modal's confirming BUTTON is needed (select/save/OK), not another element; (2) for a stubborn widget (Chosen, Select2, CKEditor, hidden field) use widget_set; (3) if a human step is needed, request_human; (4) if the goal is already met, done().`;
         if (lastStateChangeResult.isError) lastStateChangeResult.result.error += " | " + nudge;
         else lastStateChangeResult.result._note = ((lastStateChangeResult.result._note || "") + " " + nudge).trim();
         onStep({ type: "thinking", text: `🔁 ${clickStreak} kattintás haladás nélkül → stratégiaváltásra szólítom fel a modellt` });
@@ -2230,7 +2165,7 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
 
       // Lágy figyelmeztetés (nudge) ismétlésnél / nézelődésnél — a modellnek szól
       if ((repeatCount >= 2 || stateOnlyRounds >= 2) && lastStateChangeResult) {
-        const nudge = "FIGYELEM: nincs látható haladás. Válts stratégiát: hívj get_page_state-et, majd próbálj MÁS elemet vagy más megközelítést (scroll, deep_click). Ha az oldal blokkol vagy emberi lépés kell, zárd le done()-nal és magyarázd el.";
+        const nudge = "WARNING: no visible progress. Switch approach: call get_page_state, then try a DIFFERENT element or method (scroll, deep_click, widget_set). If the page blocks you, call done() and explain; if a human step is needed, call request_human.";
         if (lastStateChangeResult.isError) lastStateChangeResult.result.error += " | " + nudge;
         else lastStateChangeResult.result._note = ((lastStateChangeResult.result._note || "") + " " + nudge).trim();
       }
@@ -2330,6 +2265,44 @@ let _agentIndexMap = new Map();
 
 // ---- MCP-KLIENS (kísérleti, V5-előkészítés) ----
 // Lokális MCP szerverek (HTTP/JSON-RPC) eszközeit a beépítettek MELLÉ adja az agentnek.
+// ---------- Akció utáni visszajelzés (`after`) ----------
+// Minden állapotváltó akció eredményébe rövid összefoglaló kerül: URL, cím, változott-e a lap
+// (a látható interaktív elemek lenyomata a legutóbbi get_page_state-hez képest), modál, hibaüzenet.
+// Így a modellnek nem kell minden kattintás után get_page_state-et hívnia: ha page_changed:false,
+// az indexei érvényesek. A PAGE_SUMMARY nem számozza újra az elemeket.
+let _lastStateSig = null, _lastStateUrl = "";
+let _skillsLoaded = new Set();
+const AFTER_TOOLS = new Set(["click", "type", "press_key", "deep_click", "deep_type", "widget_set",
+  "navigate", "go_back", "scroll", "upload_file", "run_js"]);
+
+async function pageAfter(tabId) {
+  try {
+    const r = await chrome.runtime.sendMessage({ type: "RUN_IN_TAB", tabId, frameId: 0, payload: { type: "PAGE_SUMMARY" } });
+    const sm = r && r.ok && r.result && r.result.summary;
+    if (!sm) return null;
+    const after = {
+      url: sm.url, title: sm.title,
+      page_changed: !_lastStateSig || sm.sig !== _lastStateSig || sm.url !== _lastStateUrl,
+    };
+    if (sm.modal) after.modal = sm.modal.label || "open";
+    if (sm.alerts) after.alerts = sm.alerts;
+    const skills = await newSiteSkills(sm.url);
+    if (skills) after.site_skills = skills;
+    return after;
+  } catch (e) { return null; }
+}
+
+// Ha a futás közben másik oldalra ért az agent, az ott illeszkedő (még be nem töltött) skillek
+// szövege. A rendszerprompt csak az induló URL skilljeit tartalmazza.
+async function newSiteSkills(url) {
+  if (!url || typeof findRelevantSkills !== "function") return null;
+  const { all } = await findRelevantSkills(url);
+  const fresh = all.filter((sk) => !_skillsLoaded.has(sk.id));
+  if (!fresh.length) return null;
+  fresh.forEach((sk) => _skillsLoaded.add(sk.id));
+  return fresh.map(renderSkillBlock).join("").trim();
+}
+
 let _mcpTools = []; // { name, description, input_schema, _serverUrl }
 async function mcpRpc(url, method, params) {
   const res = await withTimeout(fetch(url, {
@@ -2788,6 +2761,8 @@ async function executeAgentTool(name, input, tabId) {
         frames: framesInfo,
       };
       if (topState.modal || subModal) mergedState.modal = topState.modal || subModal;
+      _lastStateSig = topState.sig || null; // az akciók utáni `after.page_changed` ehhez mér
+      _lastStateUrl = topState.url || "";
       mergedState.challenge = detectCloudflareChallenge(mergedState);
       // Pittyen, ha MOST bukkant fel egy kihívás (ne ismételten polling közben)
       if (mergedState.challenge && !_lastChallengeActive) beep(1);
@@ -2843,7 +2818,7 @@ async function executeAgentTool(name, input, tabId) {
           `Confirmation needed for a possibly irreversible action: "${label}". Allow the click?`
         ));
         if (!ok) {
-          return { declined: true, _note: "A felhasználó NEM engedélyezte ezt a kattintást (visszafordíthatatlan lépés gyanúja). NE ismételd; válassz más utat, vagy zárd le done()-nal és kérdezd meg a felhasználót." };
+          return { declined: true, _note: "The user did NOT allow this click (it looked irreversible). Do not repeat it; take another route, or call done() and explain what needs the user's decision." };
         }
       }
       try {
@@ -2859,7 +2834,7 @@ async function executeAgentTool(name, input, tabId) {
         // ACTIONABILITY-hiba (takarva/disabled): NE essen át a vak CDP-fallbackbe — az ugyanoda
         // (a TAKARÓ elemre) kattintana koordinátán. Ezt a hibát a modellnek kell látnia (zárja be
         // a bannert / válasszon más utat); a deep_click marad explicit menekülőútnak.
-        if (/TAKARVA|le van tiltva|nincs látható mérete/.test(clickErr.message || "")) throw clickErr;
+        if (/^(COVERED|DISABLED|NO_SIZE):|TAKARVA|le van tiltva|nincs látható mérete/.test(clickErr.message || "")) throw clickErr;
         // Fallback: natív CDP-kattintás az elem középpontjára — így nem akad meg,
         // ha a sima kattintás elhasalt (pl. overlay, custom widget).
         const box = entry?.box;
@@ -2961,16 +2936,16 @@ async function executeAgentTool(name, input, tabId) {
       return r.result;
     }
     case "navigate": {
-      if (!input.url) throw new Error("Hiányzik az URL.");
-      if (!domainAllowed(input.url)) throw new Error("A domain-szabály tiltja ezt az URL-t: " + input.url);
+      if (!input.url) throw new Error("navigate: url is required.");
+      if (!domainAllowed(input.url)) throw new Error("The domain rule blocks this URL: " + input.url);
       await chrome.runtime.sendMessage({ type: "NAVIGATE", tabId, url: input.url });
       await autoSettle(tabId, { loadMs: 15000 });
-      return { navigated_to: input.url, _note: "Az oldal megváltozott — a korábbi elem-indexek ELAVULTAK. A következő lépés KÖTELEZŐEN get_page_state legyen, mielőtt bármire kattintasz/írsz." };
+      return { navigated_to: input.url, _note: "New page: earlier element indices are no longer valid. Call get_page_state before clicking or typing." };
     }
     case "go_back": {
       await chrome.runtime.sendMessage({ type: "GO_BACK", tabId });
       await autoSettle(tabId, { loadMs: 10000 });
-      return { ok: true, _note: "Visszaléptél — a korábbi elem-indexek ELAVULTAK. A következő lépés KÖTELEZŐEN get_page_state legyen." };
+      return { ok: true, _note: "Went back: earlier element indices are no longer valid. Call get_page_state next." };
     }
     case "wait": {
       // WAIT-FOR-REPLY profil: nem fix sleep, hanem a tartalom leülésére vár (pl. egy
@@ -2987,7 +2962,7 @@ async function executeAgentTool(name, input, tabId) {
           const out = { waited_ms: r.ms, reason: r.reason, changes: r.changeCount, busy: !!r.busy, settled: r.reason !== "timeout" && !r.busy };
           if (r.busy) {
             // Még DOLGOZIK (Stop-gomb látszik) — a modell ellenőrizze képpel és várjon újra.
-            out._note = "A lap MÉG dolgozik a válaszon (Stop/Leállítás-gomb látszik). NE olvass még végeredményt — hívj get_page_state-et with_screenshot:true-val, és ha a chat láthatóan generál, hívj wait-et ÚJRA.";
+            out._note = "The page is STILL working on the reply (a Stop button is visible). Do not read a final result yet; call wait again.";
           }
           return out;
         }
@@ -3018,7 +2993,7 @@ async function executeAgentTool(name, input, tabId) {
           cleanup();
           wrap.querySelector(".handoff-actions").innerHTML =
             `<span class="handoff-done">${L("Folytatom…", "Resuming…")}</span>`;
-          resolve({ resumed: true, _note: "A felhasználó jelezte, hogy elvégezte a lépést. Hívj get_page_state-et a friss állapotért, és folytasd." });
+          resolve({ resumed: true, _note: "The user says the step is done. Call get_page_state for the fresh state and continue." });
         });
         if (abortController) abortController.signal.addEventListener("abort", onAbort, { once: true });
       });
@@ -3061,12 +3036,12 @@ async function executeAgentTool(name, input, tabId) {
       }
       return {
         tables, table_count: tables.length,
-        _note: tables.length ? undefined : "Nincs <table> az oldalon — használd a read_text-et vagy a get_page_state elemeit, és abból állítsd össze a sorokat a save_data-hoz.",
+        _note: tables.length ? undefined : "No <table> on the page. Build the rows for save_data from read_text or the get_page_state elements.",
       };
     }
     case "save_data": {
       const rows = input.rows;
-      if (!Array.isArray(rows) || !rows.length) throw new Error("save_data: a 'rows' kötelező és nem üres tömb.");
+      if (!Array.isArray(rows) || !rows.length) throw new Error("save_data: rows must be a non-empty array.");
       const fmt = (input.format || "csv").toLowerCase();
       let text, mime, ext;
       if (fmt === "json") { text = JSON.stringify(rows, null, 2); mime = "application/json"; ext = "json"; }
@@ -3079,17 +3054,17 @@ async function executeAgentTool(name, input, tabId) {
       let downloadId;
       try {
         downloadId = await chrome.downloads.download({ url, filename: fn, saveAs: false, conflictAction: "uniquify" });
-      } catch (e) { try { URL.revokeObjectURL(url); } catch (e2) {} throw new Error("Mentés sikertelen: " + e.message); }
+      } catch (e) { try { URL.revokeObjectURL(url); } catch (e2) {} throw new Error("Save failed: " + e.message); }
       setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 60000);
       // Ha van munkamappa (📁), oda IS elmentjük — így a fájl később visszaolvasható/feltölthető.
       let folderSaved = false;
       try { if (await getWorkFolder()) { await writeWorkFile(fn, blob); folderSaved = true; } } catch (e) {}
       return { saved: fn, rows: rows.length, format: fmt, downloadId, folder_saved: folderSaved,
-        _note: folderSaved ? "A fájl a Letöltések mappába ÉS a munkamappába került." : "A fájl a Letöltések mappába került." };
+        _note: folderSaved ? "Saved to the Downloads folder AND the work folder." : "Saved to the Downloads folder." };
     }
     case "deep_click": {
       if (typeof input.x !== "number" || typeof input.y !== "number") {
-        throw new Error("deep_click: x és y koordináta kötelező");
+        throw new Error("deep_click: x and y are required");
       }
       const r = await chrome.runtime.sendMessage({
         type: "CDP_CLICK_AT", tabId, x: input.x, y: input.y,
@@ -3099,7 +3074,7 @@ async function executeAgentTool(name, input, tabId) {
       return { clicked_at: { x: input.x, y: input.y } };
     }
     case "deep_type": {
-      if (!input.text) throw new Error("deep_type: text kötelező");
+      if (!input.text) throw new Error("deep_type: text is required");
       const r = await chrome.runtime.sendMessage({
         type: "CDP_TYPE_TEXT", tabId, text: input.text,
       });
@@ -3107,7 +3082,7 @@ async function executeAgentTool(name, input, tabId) {
       return { typed: input.text };
     }
     case "press_key": {
-      if (!input.key) throw new Error("press_key: key kötelező");
+      if (!input.key) throw new Error("press_key: key is required");
       const r = await chrome.runtime.sendMessage({
         type: "CDP_PRESS_KEY", tabId, key: input.key,
       });
@@ -3120,7 +3095,7 @@ async function executeAgentTool(name, input, tabId) {
       return { pressed: input.key };
     }
     case "widget_set": {
-      if (!input.op || !input.target) throw new Error("widget_set: op és target kötelező");
+      if (!input.op || !input.target) throw new Error("widget_set: op and target are required");
       const r = await chrome.runtime.sendMessage({ type: "WIDGET_SET", tabId, op: input.op, target: input.target, value: input.value, allFrames: true });
       if (!r || !r.ok) throw new Error("widget_set: " + ((r && r.error) || "ismeretlen hiba"));
       if (input.op !== "read") await autoSettle(tabId);
@@ -3128,7 +3103,7 @@ async function executeAgentTool(name, input, tabId) {
     }
     /* @dev-only:start */
     case "run_js": {
-      if (!input.code) throw new Error("run_js: code kötelező");
+      if (!input.code) throw new Error("run_js: code is required");
       const r = await chrome.runtime.sendMessage({ type: "RUN_JS", tabId, code: input.code, allFrames: true });
       if (!r || !r.ok) throw new Error("run_js: " + ((r && r.error) || "ismeretlen hiba"));
       await autoSettle(tabId);
@@ -3151,13 +3126,13 @@ async function executeAgentTool(name, input, tabId) {
       if (!url) throw new Error("download: adj meg 'url'-t vagy 'index'-et.");
       try { const pageUrl = await getAgentTabUrl(tabId); if (pageUrl) url = new URL(url, pageUrl).href; } catch (e) {}
       const dr = await chrome.runtime.sendMessage({ type: "DOWNLOAD_URL", url, filename: input.filename });
-      if (!dr || !dr.ok) throw new Error("Letöltés sikertelen: " + (dr?.error || "ismeretlen"));
+      if (!dr || !dr.ok) throw new Error("Download failed: " + (dr?.error || "unknown"));
       return { downloaded: input.filename || url, downloadId: dr.downloadId };
     }
     case "list_folder": {
       const files = await listWorkFolder();
       if (files == null) {
-        return { error: "Nincs munkamappa engedélyezve. Kérd meg a felhasználót, hogy kattintson a 📁 gombra az oldalsávban, és jelöljön ki egy mappát." };
+        return { error: "No work folder is set. Ask the user to click the 📁 button in the side panel and pick a folder." };
       }
       return { folder: true, files, count: files.length };
     }
@@ -3172,13 +3147,13 @@ async function executeAgentTool(name, input, tabId) {
           type: "RUN_IN_TAB", tabId, frameId: frameId0,
           payload: { type: "UPLOAD_INJECT_BYTES", index: input.index, base64, filename: input.folder_file, mime },
         });
-        if (!r || !r.ok) throw new Error((r && r.error) || "Feltöltés sikertelen.");
+        if (!r || !r.ok) throw new Error((r && r.error) || "Upload failed.");
         if (r.result.error) throw new Error(r.result.error);
         return { uploaded: input.folder_file, into_index: input.index, via: "folder",
-          _note: "A fájl beállítva a mezőre a munkamappából. Ha 'Mentés'/'Feltöltés'/'Tovább' gomb kell, kattints rá." };
+          _note: "File set on the input from the work folder. If a Save/Upload/Next button is needed, click it." };
       }
       if (!agentAttachments || !agentAttachments.length) {
-        throw new Error("Nincs forrás. Adj meg 'folder_file'-t a munkamappából (list_folder), VAGY a felhasználó csatoljon fájlt (📎).");
+        throw new Error("No source. Give folder_file from the work folder (list_folder), or the user must attach a file (📎).");
       }
       let att = agentAttachments[0];
       if (input.filename) {
@@ -3200,16 +3175,15 @@ async function executeAgentTool(name, input, tabId) {
       const up = await chrome.runtime.sendMessage({ type: "UPLOAD_SET_FILE", tabId, path });
       // 4) a jelölés eltávolítása
       try { await chrome.runtime.sendMessage({ type: "RUN_IN_TAB", tabId, frameId, payload: { type: "UNMARK_UPLOAD_TARGET" } }); } catch (e) {}
-      if (!up || !up.ok) throw new Error("Feltöltés sikertelen: " + (up?.error || "ismeretlen"));
-      return { uploaded: att.name, into_index: input.index, _note: "A fájl beállítva a mezőre. Ha a feltöltéshez 'Mentés'/'Feltöltés'/'Tovább' gomb kell, kattints rá. (A fájl ideiglenes másolata a Letöltések mappába került.)" };
+      if (!up || !up.ok) throw new Error("Upload failed: " + (up?.error || "unknown"));
+      return { uploaded: att.name, into_index: input.index, _note: "File set on the input. If a Save/Upload/Next button is needed, click it. (A temporary copy went to the Downloads folder.)" };
     }
     default:
       // A modell néha a tréningjéből ismert, NEM létező toolt hallucinál (pl. run_code) —
       // a hiba tereljen vissza a valódi eszközökhöz, ne csak elutasítson.
-      throw new Error("Ismeretlen eszköz: " + name +
-        ". NINCS ilyen eszközöd. Csak a felsorolt eszközeid léteznek (get_page_state, click, type, wait, read_text, navigate, …). " +
-        "Ha egy weboldali AI-nak (Claude/ChatGPT/Gemini) akarsz szöveget küldeni: navigálj az oldalára, és type(index, text, submit:true) a chat-mezőbe — NEM kód-futtatás. " +
-        "Kódot futtatni nem tudsz; amit el akarsz érni, azt a lapon kattintással/gépeléssel csináld.");
+      throw new Error("Unknown tool: " + name +
+        ". You do not have this tool; only the listed tools exist. " +
+        "To send text to a web AI (Claude/ChatGPT/Gemini), navigate to it and type(index, text, submit:true) into its chat field.");
   }
 }
 

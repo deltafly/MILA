@@ -1,0 +1,149 @@
+// Mila end-to-end tests: the real extension in headless Chromium, driven by a scripted mock model.
+//
+//   node tests/e2e/run.mjs [extensionDir]
+//
+// Needs Node 22+ (global WebSocket) and a Chromium that still accepts --load-extension
+// (Chromium, Chrome for Testing or Playwright's Chromium; branded Chrome 137+ ignores the flag).
+// Browser path: env CHROME_PATH, else common Chromium locations.
+//
+// How it works: a local HTTP server serves the fixture pages AND an OpenAI-compatible
+// /v1/chat/completions endpoint. Mila is pointed at it as the "custom" provider. Each scenario
+// script reads the conversation Mila sends and answers with the next tool call, exactly like a
+// model would. The test then checks the fixture page's DOM and what Mila sent to the model.
+
+import http from "node:http";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { scenarios } from "./scenarios.mjs";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const extDir = path.resolve(process.argv[2] || path.join(here, "..", ".."));
+const only = process.env.ONLY || "";
+const UI_LANG = process.env.UI_LANG || "en";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function findChrome() {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+  const local = process.env.LOCALAPPDATA || "";
+  const pw = path.join(local, "ms-playwright");
+  const cands = [];
+  if (fs.existsSync(pw)) {
+    for (const d of fs.readdirSync(pw).filter((d) => d.startsWith("chromium-")).sort().reverse()) {
+      cands.push(path.join(pw, d, "chrome-win64", "chrome.exe"), path.join(pw, d, "chrome-linux", "chrome"));
+    }
+  }
+  cands.push("/usr/bin/chromium", "/usr/bin/chromium-browser");
+  const hit = cands.find((p) => fs.existsSync(p));
+  if (!hit) throw new Error("No Chromium found. Set CHROME_PATH.");
+  return hit;
+}
+
+// ---------- mock model + fixture server ----------
+let current = null; // { scenario, requests: [] }
+function chatCompletion(body) {
+  const req = { system: "", messages: body.messages || [], tools: (body.tools || []).map((t) => t.function?.name) };
+  const sys = req.messages.find((m) => m.role === "system");
+  req.system = sys ? String(sys.content) : "";
+  current.requests.push(req);
+  let step;
+  try { step = current.scenario.next(req, current); } catch (e) { step = { text: "SCRIPT ERROR: " + e.message }; current.scriptError = e.message; }
+  const msg = { role: "assistant", content: step.text || null };
+  if (step.tool) {
+    msg.tool_calls = [{ id: "call_" + current.requests.length, type: "function", function: { name: step.tool, arguments: JSON.stringify(step.args || {}) } }];
+  }
+  return { id: "mock", object: "chat.completion", model: "mock-agent", choices: [{ index: 0, message: msg, finish_reason: step.tool ? "tool_calls" : "stop" }], usage: { prompt_tokens: 100, completion_tokens: 10 } };
+}
+const server = http.createServer((q, s) => {
+  if (q.method === "POST" && q.url.startsWith("/v1/chat/completions")) {
+    let b = ""; q.on("data", (c) => (b += c)); q.on("end", () => {
+      const out = chatCompletion(JSON.parse(b || "{}"));
+      s.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); s.end(JSON.stringify(out));
+    });
+    return;
+  }
+  if (q.method === "OPTIONS") { s.writeHead(204, { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }); return s.end(); }
+  const f = path.join(here, "fixtures", path.basename(q.url.split("?")[0]));
+  if (fs.existsSync(f)) { s.writeHead(200, { "content-type": "text/html; charset=utf-8" }); return s.end(fs.readFileSync(f)); }
+  s.writeHead(404); s.end();
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const base = `http://127.0.0.1:${server.address().port}`;
+
+// ---------- browser ----------
+const port = 9400 + Math.floor(Math.random() * 400);
+const prof = fs.mkdtempSync(path.join(os.tmpdir(), "mila-e2e-"));
+const proc = spawn(findChrome(), [
+  `--user-data-dir=${prof}`, `--remote-debugging-port=${port}`, "--headless=new", "--no-first-run",
+  "--no-default-browser-check", `--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`,
+  `--lang=${UI_LANG}`, `--accept-lang=${UI_LANG}`, "--window-size=1280,900", "about:blank",
+], { stdio: "ignore" });
+
+async function j(p, o) { for (let i = 0; i < 60; i++) { try { return await (await fetch(`http://127.0.0.1:${port}${p}`, o)).json(); } catch (e) { await sleep(250); } } throw new Error("DevTools not reachable"); }
+async function connect(wsUrl) {
+  const ws = new WebSocket(wsUrl); await new Promise((r, x) => { ws.onopen = r; ws.onerror = x; });
+  let n = 0; const pend = {}; const exceptions = [];
+  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.method === "Runtime.exceptionThrown") exceptions.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text); if (d.id && pend[d.id]) { pend[d.id](d); delete pend[d.id]; } };
+  const send = (method, params = {}) => new Promise((r) => { const i = ++n; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
+  const evaluate = async (expression) => {
+    const d = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    if (d.result?.exceptionDetails) throw new Error(d.result.exceptionDetails.exception?.description || d.result.exceptionDetails.text);
+    return d.result?.result?.value;
+  };
+  await send("Runtime.enable");
+  return { ws, send, evaluate, exceptions, close: () => ws.close() };
+}
+async function openTab(url) { const t = await j("/json/new?" + encodeURIComponent(url), { method: "PUT" }); return { t, c: await connect(t.webSocketDebuggerUrl) }; }
+
+let failed = 0;
+const results = [];
+try {
+  let extId;
+  for (let i = 0; i < 60 && !extId; i++) { const sw = (await j("/json/list")).find((x) => x.url.endsWith("/background.js")); if (sw) extId = new URL(sw.url).host; else await sleep(250); }
+  if (!extId) throw new Error("Mila service worker did not start");
+
+  for (const sc of scenarios) {
+    if (only && !sc.name.includes(only)) continue;
+    current = { scenario: sc, requests: [], scratch: {} };
+    const page = await openTab(`${base}/${sc.fixture}`);
+    await sleep(500);
+    const panel = await openTab(`chrome-extension://${extId}/sidepanel.html`);
+    await panel.c.evaluate(`chrome.storage.local.set({ settings: { uiMode: "advanced", tipShown: true, userNameAsked: true, customEndpoint: "${base}/v1", models: { custom: ["mock-agent"] }, opt: ${JSON.stringify(sc.opt || {})} }, lastUsed: { provider: "custom", model: "mock-agent" }, ...${JSON.stringify(sc.storage || {})} })`);
+    await panel.c.send("Page.enable"); await panel.c.send("Page.reload"); await sleep(1500);
+    let runError = null;
+    try {
+      await panel.c.evaluate(`(async () => {
+        setMode("agent"); providerSelect.value = "custom"; populateModels("custom"); modelSelect.value = "mock-agent";
+        inputEl.value = ${JSON.stringify(sc.task)};
+        await Promise.race([handleSend(), new Promise((_, x) => setTimeout(() => x(new Error("agent run timed out")), 60000))]);
+      })()`);
+    } catch (e) { runError = e.message; }
+    const chatText = await panel.c.evaluate(`document.getElementById("chat")?.innerText || ""`).catch(() => "");
+    const checks = [];
+    const expect = (ok, label) => checks.push({ ok: !!ok, label });
+    if (runError) expect(false, "run finished: " + runError);
+    if (current.scriptError) expect(false, "scenario script: " + current.scriptError);
+    try { await sc.check({ page: page.c, requests: current.requests, chatText, expect, scratch: current.scratch }); } catch (e) { expect(false, "check threw: " + e.message); }
+    const pageEx = page.c.exceptions.filter((x) => !/favicon/.test(x));
+    expect(panel.c.exceptions.length === 0, "no exceptions in side panel" + (panel.c.exceptions.length ? ": " + panel.c.exceptions[0].slice(0, 200) : ""));
+    if (process.env.DUMP_DIR) fs.writeFileSync(path.join(process.env.DUMP_DIR, sc.name.replace(/\W+/g, "_") + ".json"), JSON.stringify(current.requests, null, 2));
+    const bad = checks.filter((c) => !c.ok);
+    if (bad.length) failed++;
+    results.push({ name: sc.name, calls: current.requests.length, checks, pageEx });
+    console.log(`${bad.length ? "FAIL" : "ok  "}  ${sc.name}  (${current.requests.length} model calls)`);
+    for (const c of checks) if (!c.ok || process.env.VERBOSE) console.log(`      ${c.ok ? "✓" : "✗"} ${c.label}`);
+    if (bad.length && chatText) console.log("      chat: " + chatText.replace(/\s+/g, " ").slice(-400));
+    panel.c.close(); page.c.close();
+    await fetch(`http://127.0.0.1:${port}/json/close/${panel.t.id}`).catch(() => {});
+    await fetch(`http://127.0.0.1:${port}/json/close/${page.t.id}`).catch(() => {});
+  }
+} catch (e) {
+  console.error("HARNESS ERROR:", e.message); failed++;
+} finally {
+  proc.kill(); server.close(); await sleep(500);
+  try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) {}
+}
+console.log(failed ? `\n${failed} scenario(s) failed` : `\nall ${results.length} scenarios passed`);
+process.exit(failed ? 1 : 0);

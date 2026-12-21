@@ -1,0 +1,10 @@
+{
+  "name": "mila",
+  "private": true,
+  "description": "Mila browser agent (Chrome MV3 extension). No dependencies: the scripts only use Node and Python.",
+  "scripts": {
+    "test": "node tests/e2e/run.mjs",
+    "test:hu": "node -e \"process.env.UI_LANG='hu'; import('./tests/e2e/run.mjs')\"",
+    "build": "python tools/build.py"
+  }
+}

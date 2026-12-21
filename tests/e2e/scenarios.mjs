@@ -1,0 +1,114 @@
+// Each scenario: a fixture page, a task, a scripted "model" (next) and checks on the outcome.
+// next(req, ctx) gets what Mila sent this turn and returns { tool, args } or { text }.
+
+// The newest tool result Mila sent back, parsed if it is JSON.
+export function lastToolResult(req) {
+  const m = [...req.messages].reverse().find((x) => x.role === "tool");
+  if (!m) return null;
+  const c = typeof m.content === "string" ? m.content : JSON.stringify(m.content);
+  try { return JSON.parse(c); } catch (e) { return c; }
+}
+// Index of the first element in a page-state result whose fields mention the needle.
+export function findIndex(state, needle) {
+  const els = (state && (state.elements || state.after?.elements)) || [];
+  const n = needle.toLowerCase();
+  const hit = els.find((e) => JSON.stringify(e).toLowerCase().includes(n));
+  if (!hit) throw new Error(`element "${needle}" not in state (${els.length} elements)`);
+  return hit.i;
+}
+
+export const scenarios = [
+  {
+    name: "form: type + click + done",
+    fixture: "form.html",
+    task: "Set the product name to Arbor sofa and save.",
+    next(req, ctx) {
+      const s = ctx.scratch;
+      s.step = (s.step || 0) + 1;
+      if (s.step === 1) return { tool: "get_page_state", args: {} };
+      if (s.step === 2) { const st = lastToolResult(req); s.save = findIndex(st, "Save"); return { tool: "type", args: { index: findIndex(st, "Product name"), text: "Arbor sofa", clear: true } }; }
+      if (s.step === 3) { s.afterType = lastToolResult(req); return { tool: "click", args: { index: s.save } }; }
+      if (s.step === 4) { s.afterClick = lastToolResult(req); return { tool: "done", args: { summary: "Saved." } }; }
+      return { text: "done" };
+    },
+    async check({ page, requests, expect, scratch }) {
+      expect((await page.evaluate(`document.getElementById("out").textContent`)) === "Saved: Arbor sofa", "page shows Saved: Arbor sofa");
+      expect(requests.length === 4, `4 model calls (got ${requests.length})`);
+      const sys = requests[0].system;
+      expect(/Mila/.test(sys), "system prompt names Mila");
+      for (const t of requests[0].tools) expect(sys.includes(t), `system prompt mentions tool ${t}`);
+      expect(!/[őűáéíó]/.test(sys), "system prompt is in English (one source)");
+      const lang = process.env.UI_LANG === "hu" ? "Hungarian" : "English";
+      expect(sys.includes(`done() summaries and request_human reasons in ${lang}`), `user-facing language set to ${lang}`);
+      const at = scratch.afterType && scratch.afterType.after;
+      expect(at && at.page_changed === false, "typing reports after.page_changed:false (indices stay valid)");
+      const ac = scratch.afterClick && scratch.afterClick.after;
+      expect(ac && typeof ac.url === "string" && ac.page_changed === false, "click result carries after{url, page_changed:false}");
+    },
+  },
+  {
+    name: "modal: dialog elements come first",
+    fixture: "modal.html",
+    task: "Insert sofa-front.jpg from the media library.",
+    next(req, ctx) {
+      const s = ctx.scratch;
+      s.step = (s.step || 0) + 1;
+      if (s.step === 1) return { tool: "get_page_state", args: {} };
+      if (s.step === 2) return { tool: "click", args: { index: findIndex(lastToolResult(req), "Open media library") } };
+      if (s.step === 3) { s.openResult = lastToolResult(req); return { tool: "get_page_state", args: {} }; }
+      if (s.step === 4) { const st = lastToolResult(req); s.modalState = st; s.insert = findIndex(st, "Insert selected"); return { tool: "click", args: { index: findIndex(st, "sofa-front") } }; }
+      if (s.step === 5) return { tool: "click", args: { index: s.insert } };
+      if (s.step === 6) return { tool: "done", args: { summary: "Inserted." } };
+      return { text: "done" };
+    },
+    async check({ page, expect, scratch }) {
+      expect((await page.evaluate(`document.getElementById("out").textContent`)) === "Inserted: sofa-front.jpg", "image inserted");
+      const st = scratch.modalState || {};
+      expect(st.modal, "page state reports the open modal");
+      const oa = scratch.openResult && scratch.openResult.after;
+      expect(oa && oa.page_changed === true && oa.modal, "opening the dialog reports after.page_changed:true and after.modal");
+      const cb = (st.elements || []).find((e) => e.kind === "checkbox");
+      expect(cb && /sofa-front/.test(cb.text) && cb.checked === false, "checkbox is named by its label and reports checked:false");
+      const els = st.elements || [];
+      expect(els.length > 0 && els.length < 20, `background buttons hidden behind the modal (${els.length} elements)`);
+    },
+  },
+  {
+    name: "widgets: widget_set ckeditor + select",
+    fixture: "widgets.html",
+    task: "Set the description and the category to Sofas.",
+    next(req, ctx) {
+      const s = ctx.scratch;
+      s.step = (s.step || 0) + 1;
+      if (s.step === 1) return { tool: "widget_set", args: { op: "ckeditor", target: "desc", value: "<p>Solid oak</p>" } };
+      if (s.step === 2) { s.r1 = lastToolResult(req); return { tool: "widget_set", args: { op: "select", target: "#cat", value: "Sofas" } }; }
+      if (s.step === 3) { s.r2 = lastToolResult(req); return { tool: "done", args: { summary: "Set." } }; }
+      return { text: "done" };
+    },
+    async check({ page, expect, scratch }) {
+      expect((await page.evaluate(`document.getElementById("desc").value`)) === "<p>Solid oak</p>", "CKEditor data written back to the textarea");
+      expect((await page.evaluate(`document.getElementById("catUi").textContent`)) === "Sofas", "select change event reached the page");
+      expect(scratch.r1 && scratch.r1.ok !== false, "widget_set ckeditor reported success");
+    },
+  },
+  {
+    name: "navigation: site skill loads on the new page",
+    fixture: "list.html",
+    task: "Open the Arbor sofa product.",
+    storage: { agentSkills: [{ id: "user_t1", name: "Product editor notes", match: "form.html", description: "test", openingThought: "Product names are title case.", content: "Use the Save button." }] },
+    next(req, ctx) {
+      const s = ctx.scratch;
+      s.step = (s.step || 0) + 1;
+      if (s.step === 1) { s.system = req.system; return { tool: "get_page_state", args: {} }; }
+      if (s.step === 2) return { tool: "click", args: { index: findIndex(lastToolResult(req), "Edit Arbor sofa") } };
+      if (s.step === 3) { s.afterNav = lastToolResult(req); return { tool: "done", args: { summary: "Opened." } }; }
+      return { text: "done" };
+    },
+    async check({ expect, scratch }) {
+      expect(!/Product editor notes/.test(scratch.system || ""), "skill for another page is not in the start prompt");
+      const af = scratch.afterNav && scratch.afterNav.after;
+      expect(af && /form\.html/.test(af.url) && af.page_changed === true, "after reports the new URL and page_changed:true");
+      expect(af && /Product editor notes/.test(af.site_skills || "") && /title case/.test(af.site_skills || ""), "the new page's skill arrives in after.site_skills");
+    },
+  },
+];

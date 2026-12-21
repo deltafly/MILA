@@ -33,6 +33,9 @@
       case "GET_PAGE_STATE":
         return { ok: true, state: getPageState(msg.options || {}), frame: { isTop: IS_TOP_FRAME, url: FRAME_URL } };
 
+      case "PAGE_SUMMARY":
+        return { ok: true, summary: pageSummary() };
+
       case "CLICK":
         return { ok: true, ...(await doClick(msg.index)) };
 
@@ -93,21 +96,21 @@
       }
 
       default:
-        return { ok: false, error: "Ismeretlen content üzenet: " + msg.type };
+        return { ok: false, error: "Unknown content message: " + msg.type };
     }
   }
 
   // A számozott elem (vagy benne lévő link/kép) abszolút URL-je — letöltéshez
   function getElementUrl(index) {
     const el = _elementMap.get(index);
-    if (!el) return { error: `Nincs elem #${index}. Frissítsd az állapotot (get_page_state).` };
+    if (!el) return { error: `No element #${index}. Refresh the state (get_page_state).` };
     const cand =
       el.href ||
       el.src ||
       (el.querySelector && (el.querySelector("a[href]")?.href || el.querySelector("img[src]")?.src)) ||
       el.getAttribute?.("data-src") ||
       "";
-    if (!cand) return { error: `A #${index} elemhez nem találtam letölthető URL-t (nincs href/src).` };
+    if (!cand) return { error: `Element #${index} has no downloadable URL (no href/src).` };
     return { url: cand };
   }
 
@@ -116,9 +119,9 @@
   // Drag-drop zóna / iframe egyelőre NEM (azt a Shoprenter-specifikus kör hozza).
   function injectFileBytes(index, base64, filename, mime) {
     const el = _elementMap.get(index);
-    if (!el) return { error: `Nincs elem #${index}. Frissítsd az állapotot (get_page_state).` };
+    if (!el) return { error: `No element #${index}. Refresh the state (get_page_state).` };
     const input = findFileInput(el);
-    if (!input) return { error: `A #${index} elemhez nem találtam fájl-inputot (lehet drag-drop zóna vagy iframe — ezt később támogatjuk).` };
+    if (!input) return { error: `No file input found for element #${index} (it may be a drag-and-drop zone or inside an iframe, which is not supported yet).` };
     try {
       const bin = atob(base64);
       const bytes = new Uint8Array(bin.length);
@@ -131,7 +134,7 @@
       input.dispatchEvent(new Event("change", { bubbles: true }));
       return { injected: filename };
     } catch (e) {
-      return { error: "Fájl-injektálás sikertelen: " + e.message };
+      return { error: "File injection failed: " + e.message };
     }
   }
 
@@ -139,11 +142,11 @@
   // hogy a háttér CDP-vel beállíthassa rá a fájlt.
   function markUploadTarget(index) {
     const el = _elementMap.get(index);
-    if (!el) return { error: `Nincs elem #${index}. Frissítsd az állapotot (get_page_state).` };
+    if (!el) return { error: `No element #${index}. Refresh the state (get_page_state).` };
     document.querySelectorAll('[data-mca-upload="1"]').forEach((e) => e.removeAttribute("data-mca-upload"));
     const input = findFileInput(el);
     if (!input) {
-      return { error: `A #${index} elemhez nem találtam fájl-feltöltő mezőt (input[type=file]). Lehet, hogy más elemre kell mutatni, vagy iframe-ben van.` };
+      return { error: `No file input (input[type=file]) found for element #${index}. Point at another element, or it may be inside an iframe.` };
     }
     input.setAttribute("data-mca-upload", "1");
     return { markedFileInput: true };
@@ -172,29 +175,39 @@
   // ============================================================
   // PAGE STATE – kattintható/írható elemek indexelve
   // ============================================================
+  const INTERACTIVE_SELECTORS = [
+    "a[href]", "button", "input:not([type=hidden])", "textarea", "select",
+    "[role=button]", "[role=link]", "[role=textbox]", "[role=combobox]", "[role=checkbox]",
+    "[role=radio]", "[role=menuitem]", "[role=tab]", "[onclick]",
+    "[tabindex]:not([tabindex='-1'])", "[contenteditable]:not([contenteditable=false])",
+  ];
+
+  // Az elem hozzáférhető neve: amit egy ember feliratként látna mellette.
+  function accessibleName(el) {
+    const aria = el.getAttribute("aria-label");
+    if (aria && aria.trim()) return aria.trim();
+    const lb = el.getAttribute("aria-labelledby");
+    if (lb) {
+      const t = lb.split(/\s+/).map((id) => document.getElementById(id)?.innerText || "").join(" ").trim();
+      if (t) return t;
+    }
+    const tag = el.tagName;
+    if ((tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") && el.labels && el.labels.length) {
+      const t = Array.from(el.labels).map((l) => (l.innerText || "").trim()).join(" ").trim();
+      if (t) return t;
+    }
+    if (tag !== "INPUT" && tag !== "SELECT" && tag !== "TEXTAREA") {
+      const t = (el.innerText || el.textContent || "").trim();
+      if (t) return t;
+    }
+    return el.getAttribute("placeholder") || el.title || el.getAttribute("alt") || "";
+  }
+
   function getPageState({ highlight = true, includeOffscreen = false, maxElements = 150, startIndex = 0 }) {
     _elementMap = new Map();
     clearHighlights();
 
-    const selectors = [
-      "a[href]",
-      "button",
-      "input:not([type=hidden])",
-      "textarea",
-      "select",
-      "[role=button]",
-      "[role=link]",
-      "[role=textbox]",
-      "[role=combobox]",
-      "[role=checkbox]",
-      "[role=radio]",
-      "[role=menuitem]",
-      "[role=tab]",
-      "[onclick]",
-      "[tabindex]:not([tabindex='-1'])",
-      "[contenteditable]:not([contenteditable=false])",
-    ];
-
+    const selectors = INTERACTIVE_SELECTORS;
     let all = Array.from(document.querySelectorAll(selectors.join(",")));
     // MODÁL-FÓKUSZ: ha nyitott modál/dialógus van, az ő elemei kerülnek ELŐRE (a modálok jellemzően a
     // <body> végén vannak → a 150-es keretből kiszorultak), a háttérben TAKART elemek pedig kimaradnak
@@ -258,7 +271,46 @@
         viewportHeight: window.innerHeight,
       },
       elements,
+      sig: interactiveSig(),
       ...(modal ? { modal: describeModal(modal) } : {}),
+    };
+  }
+
+  // A látható interaktív elemek lenyomata (tag + felirat, érték NÉLKÜL — a gépelés nem számít
+  // oldalváltozásnak). A get_page_state és a PAGE_SUMMARY ugyanígy számolja; ha a kettő egyezik,
+  // a modell kezében lévő indexek még érvényesek. NEM nyúl az _elementMap-hez.
+  function interactiveSig() {
+    let all = Array.from(document.querySelectorAll(INTERACTIVE_SELECTORS.join(",")));
+    const modal = findTopModal();
+    if (modal) all = orderForModal(all, modal, false);
+    let h = 0, n = 0;
+    for (const el of all) {
+      if (!isInteractable(el, false)) continue;
+      const k = el.tagName + ":" + accessibleName(el).slice(0, 40);
+      for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) | 0;
+      if (++n >= 150) break;
+    }
+    return n + ":" + (h >>> 0).toString(36) + (modal ? ":m" : "");
+  }
+
+  // Rövid, az akció után gyűjtött összefoglaló: URL, cím, modál, látható hiba/siker-üzenetek, lenyomat.
+  function pageSummary() {
+    const modal = findTopModal();
+    const alerts = [];
+    try {
+      const nodes = document.querySelectorAll('[role=alert],[role=status],.alert,.toast,.notification,.notice,.error,.invalid-feedback,.help-block.error,.message-error,.message-success');
+      for (const n of nodes) {
+        if (alerts.length >= 3) break;
+        const r = n.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        const t = (n.innerText || "").trim().replace(/\s+/g, " ").slice(0, 160);
+        if (t && !alerts.includes(t)) alerts.push(t);
+      }
+    } catch (e) {}
+    return {
+      url: location.href, title: document.title, sig: interactiveSig(),
+      ...(modal ? { modal: describeModal(modal) } : {}),
+      ...(alerts.length ? { alerts } : {}),
     };
   }
 
@@ -332,8 +384,8 @@
       open: true,
       label: label.replace(/\s+/g, " ").slice(0, 80),
       has_iframe: !!modal.querySelector("iframe"),
-      note: "Nyitott modál/dialógus: a benne lévő elemek vannak elöl, a letakart háttér kimaradt. Fejezd be vagy zárd be a modált, mielőtt a háttérhez nyúlsz." +
-        (modal.querySelector("iframe") ? " A modál tartalma iframe-ben van (a frame elemei is a listában)." : ""),
+      note: "A modal/dialog is open: its elements come first and the covered background is left out. Finish or close the modal before touching the background." +
+        (modal.querySelector("iframe") ? " The modal content is in an iframe (that frame's elements are in the list too)." : ""),
     };
   }
 
@@ -368,27 +420,29 @@
     const value = el.value || "";
     const href = el.getAttribute("href") || "";
 
-    let text = (el.innerText || el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 200);
-    if (!text) text = ariaLabel || placeholder || value || el.title || "";
+    const isToggle = tag === "input" && /^(checkbox|radio)$/i.test(type);
+    let text = accessibleName(el).replace(/\s+/g, " ").slice(0, 200);
+    if (!text && !isToggle && tag !== "select") text = value || "";
+    if (!text) text = ariaLabel || placeholder || el.title || "";
 
-    let kind = "kattintható";
+    let kind = "clickable";
     if (tag === "input") {
       const t = (type || "text").toLowerCase();
       if (["text", "search", "email", "url", "tel", "password", "number"].includes(t)) kind = "input";
       else if (t === "checkbox") kind = "checkbox";
       else if (t === "radio") kind = "radio";
-      else if (t === "submit" || t === "button") kind = "gomb";
+      else if (t === "submit" || t === "button") kind = "button";
       else if (t === "file") {
         // A fájl-feltöltő gyakran rejtett — jelöljük, hogy a modell tudja: erre upload_file megy.
-        kind = isVisibleEl(el) ? "fájl-feltöltő" : "fájl-feltöltő(rejtett)";
-        if (!text) text = "fájl feltöltése ide (upload_file)";
+        kind = isVisibleEl(el) ? "file-input" : "file-input(hidden)";
+        if (!text) text = "file upload (use upload_file)";
       }
       else kind = `input:${t}`;
-    } else if (tag === "textarea") kind = "szöveges-mező";
-    else if (tag === "select") kind = "legördülő";
+    } else if (tag === "textarea") kind = "textarea";
+    else if (tag === "select") kind = "select";
     else if (tag === "a") kind = "link";
-    else if (tag === "button" || role === "button") kind = "gomb";
-    else if (el.getAttribute("contenteditable") && el.getAttribute("contenteditable") !== "false") kind = "szerkeszthető";
+    else if (tag === "button" || role === "button") kind = "button";
+    else if (el.getAttribute("contenteditable") && el.getAttribute("contenteditable") !== "false") kind = "editable";
 
     const rect = el.getBoundingClientRect();
     return {
@@ -397,7 +451,9 @@
       kind,
       text: text.slice(0, 120),
       placeholder: placeholder.slice(0, 60) || undefined,
-      value: typeof value === "string" && value ? value.slice(0, 80) : undefined,
+      value: !isToggle && typeof value === "string" && value ? value.slice(0, 80) : undefined,
+      checked: isToggle ? !!el.checked : undefined,
+      selected: tag === "select" && el.selectedIndex >= 0 ? (el.options[el.selectedIndex]?.text || "").trim().slice(0, 80) : undefined,
       href: href ? new URL(href, location.href).href.slice(0, 200) : undefined,
       name: name || undefined,
       role: role || undefined,
@@ -476,7 +532,7 @@
   // ============================================================
   function doClick(index) {
     const el = _elementMap.get(index);
-    if (!el) return Promise.resolve({ error: `Nincs elem #${index}. Frissítsd az állapotot (get_page_state).` });
+    if (!el) return Promise.resolve({ error: `No element #${index}. Refresh the state (get_page_state).` });
     return doClickEl(el, index);
   }
 
@@ -496,7 +552,7 @@
   // (pl. "zárd be a cookie-bannert"), nem egy néma, hatástalan kattintást.
   async function checkActionable(el) {
     if (el.disabled || el.getAttribute("aria-disabled") === "true") {
-      return { error: "Az elem le van tiltva (disabled) — most nem kattintható. Lehet, hogy előbb ki kell tölteni valamit, vagy várni kell." };
+      return { error: "DISABLED: the element is disabled and cannot be clicked now. Something may need to be filled in first, or wait." };
     }
     // Stabilitás: két mérés ~100ms-enként; ha mozog, várunk amíg megáll (max ~1.2s).
     let prev = el.getBoundingClientRect();
@@ -507,7 +563,7 @@
       if (Math.abs(cur.left - prev.left) <= 1 && Math.abs(cur.top - prev.top) <= 1) { prev = cur; break; }
       prev = cur;
     }
-    if (!prev.width && !prev.height) return { error: "Az elemnek nincs látható mérete — frissítsd az állapotot (get_page_state)." };
+    if (!prev.width && !prev.height) return { error: "NO_SIZE: the element has no visible size. Refresh the state (get_page_state)." };
     // Hit-test: mit találna el egy valódi kattintás a középponton?
     const x = prev.left + prev.width / 2;
     const y = prev.top + prev.height / 2;
@@ -517,8 +573,8 @@
       // label↔control páros átengedve (gyakori, legitim átfedés)
       const lbl = (hit.tagName === "LABEL" && hit.control === el) || (el.tagName === "LABEL" && el.control === hit);
       if (!lbl) {
-        return { error: `A #elem TAKARVA van — a kattintást a(z) ${briefEl(hit)} fogná el. ` +
-          `Előbb azt kezeld (pl. zárd be a bannert/felugrót), vagy görgess, vagy használd a deep_click-et a koordinátán.`,
+        return { error: `COVERED: the click would hit ${briefEl(hit)} instead. ` +
+          `Deal with that first (close the banner/popup), scroll, or use deep_click on the coordinates.`,
           covered_by: briefEl(hit) };
       }
     }
@@ -547,7 +603,7 @@
 
   function doType(index, text, clear = true) {
     const el = _elementMap.get(index);
-    if (!el) return { error: `Nincs elem #${index}. Frissítsd az állapotot.` };
+    if (!el) return { error: `No element #${index}. Refresh the state (get_page_state).` };
     return doTypeEl(el, text, clear, index);
   }
 
@@ -582,7 +638,7 @@
       }
       el.dispatchEvent(new InputEvent("input", { bubbles: true, data: text, inputType: "insertText" }));
     } else {
-      return { error: "Az elem nem írható (nem input/textarea/contenteditable)." };
+      return { error: "The element is not typeable (not an input/textarea/contenteditable)." };
     }
     return { typed: index != null ? index : true, text };
   }

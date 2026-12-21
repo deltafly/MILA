@@ -26,13 +26,14 @@ DIST = ROOT / "dist"
 INCLUDE_DIRS = ["_locales", "icons", "lib"]
 INCLUDE_EXT = {".js", ".html", ".css", ".json"}
 INCLUDE_FILES = ["LICENSE", "PRIVACY.md"]
+EXCLUDE_FILES = {"package.json", "package-lock.json"}  # fejlesztői fájlok, nem a bővítmény része
 DEV_BLOCK = re.compile(r"[ \t]*/\* @dev-only:start \*/.*?/\* @dev-only:end \*/[ \t]*\r?\n?", re.S)
 FORBIDDEN = [re.compile(p) for p in (r"@dev-only", r"\bRUN_JS\b", r"\beval\s*\(", r"new\s+Function\s*\(")]
 
 
 def source_files():
     for p in sorted(ROOT.iterdir()):
-        if p.is_file() and (p.suffix in INCLUDE_EXT or p.name in INCLUDE_FILES):
+        if p.is_file() and p.name not in EXCLUDE_FILES and (p.suffix in INCLUDE_EXT or p.name in INCLUDE_FILES):
             yield p
     for d in INCLUDE_DIRS:
         for p in sorted((ROOT / d).rglob("*")):

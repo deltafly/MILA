@@ -150,7 +150,7 @@
     "message": "🧠 Skills (site-specific knowledge)"
   },
   "optSkillsIntro": {
-    "message": "Give the agent extra instructions for specific websites in markdown. The agent automatically receives the matching skill when the URL matches the given pattern (* matches every page). Every skill includes an OPENING THOUGHT — the agent reads it first. One universal reliability skill is built in; record your own here (save/restore under Backup below)."
+    "message": "Notes for the agent about specific websites, in markdown. A skill is loaded when the page URL contains its Match text (* = every page), also when the agent moves to that page during a run. Its opening thought is what the agent reads first. Save and restore them under Backup below."
   },
   "optSkillOpening": {
     "message": "Opening thought (required)"
@@ -583,12 +583,6 @@
   },
   "fetchSaveHint": {
     "message": ". Save with the \"Save\" button below."
-  },
-  "builtinReliabilityName": {
-    "message": "Reliability principles (universal)"
-  },
-  "builtinReliabilityDesc": {
-    "message": "Active on every site. Keeps the agent from getting stuck or reasoning from a stale page state."
   },
   "logsEmpty": {
     "message": "No agent runs logged yet."

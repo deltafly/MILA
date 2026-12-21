@@ -126,9 +126,9 @@ async function renderSkills() {
     item.className = "skill-item" + (sk.id.startsWith("builtin-") ? " builtin" : "");
     item.innerHTML = `
       <div class="skill-info">
-        <strong>${escapeHtmlOpt(sk.id === "builtin-reliability" ? t("builtinReliabilityName") : sk.name)}</strong>
+        <strong>${escapeHtmlOpt(sk.name)}</strong>
         ${sk.id.startsWith("builtin-") ? '<span class="skill-badge">' + t("skillBuiltinBadge") + '</span>' : ""}
-        <div class="skill-meta">match: <code>${escapeHtmlOpt(sk.match)}</code> · ${escapeHtmlOpt(sk.id === "builtin-reliability" ? t("builtinReliabilityDesc") : (sk.description || ""))}</div>
+        <div class="skill-meta">match: <code>${escapeHtmlOpt(sk.match)}</code> · ${escapeHtmlOpt(sk.description || "")}</div>
       </div>
       <div class="skill-actions">
         <button class="skill-export-btn btn-secondary" data-id="${sk.id}" data-i18n="optSkillExportOne" title=".md export">Export .md</button>

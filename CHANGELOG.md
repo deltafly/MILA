@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.22.0 — Az agent egységes szabálykészlete + automata tesztek
+- **🟢 Egy rendszerprompt, ellentmondások nélkül.** Eddig a modell három forrásból kapott szabályt (a rendszerprompt, a mindig betöltött „megbízhatósági” skill és a saját skillek), és ezek ütötték egymást: egyszer nézz rá vs. minden kattintás után kérj állapotot, ne kérdezz vissza vs. 3-4 lépés után kérdezz, captcha `request_human` vs. `done()`, sütisávnál állj meg. A beépített skill beolvadt a promptba, az ütközések kikerültek.
+- **🟢 A modell felé minden angol, egy forrásból.** Eddig a magyar és az angol prompt két kézi másolat volt, az eszközleírások, hibák és figyelmeztetések pedig magyarul mentek angol felületen is. Most a prompt, az eszközök, a content-script hibái és a figyelmeztetések angolok; a felhasználónak szóló válasz (`done`, `request_human`) a felület nyelvén jön.
+- **🟢 Az eszközlista a valódi eszközökből generálódik.** A régi promptból hiányzott a `widget_set`, a `download`, a `list_folder` és az `upload_file`.
+- **🟢 Visszajelzés minden akció után (`after`).** Kattintás, gépelés, `widget_set`, navigáció után a modell megkapja: URL, cím, változott-e a lap (a látható interaktív elemek lenyomata alapján, a beírt érték nem számít), nyílt-e modál, jött-e hiba- vagy sikerüzenet. Ha nem változott, nem kell új `get_page_state`: kevesebb modellhívás.
+- **🟢 Skillek oldalváltáskor.** Eddig csak az induló URL skilljei töltődtek be. Most ha a futás közben az agent egy másik oldalra ér, az ott illeszkedő skill az `after.site_skills` mezőben megérkezik.
+- **🟢 Értelmes elemnevek.** A checkbox / rádió / mező a felirata (label, aria-labelledby) alapján kap nevet; eddig a checkbox szövege „on” volt. A checkbox `checked`, a legördülő `selected` állapota is látszik; az elemfajták angolok (button, input, select…).
+- **🟢 Automata tesztek + CI.** `tests/e2e/`: a valódi bővítmény fej nélküli Chromiumban, egy helyi ál-modell szkriptelt eszközhívásaival, demó admin oldalakon (űrlap, modál 200 háttérgombbal, CKEditor + legördülő, oldalváltás skillel). Ellenőrzi az oldal végállapotát és azt is, mit kap a modell. GitHub Actions minden pushnál: szintaxis, mindkét build, a tesztek a fejlesztői és az áruházi buildre, magyar felülettel is. Futtatás helyben: `node tests/e2e/run.mjs`.
+- A build kihagyja a `package.json`-t a csomagból.
+
 ## 4.21.0 — Beállítások oldal angolul is
 - **🟢 Az options oldal teljesen kétnyelvű:** eddig angol böngészőben is magyarul jelent meg a domain-szabály, a Használat, a Motor, az MCP, az ingyenes providerek blokkja, a kulcsok alatti tippek, az egyéni endpoint súgója és a JS-ből írt összes állapotüzenet (modell-lekérés, skill import/export, mentés/visszatöltés, futási log). 80 új kulcs került az en/hu messages.json-ba. A súgószövegekben lévő linkek és kódrészletek a csomagban szállított `data-i18n-html` kulcsokon át jönnek.
 - **🔴 Skill-szerkesztő mindig látszott:** az options.css-ből hiányzott a `.hidden` szabály, ezért az „Új skill” űrlap és a Törlés gomb betöltéskor is kint volt.

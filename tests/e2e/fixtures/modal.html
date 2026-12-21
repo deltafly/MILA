@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Demo admin – images</title>
+<style>.ov{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;display:none;align-items:center;justify-content:center}.ov.open{display:flex}.box{background:#fff;padding:20px}</style></head>
+<body><h1>Product images</h1><button id="openMedia" onclick="document.getElementById('m').classList.add('open')">Open media library</button>
+<div id="bg"></div>
+<div class="ov" id="m" role="dialog" aria-modal="true" aria-label="Media library"><div class="box">
+<label><input type="checkbox" id="img1"> sofa-front.jpg</label>
+<button id="insert" onclick="document.getElementById('out').textContent='Inserted: '+(document.getElementById('img1').checked?'sofa-front.jpg':'nothing');document.getElementById('m').classList.remove('open')">Insert selected</button>
+</div></div><p id="out"></p>
+<script>for(let i=0;i<200;i++){const b=document.createElement('button');b.textContent='Background action '+i;document.getElementById('bg').appendChild(b);}</script>
+</body></html>

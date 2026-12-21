@@ -1,0 +1,47 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Branded Chrome 137+ ignores --load-extension, so use Chrome for Testing.
+      - name: Install Chrome for Testing
+        run: |
+          out=$(npx -y @puppeteer/browsers install chrome@stable --path "$HOME/cft")
+          echo "$out"
+          echo "CHROME_PATH=$(echo "$out" | tail -1 | cut -d' ' -f2-)" >> "$GITHUB_ENV"
+
+      - name: Syntax check
+        run: for f in *.js; do node --check "$f"; done
+
+      - name: Build both packages
+        run: python tools/build.py
+
+      - name: E2E on the developer build (repo)
+        run: node tests/e2e/run.mjs .
+
+      - name: E2E on the store build
+        run: |
+          mkdir -p /tmp/store && unzip -q dist/mila-store-*.zip -d /tmp/store
+          node tests/e2e/run.mjs /tmp/store
+
+      - name: E2E with Hungarian UI
+        run: node tests/e2e/run.mjs .
+        env:
+          UI_LANG: hu

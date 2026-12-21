@@ -150,7 +150,7 @@
     "message": "🧠 Skillek (oldal-specifikus tudás)"
   },
   "optSkillsIntro": {
-    "message": "Markdown formátumban adhatsz extra utasításokat az agentnek egyes weboldalakhoz. Az agent automatikusan megkapja a megfelelő skillt, ha az URL match-eli a megadott pattern-t (a * minden oldalra illeszkedik). Minden skill része a NYITÓ GONDOLAT — ezt olvassa elöl az agent. Beépítve egyetlen univerzális megbízhatósági skill van; a sajátjaidat itt rögzítsd (a mentés/visszatöltés a lenti Biztonsági mentés résznél)."
+    "message": "Markdown jegyzetek az agentnek egyes weboldalakhoz. A skill akkor töltődik be, ha a lap URL-je tartalmazza a Match szöveget (* = minden oldal), akkor is, ha az agent futás közben ér arra az oldalra. A nyitó gondolatot olvassa elsőként. Menteni és visszatölteni a lenti Biztonsági mentés résznél lehet."
   },
   "optSkillOpening": {
     "message": "Nyitó gondolat (kötelező)"
@@ -583,12 +583,6 @@
   },
   "fetchSaveHint": {
     "message": ". Mentsd el lent a \"Mentés\" gombbal."
-  },
-  "builtinReliabilityName": {
-    "message": "Megbízhatósági alapelvek (univerzális)"
-  },
-  "builtinReliabilityDesc": {
-    "message": "Minden oldalon aktív. Megakadályozza a beragadást és az elavult oldalállapotból való következtetést."
   },
   "logsEmpty": {
     "message": "Még nincs agent futás logolva."
