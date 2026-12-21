@@ -196,6 +196,7 @@ async function runScheduledRoutine(id) {
     return x;
   };
   await mark({ at: started, running: true });
+  rtAiReset();
   appendSystemMessage(`⏰ ${L("Ütemezett rutin", "Scheduled routine")}: ${r0.name}`);
   const values = {};
   for (const v of r0.variables || []) values[v.key] = v.value != null ? v.value : "";
@@ -215,9 +216,15 @@ async function runScheduledRoutine(id) {
     if (res.ok) { x.stats.runs = (x.stats.runs || 0) + 1; x.stats.lastRun = Date.now(); }
     if (res.heals && res.heals.length) x.stats.healNeeded = true; // jóváhagyni csak kézi futásnál lehet
   });
+  let streak = 0;
+  try {
+    const runs = await logRoutineRun({ routineId: id, name: r0.name, kind: q.get("test") === "1" ? "test" : "scheduled", at: started, secs: Math.round((Date.now() - started) / 1000), ok: !!res.ok, stepNo: res.ok ? 0 : res.stepNo, error: res.ok ? "" : String(res.error || "").slice(0, 200), url });
+    streak = routineFailStreak(runs, id);
+  } catch (e) {}
+  const streakTxt = streak >= 2 ? L(` ${streak}. egymás utáni elakadás: az oldal valószínűleg megváltozott, érdemes a rutint újra felvenni.`, ` Stuck ${streak} times in a row: the page probably changed; consider re-recording the routine.`) : "";
   notifyUser(res.ok ? L(`✓ Rutin lefutott: ${r0.name}`, `✓ Routine done: ${r0.name}`) : L(`⚠️ Rutin elakadt: ${r0.name}`, `⚠️ Routine stuck: ${r0.name}`),
     res.ok ? L("Minden lépés végrehajtva. Szúrópróbával ellenőrizd az eredményt.", "Every step was carried out. Spot-check the result.")
-      : L(`${res.stepNo}. lépés: ${res.error}. A lap nyitva maradt.`, `Step ${res.stepNo}: ${res.error}. The tab was left open.`), { force: true });
+      : L(`${res.stepNo}. lépés: ${res.error}. A lap nyitva maradt.`, `Step ${res.stepNo}: ${res.error}. The tab was left open.`) + streakTxt, { force: true });
   if (res.ok && tab) { try { await chrome.tabs.remove(tab.id); } catch (e) {} }
   setTimeout(async () => { try { const me = await chrome.tabs.getCurrent(); if (me) await chrome.tabs.remove(me.id); else window.close(); } catch (e) { window.close(); } }, 1500);
 }
@@ -229,12 +236,93 @@ async function runScheduledRoutine(id) {
     .catch((e) => console.error("[sched]", e));
 })();
 
+// ---- Rutin-előzmények ----
+// Minden kézi, tömeges és ütemezett futás egy sort kap (utolsó 300): mikor, milyen módon, sikerült-e,
+// hol akadt el, hány AI-hívás kellett és mennyibe került. Ebből jön az előzmény-nézet, a CSV-export
+// és a figyelmeztetés, ha egy rutin többször egymás után elakad.
+const RT_RUNS_KEY = "routineRuns";
+let _rtAi = { calls: 0, costFt: 0 };
+function rtAiReset() { _rtAi = { calls: 0, costFt: 0 }; }
+function rtAiCount(model, resp, adapter) {
+  try {
+    const u = adapter.getUsage && adapter.getUsage(resp);
+    if (!u) return;
+    const ft = estimateCostFt(model, u.costIn != null ? u.costIn : u.in, u.out);
+    _rtAi.calls++; _rtAi.costFt += ft;
+    if (typeof addCredit === "function") addCredit(ft, u.in || 0, u.out || 0).catch(() => {});
+  } catch (e) {}
+}
+async function getRoutineRuns() { const d = await chrome.storage.local.get(RT_RUNS_KEY); return d[RT_RUNS_KEY] || []; }
+async function logRoutineRun(e) {
+  const list = await getRoutineRuns();
+  list.push({ ...e, aiCalls: _rtAi.calls, costFt: Math.round(_rtAi.costFt * 10) / 10 });
+  await chrome.storage.local.set({ [RT_RUNS_KEY]: list.slice(-300) });
+  return list;
+}
+// Hányszor akadt el egymás után (a legutóbbitól visszafelé) — 0, ha a legutóbbi sikerült.
+function routineFailStreak(list, routineId) {
+  let n = 0;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const x = list[i];
+    if (x.routineId !== routineId) continue;
+    if (x.ok) break;
+    n++;
+  }
+  return n;
+}
+const RT_KIND = () => ({ manual: L("kézi", "manual"), bulk: L("tömeges", "bulk"), scheduled: L("ütemezett", "scheduled"), test: L("próba", "test") });
+
+async function showRoutineHistory(onlyId) {
+  let runs = await getRoutineRuns();
+  if (onlyId) runs = runs.filter((x) => x.routineId === onlyId);
+  const wrap = document.createElement("div");
+  wrap.className = "msg system";
+  if (!runs.length) {
+    wrap.innerHTML = `<div class="rt-form"><strong>📜 ${L("Rutin-előzmények", "Routine history")}</strong><div class="rt-hint">${L("Még nincs rögzített rutinfutás.", "No routine runs recorded yet.")}</div></div>`;
+    chatEl.appendChild(wrap); chatEl.scrollTop = chatEl.scrollHeight; return;
+  }
+  const kinds = RT_KIND();
+  const fmt = (t) => new Date(t).toLocaleString(isHuUI() ? "hu-HU" : "en-GB", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const by = new Map();
+  for (const x of runs) {
+    const a = by.get(x.routineId) || { name: x.name, n: 0, ok: 0, cost: 0, ai: 0 };
+    a.n++; if (x.ok) a.ok++; a.cost += x.costFt || 0; a.ai += x.aiCalls || 0; a.name = x.name;
+    by.set(x.routineId, a);
+  }
+  const summary = [...by.entries()].map(([id, a]) => {
+    const streak = routineFailStreak(runs, id);
+    return `<li><b>${escapeHtml(a.name)}</b>: ${a.n} ${L("futás", "runs")}, ${Math.round(a.ok / a.n * 100)}% ${L("sikeres", "ok")}, ${a.ai} ${L("AI-hívás", "AI calls")}, ~${a.cost.toFixed(1)} Ft${streak >= 2 ? ` · <span class="rt-warn">⚠️ ${streak}× ${L("egymás után elakadt", "stuck in a row")}</span>` : ""}</li>`;
+  }).join("");
+  const rows = runs.slice(-25).reverse().map((x) => `<tr>
+      <td>${fmt(x.at)}</td><td>${escapeHtml(x.name || "")}</td><td>${kinds[x.kind] || x.kind}</td>
+      <td>${x.ok ? "✓" : `⚠️ ${x.stepNo ? L(`${x.stepNo}. lépés`, `step ${x.stepNo}`) : ""}`}${x.rows ? ` · ${x.okRows}/${x.rows}` : ""}</td>
+      <td>${x.secs != null ? x.secs + " s" : ""}</td><td>${x.aiCalls ? x.aiCalls + " AI · ~" + x.costFt + " Ft" : "–"}</td></tr>`).join("");
+  wrap.innerHTML = `<div class="rt-form rt-history">
+    <strong>📜 ${L("Rutin-előzmények", "Routine history")}</strong>
+    <ul class="rt-hist-sum">${summary}</ul>
+    <table><thead><tr><th>${L("Mikor", "When")}</th><th>${L("Rutin", "Routine")}</th><th>${L("Mód", "Kind")}</th><th>${L("Eredmény", "Result")}</th><th>${L("Idő", "Time")}</th><th>AI</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="rt-row"><button class="btn-secondary" data-act="csv">⬇ CSV</button><button class="btn-secondary" data-act="close">${L("Bezár", "Close")}</button></div>
+  </div>`;
+  chatEl.appendChild(wrap);
+  chatEl.scrollTop = chatEl.scrollHeight;
+  wrap.querySelector('[data-act="close"]').addEventListener("click", () => wrap.remove());
+  wrap.querySelector('[data-act="csv"]').addEventListener("click", () => {
+    const head = ["time", "routine", "kind", "ok", "step", "error", "rows", "ok_rows", "seconds", "ai_calls", "cost_huf", "url"];
+    const lines = [head.join(";")].concat(runs.map((x) => [new Date(x.at).toISOString(), x.name, x.kind, x.ok ? 1 : 0, x.stepNo || "", x.error || "", x.rows || "", x.okRows || "", x.secs || "", x.aiCalls || 0, x.costFt || 0, x.url || ""].map((v) => csvCell(v, ";")).join(";")));
+    const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "mila-routine-history.csv"; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
+}
+
 // ---- Könyvtár UI ----
 async function openRoutinesPanel() {
   const panel = document.getElementById("routinesPanel");
   const listEl = document.getElementById("routinesList");
   if (!panel || !listEl) return;
   let routines = await getRoutines();
+  const runsAll = await getRoutineRuns();
   const q = ((document.getElementById("rtSearch") || {}).value || "").toLowerCase().trim();
   if (q) routines = routines.filter((r) => ((r.name || "") + " " + (r.description || "")).toLowerCase().includes(q));
   listEl.innerHTML = "";
@@ -243,7 +331,8 @@ async function openRoutinesPanel() {
   } else {
     for (const r of routines) {
       const li = document.createElement("li");
-      const heal = (r.stats && r.stats.healNeeded) ? " ⚠️" : "";
+      const streak = routineFailStreak(runsAll, r.id);
+      const heal = streak >= 2 ? ` <span class="rt-warn" title="${L("egymás után elakadt", "stuck in a row")}">⚠️ ${streak}×</span>` : ((r.stats && r.stats.healNeeded) ? " ⚠️" : "");
       const sched = r.schedule ? `<br><span class="rt-sched-line">${escapeHtml(scheduleSummary(r.schedule))}</span>` : "";
       li.innerHTML = `
         <span class="history-title">🔁 ${escapeHtml(r.name)}${heal}</span>
@@ -348,6 +437,7 @@ async function aiFallbackStep(tabId, goal) {
         try { adapter.pruneScreenshots(messages); } catch (e) {}
       }
       const resp = await fallbackCall(adapter, req);
+      rtAiCount(req.model, resp, adapter);
       const parsed = adapter.parseResponse(resp);
       const toolCalls = parsed.toolCalls || [];
       if (!toolCalls.length) break;
@@ -569,10 +659,13 @@ async function runRoutine(routine) {
   if (!tabRes || !tabRes.ok) { appendErrorMessage(L("Nincs használható lap.", "No usable tab.")); return; }
   const tabId = tabRes.tab.id;
   appendSystemMessage(`🔁 ${L("Rutin indul", "Running routine")}: ${routine.name}`);
+  rtAiReset();
+  const t0 = Date.now();
   try { await ensureRoutineStart(routine, tabId); } catch (e) {}
 
   const res = await replaySteps(routine, values, tabId, {});
   try { await chrome.runtime.sendMessage({ type: "RUN_IN_TAB", tabId, frameId: 0, payload: { type: "HIGHLIGHT_OFF" } }); } catch (e) {}
+  try { await logRoutineRun({ routineId: routine.id, name: routine.name, kind: "manual", at: t0, secs: Math.round((Date.now() - t0) / 1000), ok: !!res.ok, stepNo: res.ok ? 0 : res.stepNo, error: res.ok ? "" : String(res.error || "").slice(0, 200), url: await getTabUrl(tabId) }); } catch (e) {}
   if (!res.ok) return haltRoutine(routine, res.stepNo, res.step, res.error);
 
   routine.stats = routine.stats || {};
@@ -859,6 +952,7 @@ async function runRoutineBulk(routine, parsed, opts, limit, fileName) {
   }
 
   const okN = results.filter((r) => r.ok).length, badN = results.length - okN;
+  try { await logRoutineRun({ routineId: routine.id, name: routine.name, kind: "bulk", at: t0, secs: Math.round((Date.now() - t0) / 1000), ok: badN === 0 && results.length > 0, rows: results.length, okRows: okN, error: badN ? (results.find((r) => !r.ok) || {}).error || "" : "" }); } catch (e) {}
   routine.stats = routine.stats || {};
   routine.stats.runs = (routine.stats.runs || 0) + okN;
   routine.stats.lastRun = Date.now();
@@ -1003,6 +1097,8 @@ async function importRoutineFiles(files) {
   if (imp) imp.addEventListener("click", () => document.getElementById("rtImportInput").click());
   const impIn = document.getElementById("rtImportInput");
   if (impIn) impIn.addEventListener("change", (e) => { importRoutineFiles(Array.from(e.target.files || [])); e.target.value = ""; });
+  const hist = document.getElementById("rtHistoryBtn");
+  if (hist) hist.addEventListener("click", () => { document.getElementById("routinesPanel").classList.add("hidden"); showRoutineHistory(); });
   const expAll = document.getElementById("rtExportAllBtn");
   if (expAll) expAll.addEventListener("click", exportAllRoutines);
   const rtSearch = document.getElementById("rtSearch");

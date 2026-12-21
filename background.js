@@ -715,6 +715,25 @@ function widgetOp(op, target, value) {
       try { ed.save(); } catch (e) {}
       return { ok: true, set: "TinyMCE " + ed.id };
     }
+    case "prosemirror": {
+      // TipTap / ProseMirror (contenteditable). A TipTap a szerkesztőt a .ProseMirror elemre teszi (dom.editor).
+      let pm = null;
+      const els = target ? all(target) : [];
+      if (els === null) return { ok: false, error: "Érvénytelen CSS-szelektor: " + target };
+      for (const el of els) { pm = el.classList.contains("ProseMirror") ? el : el.querySelector(".ProseMirror"); if (pm) break; }
+      if (!pm && !target) pm = document.querySelector(".ProseMirror");
+      if (!pm) return NF;
+      const html = String(value == null ? "" : value);
+      if (pm.editor && pm.editor.commands && pm.editor.commands.setContent) {
+        pm.editor.commands.setContent(html, { emitUpdate: true });
+        return { ok: true, set: "TipTap", length: html.length };
+      }
+      pm.focus();
+      const r = document.createRange(); r.selectNodeContents(pm);
+      const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+      document.execCommand("insertHTML", false, html);
+      return { ok: true, set: "ProseMirror (paste)", length: html.length };
+    }
     case "select":
     case "chosen":
     case "select2": {
@@ -774,6 +793,6 @@ function widgetOp(op, target, value) {
       return { ok: true, value: short(el.innerText || el.textContent) };
     }
     default:
-      return { ok: false, error: "Ismeretlen widget-művelet: " + op + " (ckeditor | tinymce | select | chosen | select2 | input | checkbox | read)" };
+      return { ok: false, error: "Ismeretlen widget-művelet: " + op + " (ckeditor | tinymce | prosemirror | select | chosen | select2 | input | checkbox | read)" };
   }
 }

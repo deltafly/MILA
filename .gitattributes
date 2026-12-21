@@ -1,0 +1,4 @@
+# Egységes sorvég: a tárolóban mindig LF, így a Windowsos és a linuxos gépek nem írják át egymás fájljait.
+* text=auto eol=lf
+*.png binary
+*.zip binary

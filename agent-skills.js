@@ -26,10 +26,34 @@ const SKILLS_KEY = "agentSkills";
 // beépítettként szállított skilleknek marad (id: "builtin-...").
 const BUILT_IN_SKILLS = [];
 
+// BEÉPÍTETT WEBSHOP-SKILLEK: a csomagban, a skills/<név>/SKILL.md fájlokban (ugyanaz a formátum, mint
+// a felhasználó skill-mappájáé). Gyakorlati tapasztalatból írva, nem a súgóból. A Beállításokban
+// kikapcsolhatók (settings.builtinSkills === false). A tanuló skillek a saját skillekbe írnak, ezek
+// mellé, így a beépített fájl frissítéskor cserélhető, a saját jegyzetek megmaradnak.
+const BUILTIN_SKILL_DIRS = ["shoprenter", "unas", "woocommerce", "mcos"];
+let _builtinSkillsP = null;
+function loadBuiltinSkillFiles() {
+  if (!_builtinSkillsP) {
+    _builtinSkillsP = Promise.all(BUILTIN_SKILL_DIRS.map(async (d) => {
+      try {
+        const txt = await (await fetch(chrome.runtime.getURL(`skills/${d}/SKILL.md`))).text();
+        const sk = parseSkillMarkdown(txt)[0];
+        return sk ? { ...sk, id: "builtin-" + d } : null;
+      } catch (e) { return null; }
+    })).then((a) => a.filter(Boolean));
+  }
+  return _builtinSkillsP;
+}
+async function getBuiltinSkills() {
+  const { settings } = await chrome.storage.local.get("settings");
+  if (settings && settings.builtinSkills === false) return [...BUILT_IN_SKILLS];
+  return [...BUILT_IN_SKILLS, ...(await loadBuiltinSkillFiles())];
+}
+
 async function getAllSkills() {
   const data = await chrome.storage.local.get(SKILLS_KEY);
   const userSkills = data[SKILLS_KEY] || [];
-  return [...BUILT_IN_SKILLS, ...userSkills];
+  return [...(await getBuiltinSkills()), ...userSkills];
 }
 
 async function getUserSkills() {
@@ -94,10 +118,12 @@ async function mergeUserSkills(incoming) {
   return added;
 }
 
+// match: URL-részlet; több változat "|"-lel elválasztva (bármelyik elég).
 function skillMatchesUrl(match, url) {
   if (!match) return false;
   if (match === "*") return true; // univerzális skill
-  return url.toLowerCase().includes(match.toLowerCase());
+  const u = String(url || "").toLowerCase();
+  return match.toLowerCase().split("|").map((x) => x.trim()).some((x) => x && u.includes(x));
 }
 
 // Egy adott URL alapján megtalálja a releváns skilleket
@@ -368,7 +394,7 @@ async function appendLearnedNotes(url, notes) {
   if (!clean.length) return { skill: null, added: 0 };
   const user = await getUserSkills();
   const lu = String(url).toLowerCase();
-  let sk = user.filter((s) => s.match && s.match !== "*" && lu.includes(s.match.toLowerCase()))
+  let sk = user.filter((s) => s.match && s.match !== "*" && skillMatchesUrl(s.match, lu))
     .sort((a, b) => b.match.length - a.match.length)[0];
   if (!sk) {
     sk = { name: host, match: host, description: "Notes Mila learned while working on " + host,

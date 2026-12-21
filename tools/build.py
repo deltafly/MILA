@@ -23,7 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
-INCLUDE_DIRS = ["_locales", "icons", "lib"]
+INCLUDE_DIRS = ["_locales", "icons", "lib", "skills"]
 INCLUDE_EXT = {".js", ".html", ".css", ".json"}
 INCLUDE_FILES = ["LICENSE", "PRIVACY.md"]
 EXCLUDE_FILES = {"package.json", "package-lock.json"}  # fejlesztői fájlok, nem a bővítmény része

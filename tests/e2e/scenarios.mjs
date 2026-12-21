@@ -393,8 +393,72 @@ export const scenarios = [
       expect(saves.some((x) => x.price === "888"), `the background run saved the default value 888 (got ${JSON.stringify(saves)})`);
       expect(requests.length === callsBefore, `no model call during the scheduled replay (got ${requests.length - callsBefore})`);
       await sleepMs(2500); // the runner closes itself 1.5 s after recording the result
+      const hist = await panel.evaluate(`(async () => {
+        const runs = await getRoutineRuns();
+        await showRoutineHistory();
+        const box = [...document.querySelectorAll(".rt-history")].pop();
+        return { last: runs[runs.length - 1], rows: box ? box.querySelectorAll("tbody tr").length : 0, csv: !!(box && box.querySelector('[data-act="csv"]')) };
+      })()`);
+      expect(hist.last && hist.last.kind === "test" && hist.last.ok === true && hist.last.aiCalls === 0, `history logged the test run (got ${JSON.stringify(hist.last)})`);
+      expect(hist.rows >= 1 && hist.csv, "history view shows the run and a CSV export");
       const tabs = await panel.evaluate(`(async () => (await chrome.tabs.query({})).map((t) => t.url))()`);
       expect(!tabs.some((u) => /sidepanel\.html\?run=/.test(u)), "the runner tab closed itself");
+    },
+  },
+  {
+    name: "cheap-first: starts on the cheapest known-price model, switches to the selected one when stuck",
+    fixture: "form.html",
+    task: "Set the product name to Arbor sofa, then save.",
+    models: ["mock-agent", "mock-cheap"],
+    opt: { creditFek: { pricing: { "mock-agent": { in: 2, out: 10 }, "mock-cheap": { in: 0.1, out: 0.5 } } } },
+    next(req, ctx) {
+      const s = ctx.scratch;
+      const model = JSON.parse(req.raw).model;
+      (s.models = s.models || []).push(model);
+      if (model === "mock-cheap") return { tool: "get_page_state", args: {} }; // the cheap model only looks around
+      if (!s.acted) {
+        s.acted = true;
+        const st = [...req.messages].reverse().map((m) => { try { return JSON.parse(m.content); } catch (e) { return null; } }).find((x) => x && x.elements);
+        return { tool: "fill_form", args: { fields: [{ index: findIndex(st, "Product name"), text: "Arbor sofa" }], submit_index: findIndex(st, "Save") } };
+      }
+      return { tool: "done", args: { summary: "Saved." } };
+    },
+    async check({ page, panel, chatText, expect, scratch }) {
+      expect(scratch.models && scratch.models[0] === "mock-cheap", `first call uses the cheap model (got ${JSON.stringify(scratch.models)})`);
+      expect(scratch.models && scratch.models.includes("mock-agent"), "the selected model takes over");
+      expect(/Cheap-first|Olcsó-először/.test(chatText), "chat says cheap-first is on");
+      expect(/mock-cheap → mock-agent/.test(chatText), "token report shows the switch");
+      const sk = await panel.evaluate(`(async () => {
+        const all = await getAllSkills();
+        const rel = await findRelevantSkills("https://demo.myshoprenter.hu/admin/productlist/#/");
+        const ctx = await buildSkillContext("https://shop.example/admin?adminView=products");
+        return { ids: all.filter((x) => x.id.startsWith("builtin-")).map((x) => x.id), sr: rel.specific.map((x) => x.id), mcos: /Közzététel/.test(ctx) };
+      })()`);
+      expect(sk.ids.length === 4, `4 built-in webshop skills load (got ${JSON.stringify(sk.ids)})`);
+      expect(sk.sr.includes("builtin-shoprenter") && sk.sr.length === 1, `a Shoprenter admin URL picks only the Shoprenter skill (got ${JSON.stringify(sk.sr)})`);
+      expect(sk.mcos, "an MCOS admin URL puts the MCOS notes into the prompt");
+      expect((await page.evaluate(`document.getElementById("out").textContent`)) === "Saved: Arbor sofa", "the stronger model finished the task");
+    },
+  },
+  {
+    name: "rate limit, then the next model says the request is too large: lean mode instead of stopping",
+    fixture: "form.html",
+    task: "Set the product name to Arbor sofa, then save.",
+    models: ["mock-agent", "mock-b"],
+    opt: { cheapFirst: false },
+    next(req, ctx) {
+      const s = ctx.scratch;
+      s.n = (s.n || 0) + 1;
+      if (s.n === 1) return { httpError: { status: 429, message: "Rate limit reached for model mock-agent. Please try again in 30s." } };
+      if (s.n === 2) return { httpError: { status: 413, message: "Request too large for model mock-b on tokens per minute (TPM): Limit 8000, Requested 8754, please reduce your message size" } };
+      if (s.n === 3) return { tool: "get_page_state", args: {} };
+      if (s.n === 4) { const st = lastToolResult(req); return { tool: "fill_form", args: { fields: [{ index: findIndex(st, "Product name"), text: "Arbor sofa" }], submit_index: findIndex(st, "Save") } }; }
+      return { tool: "done", args: { summary: "Saved." } };
+    },
+    async check({ page, chatText, expect }) {
+      expect(/lean mode|takarékos|Takarékos/i.test(chatText), "switched to lean mode after the 413");
+      expect(!/\b413\b/.test(chatText), "no raw 413 error in the chat");
+      expect((await page.evaluate(`document.getElementById("out").textContent`)) === "Saved: Arbor sofa", "the task finished");
     },
   },
 ];

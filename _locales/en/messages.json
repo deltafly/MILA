@@ -744,5 +744,14 @@
   },
   "optLearn": {
     "message": "Learning skills: after a hard run, suggest notes about the site (one extra model call, saved only if you approve)"
+  },
+  "optCheapFirst": {
+    "message": "Cheap-first: start with the provider's cheapest suitable model and switch to the selected one only when it gets stuck"
+  },
+  "rtHistory": {
+    "message": "📜 History"
+  },
+  "optBuiltinSkills": {
+    "message": "Built-in webshop skills (Shoprenter, UNAS, WooCommerce, MCOS admin)"
   }
 }

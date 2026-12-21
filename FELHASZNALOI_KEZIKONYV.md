@@ -143,6 +143,7 @@ Egy sikeres agent-futás után megjelenik a **💾 Mentés rutinként** gomb. A 
   - Modellt csak akkor hív, ha bepipálod az **AI-javítás, ha egy lépés elakad** kapcsolót. A törlés/küldés jellegű lépéseket kihagyja, hacsak az űrlapon nem engedélyezed őket.
   - A **▶ Próbafutás most** ugyanígy azonnal lefuttatja, az ütemezés módosítása nélkül.
   - Csak akkor fut, ha a Chrome nyitva van. Ha az időpontban zárva volt, a következő indításkor egyszer pótolja (12 órán belül). A könyvtár mutatja az ütemezést és az utolsó eredményt.
+- **Előzmények:** a könyvtárban a **📜 Előzmények** gomb listázza a kézi, tömeges, ütemezett és próbafutásokat (az utolsó 300-at): mikor futott, végigment-e, hol akadt el, hány AI-hívás kellett és nagyjából mennyibe került, rutinonként összesítve is. A **⬇ CSV** letölti. Ha egy rutin legalább kétszer egymás után elakadt, a listában és az értesítésben ⚠️ jelzi: az oldal valószínűleg megváltozott, érdemes újra felvenni.
 
 ## 7. Skillek: tudás egy-egy oldalhoz
 
@@ -180,6 +181,15 @@ A skill az induló lapra illeszkedve töltődik be, és akkor is, ha a Mila fut�
 ```
 
 Írd bele a saját boltod pontos feliratait és a gyakori munkafolyamataidat. Ha a Mila valahol téved, a futásnaplóból (8. fejezet) látod, hol, és abból pontosíthatod a skillt.
+
+### Beépített webshop-skillek
+
+A Mila négy skillt hoz magával webshop-adminokhoz: **Shoprenter**, **UNAS**, **WordPress / WooCommerce** és **MCOS** (dajkashop). Ezek valódi munkából születtek, nem a súgóoldalakból: melyik cím melyik képernyőt nyitja, melyik mező CKEditor, Chosen vagy TipTap, hogy hívják a Mentés gombot és mi jelzi a sikeres mentést, és azok a csapdák, amelyek korábban adatot vittek el (például a Shoprenter listaoldali űrlapja, ami egy egész oldalnyi sort töröl, vagy az importmódok, amelyek minden, a fájlban nem szereplő terméket törölnek).
+
+- Csak olvashatók, és frissítéskor cserélődnek. A saját jegyzeteid a saját skilljeidbe kerülnek (a tanuló skillek is oda írnak), így a tiédből semmi nem íródik felül.
+- A Shoprenter és az MCOS a legrészletesebb. Az UNAS a menüket, bannereket, szövegeket és az importot fedi, a termékszerkesztőt nem; a WooCommerce főleg általános wp-admin tudás. A többit a tanuló skillek pótolják munka közben.
+- Kikapcsolás: **⚙ Beállítások → 🧠 Skillek → Beépített webshop-skillek**.
+- A Match mezőben több részletet is megadhatsz `|`-lel elválasztva; bármelyik egyezése elég.
 
 ### Tanuló skillek
 

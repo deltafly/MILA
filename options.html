@@ -121,6 +121,7 @@
         <label for="defaultSystemPrompt" class="field-title"><span data-i18n="optSysPromptHeader">Extra system prompt</span></label>
         <p class="hint" data-i18n="optSysPromptIntro">Extra instruction appended to every new chat / agent task. E.g. language preference, format, or "always cite the source".</p>
         <textarea id="defaultSystemPrompt" rows="6" data-i18n-ph="phSysPrompt" placeholder="E.g. Always answer in English, and include code when needed…"></textarea>
+        <label class="backup-checkbox"><input type="checkbox" id="optCheapFirst" /> <span data-i18n="optCheapFirst">Cheap-first: start with the provider's cheapest suitable model and switch to the selected one only when it gets stuck</span></label>
         <label class="backup-checkbox"><input type="checkbox" id="optLearn" /> <span data-i18n="optLearn">Learning skills: after a hard run, suggest notes about the site (one extra model call, saved only if you approve)</span></label>
         <div class="row-2">
           <label><span data-i18n="optMaxIter">Max agent steps per run</span><input type="number" id="optMaxIter" placeholder="80" /></label>
@@ -169,6 +170,7 @@
           <button id="skillDirOffBtn" class="btn-secondary hidden" data-i18n="optSkillDirDisconnect">Disconnect</button>
           <span id="skillDirStatus" class="hint"></span>
         </div>
+        <label class="backup-checkbox"><input type="checkbox" id="optBuiltinSkills" /> <span data-i18n="optBuiltinSkills">Built-in webshop skills (Shoprenter, UNAS, WooCommerce, MCOS admin)</span></label>
         <div id="skillsList" class="skills-list"></div>
         <div class="logs-actions">
           <button id="addSkillBtn" class="btn-secondary" data-i18n="optSkillNew">+ New skill</button>

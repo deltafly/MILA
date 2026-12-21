@@ -141,7 +141,7 @@ try {
     const prov = LIVE ? liveProvider : "custom", model = LIVE ? liveModel : "mock-agent";
     const seed = LIVE
       ? { uiMode: "advanced", tipShown: true, userNameAsked: true, apiKeys: { [prov]: process.env.MILA_LIVE_KEY }, opt: sc.opt || {} }
-      : { uiMode: "advanced", tipShown: true, userNameAsked: true, customEndpoint: `${base}/v1`, models: { custom: ["mock-agent"] }, opt: sc.opt || {} };
+      : { uiMode: "advanced", tipShown: true, userNameAsked: true, customEndpoint: `${base}/v1`, models: { custom: sc.models || ["mock-agent"] }, opt: sc.opt || {} };
     await panel.c.evaluate(`chrome.storage.local.set({ settings: ${JSON.stringify(seed)}, lastUsed: { provider: ${JSON.stringify(prov)}, model: ${JSON.stringify(model)} }, ...${JSON.stringify(sc.storage || {})} })`);
     await panel.c.send("Page.enable"); await panel.c.send("Page.reload"); await sleep(1500);
     if (sc.setup) await sc.setup({ panel: panel.c, base });

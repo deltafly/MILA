@@ -105,6 +105,8 @@ const OPT = {
   assumeVision: false,       // true = minden modellnek megy kép (régi viselkedés); false = per-modell vision-flag
   rotateModels: true,        // 429-nél ELŐSZÖR egy szabad modellre vált (azonos provider, per-modell kvóta!)
   patientRateLimit: true,    // 429-nél (free-tier kvóta) NEM ad fel: kivárja az ablak ürülését és folytat
+  cheapFirst: true,          // olcsó-először: a szolgáltató legolcsóbb ismert árú modelljével indul, elakadáskor a kiválasztottra vált
+  cheapEscalateAfter: 14,    // ennyi modellhívás után is a kiválasztott (erősebb) modellre vált, ha még nincs kész
   learnSkills: true,         // nehéz futás után jegyzet-javaslat az oldal skilljébe (jóváhagyással)
   autoWait: true,            // akció után MAGÁTÓL megvárja a DOM megnyugvását (nem AI-wait)
   clickStreakNudge: 12,      // ennyi kattintás egy URL-en érdemi lépés nélkül → stratégiaváltó nudge (+ route-fallback)
@@ -147,6 +149,8 @@ const OPT = {
       "glm-5.2": { in: 0.62, out: 2.42 },    // GLM reasoning-agy (OpenRouter, 2026-12)
       "glm-5.3-flash": { in: 0.042, out: 0.184 },
       "claude-haiku-5": { in: 0.10, out: 0.50 },
+      "claude-haiku-4": { in: 1.00, out: 5.00 },
+      "claude-sonnet-4": { in: 3.00, out: 15.00 },
       "claude-sonnet-5": { in: 2.00, out: 10.00 },
       "claude-opus-5": { in: 4.00, out: 20.00 },
       "claude-fable-5": { in: 8.00, out: 40.00 },
@@ -539,12 +543,12 @@ const AGENT_TOOLS = [
   },
   {
     name: "widget_set",
-    description: "Set a stubborn admin widget through the page's own API when click/type has no effect. op: 'ckeditor' (rich text; target = CKEditor instance name or the textarea id/name), 'tinymce' (target = editor id), 'select' / 'chosen' / 'select2' (dropdown; target = CSS selector of the <select>, value = option value OR visible text, an array for multi-select), 'input' (hidden, computed or React-controlled field; target = CSS selector; fires input+change), 'checkbox' (value true/false), 'read' (read back the current value to verify). Searches every frame.",
+    description: "Set a stubborn admin widget through the page's own API when click/type has no effect. op: 'ckeditor' (rich text; target = CKEditor instance name or the textarea id/name), 'tinymce' (target = editor id), 'prosemirror' (TipTap/ProseMirror rich text; target = CSS selector of the editor or its wrapper, empty = the first one; value = HTML), 'select' / 'chosen' / 'select2' (dropdown; target = CSS selector of the <select>, value = option value OR visible text, an array for multi-select), 'input' (hidden, computed or React-controlled field; target = CSS selector; fires input+change), 'checkbox' (value true/false), 'read' (read back the current value to verify). Searches every frame.",
     input_schema: {
       type: "object",
       required: ["op", "target"],
       properties: {
-        op: { type: "string", enum: ["ckeditor", "tinymce", "select", "chosen", "select2", "input", "checkbox", "read"] },
+        op: { type: "string", enum: ["ckeditor", "tinymce", "prosemirror", "select", "chosen", "select2", "input", "checkbox", "read"] },
         target: { type: "string", description: "CKEditor/TinyMCE instance name OR a CSS selector (e.g. \"#product_category\", \"textarea[name='description']\")." },
         value: { description: "Value to set: text/HTML, option value or text (array allowed), true/false. Not needed for read." },
       },
@@ -1757,6 +1761,15 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
   const routeEnabled = !!(OPT.route && OPT.route.enabled && provider === "openrouter");
   let currentModel = (routeEnabled && OPT.route.primary) ? OPT.route.primary : model;
   let routedFallbackUsed = false;
+  // OLCSÓ-ELŐSZÖR (minden szolgáltatónál, ha nincs kézi route): a legolcsóbb alkalmas modellel indul,
+  // és elakadáskor vagy hosszú futásnál a KIVÁLASZTOTT modellre vált (az a "tartalék").
+  const cheapModel = !routeEnabled ? cheapFirstModel(provider, model) : null;
+  let escalateTo = routeEnabled ? OPT.route.fallback : null;
+  if (cheapModel) {
+    currentModel = cheapModel; escalateTo = model;
+    appendSystemMessage(L(`💡 Olcsó-először: ${cheapModel} modellel indulok; ha elakad, a kiválasztott ${model} veszi át.`,
+      `💡 Cheap-first: starting with ${cheapModel}; if it gets stuck, your selected ${model} takes over.`));
+  }
   _agentProvider = provider; _agentModel = currentModel; // per-modell vision-döntéshez
 
   // KÖLTSÉG-BECSLÉS futás ELŐTT (a korábbi futások token-átlaga × aktuális modell ára).
@@ -1890,10 +1903,10 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
         const rate = err && (err.status === 429 || err.status === 503 ||
           /\b(429|rate.?limit|quota|overloaded|too many requests)\b/i.test(err.message || ""));
         // (1) ROUTE-fallback elsőbbség: ha van olcsó→fallback route, váltunk (gyorsabb, mint várni).
-        if (routeEnabled && OPT.route.fallbackOnRateLimit && !routedFallbackUsed &&
-            OPT.route.fallback && OPT.route.fallback !== currentModel && rate) {
+        if ((routeEnabled ? OPT.route.fallbackOnRateLimit : !!cheapModel) && !routedFallbackUsed &&
+            escalateTo && escalateTo !== currentModel && rate) {
           routedFallbackUsed = true;
-          const from = currentModel; currentModel = OPT.route.fallback; _agentModel = currentModel;
+          const from = currentModel; currentModel = escalateTo; _agentModel = currentModel;
           onStep({ type: "thinking", text: L(`⚙️ Rate-limit/torlódás (${from}) → átváltok a tartalék modellre: ${currentModel}`, `⚙️ Rate limit/overload (${from}) → switching to the fallback model: ${currentModel}`) });
           response = await withTimeout(adapter.call({
             model: currentModel, apiKey, system: systemPrompt, messages: apiMessages,
@@ -2217,12 +2230,15 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
       }
 
       // Beragadásnál: ha a route aktív, EGYSZER erősebb (GUI-nehéz) fallback modellre váltunk.
-      if (routeEnabled && OPT.route.fallbackOnStuck && !routedFallbackUsed &&
-          OPT.route.fallback && OPT.route.fallback !== currentModel &&
-          (repeatCount >= 2 || stateOnlyRounds >= 2 || clickStreak >= (OPT.clickStreakNudge || 12))) {
+      const longRun = !!cheapModel && callCount >= (OPT.cheapEscalateAfter || 14);
+      if ((routeEnabled ? OPT.route.fallbackOnStuck : !!cheapModel) && !routedFallbackUsed &&
+          escalateTo && escalateTo !== currentModel &&
+          (repeatCount >= 2 || stateOnlyRounds >= 2 || clickStreak >= (OPT.clickStreakNudge || 12) || longRun)) {
         routedFallbackUsed = true;
-        currentModel = OPT.route.fallback; _agentModel = currentModel;
-        onStep({ type: "thinking", text: L(`⚙️ Nincs látható haladás → erősebb tartalék modellre váltok: ${currentModel}`, `⚙️ No visible progress → switching to the stronger fallback model: ${currentModel}`) });
+        currentModel = escalateTo; _agentModel = currentModel;
+        onStep({ type: "thinking", text: longRun
+          ? L(`⚙️ Hosszú futás → a kiválasztott erősebb modellre váltok: ${currentModel}`, `⚙️ Long run → switching to your selected stronger model: ${currentModel}`)
+          : L(`⚙️ Nincs látható haladás → erősebb modellre váltok: ${currentModel}`, `⚙️ No visible progress → switching to the stronger model: ${currentModel}`) });
       }
 
       // Tool result üzenetek hozzáadása (adapter-specifikus)
@@ -2259,7 +2275,8 @@ async function runAgent({ userText, attachments, provider, model, apiKey }) {
   if (OPT.measure && callCount) {
     const avgIn = Math.round(runIn / callCount);
     const cachedTxt = runCached ? L(` · ebből cache-ből ${runCached}`, ` · ${runCached} from cache`) : "";
-    appendSystemMessage(L(`📊 Token-mérleg: ${callCount} modell-hívás · input ${runIn}${cachedTxt} / output ${runOut} · átlag input ${avgIn}/hívás`, `📊 Tokens: ${callCount} model calls · input ${runIn}${cachedTxt} / output ${runOut} · average input ${avgIn}/call`));
+    const modelsTxt = cheapModel ? (routedFallbackUsed ? ` · ${cheapModel} → ${currentModel}` : ` · ${L("végig", "all on")} ${cheapModel}`) : "";
+    appendSystemMessage(L(`📊 Token-mérleg: ${callCount} modell-hívás · input ${runIn}${cachedTxt} / output ${runOut} · átlag input ${avgIn}/hívás${modelsTxt}`, `📊 Tokens: ${callCount} model calls · input ${runIn}${cachedTxt} / output ${runOut} · average input ${avgIn}/call${modelsTxt}`));
   }
   // HAVI KERET: a futás becsült Ft-költségét hozzáadjuk + kijelezzük (csak ha van keret).
   if (budgetOn && runCostFt > 0) {
@@ -2662,6 +2679,36 @@ function parseRetrySeconds(err) {
 // MODELL-ROTÁCIÓ rate-limitnél: per-session cooldown-térkép (model-ID → ms timestamp, ameddig
 // rate-limit alatt). A Gemini free kvóta PER-MODELL → több modell összeadódó áteresztőképesség.
 const _modelCooldownUntil = new Map();
+// OLCSÓ-ELŐSZÖR: a szolgáltató modellkészletéből (a user listája, különben a beépített) a legolcsóbb,
+// ISMERT árú modell, ha legalább 3× olcsóbb a kiválasztottnál. Ismeretlen árú modellt nem választunk
+// (a "_default" becslés félrevezetne), és ha a kiválasztott lát képet, a jelöltnek is látnia kell.
+function knownPrice(model) {
+  const m = (model || "").toLowerCase();
+  const userKey = Object.keys(_userPricing).find((k) => m.includes(k));
+  if (userKey) return _userPricing[userKey];
+  const cat = _orCatalog && _orCatalog[m];
+  if (cat && cat.in != null && cat.out != null) return { in: cat.in, out: cat.out };
+  const p = OPT.creditFek.pricing || {};
+  const key = Object.keys(p).find((k) => k !== "_default" && m.includes(k));
+  return key ? p[key] : null;
+}
+function cheapFirstModel(provider, selected) {
+  if (!OPT.cheapFirst) return null;
+  const pool = ((settings.models && settings.models[provider] && settings.models[provider].length) ? settings.models[provider] : (DEFAULT_MODELS[provider] || []))
+    .filter((m) => m && m !== selected && !/:free$|openrouter\/free/.test(m));
+  const sp = knownPrice(selected);
+  if (!sp) return null;
+  const cost = (p) => p.in + p.out / 4; // tipikus agent-hívás: sok input, kevés output
+  const needVision = modelSupportsVision(provider, selected);
+  let best = null;
+  for (const m of pool) {
+    const p = knownPrice(m);
+    if (!p || (needVision && !modelSupportsVision(provider, m))) continue;
+    if (!best || cost(p) < cost(best.p)) best = { m, p };
+  }
+  return best && cost(best.p) * 3 <= cost(sp) ? best.m : null;
+}
+
 function availableModels(provider, now) {
   return (DEFAULT_MODELS[provider] || []).filter((m) => (_modelCooldownUntil.get(m) || 0) <= now);
 }

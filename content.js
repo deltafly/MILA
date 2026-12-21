@@ -298,6 +298,11 @@
         const tiny = next && /tox|mce/.test(next.className || "");
         out.push({ kind: "rich-text", label: labelOf(ta), op: tiny ? "tinymce" : "ckeditor", target: ta.id || ta.name });
       }
+      for (const pm of document.querySelectorAll(".ProseMirror[contenteditable='true']")) {
+        if (out.length >= 12) break;
+        const wrap = pm.closest("[id]");
+        out.push({ kind: "rich-text", label: labelOf(pm) || "rich text", op: "prosemirror", target: wrap && wrap !== pm ? "#" + CSS.escape(wrap.id) : "" });
+      }
       for (const s of document.querySelectorAll("select")) {
         if (out.length >= 12) break;
         if (!hidden(s) || !sel(s)) continue;

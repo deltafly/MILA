@@ -30,6 +30,7 @@ async function load() {
   setChk("optCap", o.capScreenshot !== false);
   setChk("optAssumeVision", !!o.assumeVision);
   setChk("optLearn", o.learnSkills !== false);
+  setChk("optCheapFirst", o.cheapFirst !== false);
   setChk("optRouteEnabled", !!(o.route && o.route.enabled));
   setVal("optRoutePrimary", (o.route && o.route.primary) || "");
   setVal("optRouteFallback", (o.route && o.route.fallback) || "");
@@ -131,6 +132,7 @@ async function save() {
     capScreenshot: gChk("optCap"),
     assumeVision: gChk("optAssumeVision"),
     learnSkills: gChk("optLearn"),
+    cheapFirst: gChk("optCheapFirst"),
     route: { ...(prevOpt.route || {}), enabled: gChk("optRouteEnabled"), primary: gVal("optRoutePrimary"), fallback: gVal("optRouteFallback") },
     creditFek: { ...(prevOpt.creditFek || {}), capFt: Math.max(0, parseInt(gVal("optCreditCap"), 10) || 0), budgetSet: true },
   };
@@ -156,6 +158,16 @@ async function clearHistory() {
 // SKILLS
 // ============================================================
 async function renderSkills() {
+  const bt = document.getElementById("optBuiltinSkills");
+  if (bt && !bt._wired) {
+    bt._wired = true;
+    bt.addEventListener("change", async () => {
+      const { settings: cur } = await chrome.storage.local.get("settings");
+      await chrome.storage.local.set({ settings: { ...(cur || {}), builtinSkills: bt.checked } });
+      renderSkills();
+    });
+  }
+  if (bt) { const { settings: cur } = await chrome.storage.local.get("settings"); bt.checked = !(cur && cur.builtinSkills === false); }
   const all = await getAllSkills();
   const listEl = document.getElementById("skillsList");
   listEl.innerHTML = "";

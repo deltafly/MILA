@@ -6,7 +6,7 @@
 
 **Free. Everything unlocked. No subscription, no middleman. Your keys, your models, your data.**
 
-![version](https://img.shields.io/badge/version-4.28.0-orange) ![license](https://img.shields.io/badge/license-MIT-blue) ![manifest](https://img.shields.io/badge/manifest-v3-green)
+![version](https://img.shields.io/badge/version-4.29.0-orange) ![license](https://img.shields.io/badge/license-MIT-blue) ![manifest](https://img.shields.io/badge/manifest-v3-green)
 
 > Mascot: a white French bulldog. Full guide: [English](USER_GUIDE.md) · [Magyar](FELHASZNALOI_KEZIKONYV.md)
 
@@ -32,7 +32,7 @@
 | `get_page_state` | Numbered list of interactive elements (all frames) + optional screenshot |
 | `click` / `type` | Click/type with **actionability checks** (won't click through a cookie banner blindly); `submit:true` sends a trusted Enter |
 | `fill_form` | Fill several fields and click Save in **one** call (one model round trip instead of one per field) |
-| `widget_set` | Set CKEditor 4/5, TinyMCE, Chosen, Select2, hidden or React-controlled fields and checkboxes through the page's own code, with no model-written code |
+| `widget_set` | Set CKEditor 4/5, TinyMCE, TipTap/ProseMirror, Chosen, Select2, hidden or React-controlled fields and checkboxes through the page's own code, with no model-written code |
 | `run_js` | Developer build only: run model-written JS in the page's context as a last resort |
 | `scroll` / `navigate` / `go_back` | Page movement |
 | `wait` | Wait-for-reply: waits until new content arrives **and settles** (not a fixed sleep) |
@@ -52,6 +52,14 @@ The model gets one English rule set; summaries and hand-over reasons come back i
 
 Every model call resends the tool descriptions and the system prompt, so Mila keeps that fixed part small: the file and data tools are only sent when the task is about files (or the model asks with `more_tools`), and the prompt no longer repeats the tool list (−27% fixed tokens per call). `fill_form` turns "type, type, click Save" into one call. On Claude, **prompt caching** is on (`cache_control` on the system prompt plus automatic caching of the conversation), so later calls in a run read the earlier context at about a tenth of the price; the token report shows how much came from cache.
 
+### Cheap-first
+
+On every provider, Mila starts a task on the provider's cheapest model that has a known price, is at least 3× cheaper than the one you selected and can see the page if yours can. If it gets stuck, or the run passes 14 model calls, your selected model takes over for the rest of the run. The token report shows which models ran. Turn it off under Settings → Agent.
+
+### Built-in webshop skills
+
+Skills for the Shoprenter, UNAS, WordPress/WooCommerce and MCOS admins ship with Mila (`skills/<name>/SKILL.md`). They are written from hands-on work on these admins: navigation URLs, which fields are CKEditor/Chosen/TipTap, save buttons and success messages, and the traps that cost data before. Your own notes go into your own skills.
+
 ### Learning skills
 
 After a hard run (5+ model calls or a stuck run) one short extra model call turns the run log into durable notes about the site (where a control is, which `widget_set` worked, what confirms a save). Ticked notes go into the site's skill under `## Learned notes` only after you approve; e-mails, key-like strings and long numbers are filtered out.
@@ -62,7 +70,7 @@ Skills can live in a folder you pick: one sub-folder per skill with a `SKILL.md`
 
 ### Routine library (record → replay)
 
-Record a run (AI-driven **or** MCP-driven) → steps are captured with **stable locators** (id/name/data-testid/role+name/aria/text/css-path), including `widget_set` and `run_js` steps → **💾 save as routine** → replay later **without AI** until the page changes. Variables (typed fields become parameters), a reusable profile, **self-healing** (an AI mini-fallback fixes a broken locator, saved on approval), preview, **bulk run from CSV** (one replay per row, columns mapped to the routine's variables, an optional `url` column per row, a downloadable result CSV with per-row status), export/import (`.mila-routine.json`), and **scheduled runs**: pick days and a time, and the routine replays on its own in a background tab (no model unless you allow the AI fix), with a notification at the end and a one-time catch-up if Chrome was closed.
+Record a run (AI-driven **or** MCP-driven) → steps are captured with **stable locators** (id/name/data-testid/role+name/aria/text/css-path), including `widget_set` and `run_js` steps → **💾 save as routine** → replay later **without AI** until the page changes. Variables (typed fields become parameters), a reusable profile, **self-healing** (an AI mini-fallback fixes a broken locator, saved on approval), preview, **bulk run from CSV** (one replay per row, columns mapped to the routine's variables, an optional `url` column per row, a downloadable result CSV with per-row status), export/import (`.mila-routine.json`), a **run history** (every manual, bulk and scheduled run with result, AI calls and cost, CSV export, a warning after repeated failures), and **scheduled runs**: pick days and a time, and the routine replays on its own in a background tab (no model unless you allow the AI fix), with a notification at the end and a one-time catch-up if Chrome was closed.
 
 ### Providers & the truth about "free"
 
@@ -136,11 +144,19 @@ A **Mila** egy ingyenes, nyílt forrású Chrome-bővítmény (MV3), ami egy AI-
 
 **💬 Chat mód** — multi-provider chat az oldalsávban; az aktuális lap kontextusba húzása (📄); export/másolás/felolvasás (TTS); kliensoldali PDF/DOCX/XLSX szövegkinyerés, hogy bármely modell olvassa.
 
-**🤖 Agent mód** — tool-use loop az aktív lapon: `get_page_state`, `click`/`type` (actionability-ellenőrzéssel), **`widget_set`** (CKEditor, TinyMCE, Chosen, Select2, rejtett mezők a lap saját motorján át), `run_js` (csak a fejlesztői buildben), `scroll`/`navigate`, `wait` (wait-for-reply), `read_text`/`read_structured`, `save_data`/`download`, `list_folder`/`upload_file` (rejtett inputra is), `deep_click`/`deep_type`/`press_key` (CDP), `request_human`/`done`.
+**🤖 Agent mód** — tool-use loop az aktív lapon: `get_page_state`, `click`/`type` (actionability-ellenőrzéssel), **`widget_set`** (CKEditor, TinyMCE, TipTap/ProseMirror, Chosen, Select2, rejtett mezők a lap saját motorján át), `run_js` (csak a fejlesztői buildben), `scroll`/`navigate`, `wait` (wait-for-reply), `read_text`/`read_structured`, `save_data`/`download`, `list_folder`/`upload_file` (rejtett inputra is), `deep_click`/`deep_type`/`press_key` (CDP), `request_human`/`done`.
 
 ### Költség feladatonként
 
 Minden modellhívás újraküldi az eszközleírásokat és a rendszerpromptot, ezért a Mila ezt a fix részt kicsin tartja: a fájl- és adateszközök csak fájlos feladatnál mennek (vagy ha a modell a `more_tools`-szal kéri), és a prompt nem ismétli az eszközlistát (hívásonként −27% fix token). A `fill_form` a „beír, beír, Mentés” sort egy hívássá teszi. Claude-nál **prompt cache** működik, így a futás későbbi hívásai a korábbi kontextust nagyjából tized áron olvassák; a token-mérleg mutatja, mennyi jött a cache-ből.
+
+### Olcsó-először
+
+Minden szolgáltatónál a Mila a feladatot a szolgáltató legolcsóbb, ismert árú modelljével kezdi, ha az legalább 3× olcsóbb a kiválasztottnál, és látja az oldalt, ha a kiválasztott is. Ha elakad, vagy a futás 14 modellhívás fölé megy, a kiválasztott modell veszi át. A token-mérleg mutatja, melyik modell futott. Kikapcsolható: Beállítások → Agent.
+
+### Beépített webshop-skillek
+
+A Shoprenter, UNAS, WordPress/WooCommerce és MCOS adminhoz skillek jönnek a Milával (`skills/<név>/SKILL.md`), valódi munkából írva: navigációs címek, melyik mező CKEditor/Chosen/TipTap, mentés-gomb és sikerüzenet, és a csapdák, amelyek korábban adatot vittek el. A saját jegyzeteid a saját skilljeidbe kerülnek.
 
 ### Tanuló skillek
 
@@ -156,7 +172,7 @@ Actionability kattintás előtt · auto-wait minden akció után · **minden akc
 
 ### Rutinkönyvtár (felvétel → visszajátszás)
 
-Egy futás (AI- **vagy** MCP-vezérelt) felvétele → a lépések **stabil locatorral** rögzülnek (a `widget_set` és `run_js` lépések is) → **💾 mentés rutinként** → később **AI nélkül** visszajátszás, amíg az oldal nem változik. Változók, profil-tár, **önjavítás** (jóváhagyással), előnézet, **tömeges futtatás CSV-ből** (soronként egy visszajátszás, oszlop → változó, opcionális `url` oszlop, letölthető eredmény-CSV soronkénti állapottal), export/import, és **ütemezett futás**: napok és időpont, a rutin magától lefut egy háttérlapon (modell csak engedéllyel), a végén értesítés, kimaradt futásnál egyszeri pótlás.
+Egy futás (AI- **vagy** MCP-vezérelt) felvétele → a lépések **stabil locatorral** rögzülnek (a `widget_set` és `run_js` lépések is) → **💾 mentés rutinként** → később **AI nélkül** visszajátszás, amíg az oldal nem változik. Változók, profil-tár, **önjavítás** (jóváhagyással), előnézet, **futás-előzmények** (eredmény, AI-hívás, költség, CSV, figyelmeztetés ismételt elakadásnál), **tömeges futtatás CSV-ből** (soronként egy visszajátszás, oszlop → változó, opcionális `url` oszlop, letölthető eredmény-CSV soronkénti állapottal), export/import, és **ütemezett futás**: napok és időpont, a rutin magától lefut egy háttérlapon (modell csak engedéllyel), a végén értesítés, kimaradt futásnál egyszeri pótlás.
 
 Részletes útmutató: [FELHASZNALOI_KEZIKONYV.md](FELHASZNALOI_KEZIKONYV.md). Tesztek: `npm test` (lásd az angol részt).
 

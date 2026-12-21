@@ -481,3 +481,10 @@ body.dragging::before {
 .sched-days { flex-wrap: wrap; gap: 6px 10px; }
 .sched-form input[type="time"] { width: auto; }
 .rt-sched-line { font-size: 11px; color: var(--text-dim, #a0a0a0); }
+
+/* Rutin-előzmények */
+.rt-history table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.rt-history th, .rt-history td { text-align: left; padding: 3px 4px; border-bottom: 1px solid var(--border, #333); vertical-align: top; }
+.rt-history th { color: var(--text-dim, #a0a0a0); font-weight: 500; }
+.rt-hist-sum { margin: 0; padding-left: 16px; font-size: 12px; line-height: 1.5; }
+.rt-warn { color: #e5c07b; }

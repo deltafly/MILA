@@ -744,5 +744,14 @@
   },
   "optLearn": {
     "message": "Tanuló skillek: nehéz futás után jegyzetet javasol az oldalról (egy extra modellhívás, csak jóváhagyással ment)"
+  },
+  "optCheapFirst": {
+    "message": "Olcsó-először: a szolgáltató legolcsóbb alkalmas modelljével indul, és csak elakadáskor vált a kiválasztottra"
+  },
+  "rtHistory": {
+    "message": "📜 Előzmények"
+  },
+  "optBuiltinSkills": {
+    "message": "Beépített webshop-skillek (Shoprenter, UNAS, WooCommerce, MCOS admin)"
   }
 }

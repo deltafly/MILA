@@ -38,7 +38,7 @@ details.fold:not([open]) { padding-top: 14px; padding-bottom: 14px; }
 .fold-note { color: var(--text-dim); font-size: 12px; font-weight: 400; }
 details.more { margin-top: 10px; }
 details.more > summary { cursor: pointer; color: var(--accent); font-size: 13px; }
-.free-warn { border-left: 3px solid #e0a800; padding: 8px 10px; background: rgba(224,168,0,.08); margin-top: 8px; }
+.free-warn { border: 1px solid rgba(224,168,0,.35); border-radius: 6px; padding: 8px 10px; background: rgba(224,168,0,.08); margin-top: 8px; }
 
 .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; margin-top: 14px; }
 @media (max-width: 560px) { .row-2 { grid-template-columns: 1fr; } }

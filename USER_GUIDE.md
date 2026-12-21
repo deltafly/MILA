@@ -143,6 +143,7 @@ After a successful agent run a **💾 Save as routine** button appears. A saved 
   - No model is called unless you tick **AI fix when a step gets stuck**. Delete/send-like steps are skipped unless you allow them in the form.
   - **▶ Test run now** runs it the same way right away, without changing the schedule.
   - It only runs while Chrome is open. If Chrome was closed at the scheduled time, it catches up once at the next start (within 12 hours). The library shows the schedule and the last result.
+- **History:** **📜 History** in the library lists every manual, bulk, scheduled and test run (the last 300): when, whether it got through, where it stopped, how many AI calls it needed and roughly what they cost, plus a per-routine summary. **⬇ CSV** downloads it. A routine that got stuck twice or more in a row is marked with ⚠️ in the list and in the notification, because the page has probably changed and the routine needs re-recording.
 
 ## 7. Skills: knowledge for a specific site
 
@@ -158,7 +159,15 @@ Create one under **⚙ Settings → Skills → + New skill**.
 | Opening thought | One or two sentences Mila reads at the start and keeps in mind throughout (required) |
 | Content | The detailed note in Markdown |
 
-A skill loads when the start tab matches, and also when Mila navigates to a matching page during a run.
+A skill loads when the start tab matches, and also when Mila navigates to a matching page during a run. Match can list several fragments separated by `|`; any of them is enough.
+
+### Built-in webshop skills
+
+Mila ships four skills for webshop admins: **Shoprenter**, **UNAS**, **WordPress / WooCommerce** and **MCOS** (dajkashop). They come from hands-on work on these admins, not from their help pages: which URL opens which screen, which fields are CKEditor, Chosen or TipTap, what the Save button is called and what confirms a save, and the traps that cost data before (for example a Shoprenter list form that deletes a whole page, or import modes that delete every product missing from the file).
+
+- They are read-only and are replaced when Mila updates. Your own notes go into your own skills (learning skills write there too), so nothing of yours is overwritten.
+- The Shoprenter and MCOS notes are the most detailed. The UNAS notes cover menus, banners, texts and import but not the product editor; the WooCommerce notes are mostly standard wp-admin knowledge. Learning skills fill in the rest as you work.
+- Turn them off under **⚙ Settings → 🧠 Skills → Built-in webshop skills**.
 
 ### Example
 
