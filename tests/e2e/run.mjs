@@ -77,7 +77,7 @@ const port = 9400 + Math.floor(Math.random() * 400);
 const prof = fs.mkdtempSync(path.join(os.tmpdir(), "mila-e2e-"));
 const proc = spawn(findChrome(), [
   `--user-data-dir=${prof}`, `--remote-debugging-port=${port}`, "--headless=new", "--no-first-run",
-  "--no-default-browser-check", `--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`,
+  "--no-default-browser-check", "--disable-features=DisableLoadExtensionCommandLineSwitch", `--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`,
   `--lang=${UI_LANG}`, `--accept-lang=${UI_LANG}`, "--window-size=1280,900", "about:blank",
   // CI-ben (Linux konténer) a Chrome sandbox nem indul el.
   ...(process.env.CI ? ["--no-sandbox", "--disable-dev-shm-usage"] : []),
@@ -104,9 +104,21 @@ async function openTab(url) { const t = await j("/json/new?" + encodeURIComponen
 let failed = 0;
 const results = [];
 try {
+  // Mila azonosítása: több bővítmény service workere is lehet background.js (pl. beépített
+  // komponensek) → azt választjuk, amelyiknek a sidepanel.html-je megnyílik, és Mila az.
   let extId;
-  for (let i = 0; i < 60 && !extId; i++) { const sw = (await j("/json/list")).find((x) => x.url.endsWith("/background.js")); if (sw) extId = new URL(sw.url).host; else await sleep(250); }
-  if (!extId) throw new Error("Mila service worker did not start");
+  for (let i = 0; i < 60 && !extId; i++) {
+    const cands = [...new Set((await j("/json/list")).filter((x) => /^chrome-extension:\/\/[a-p]{32}\/background\.js$/.test(x.url)).map((x) => new URL(x.url).host))];
+    for (const id of cands) {
+      const probe = await openTab(`chrome-extension://${id}/sidepanel.html`);
+      await sleep(600);
+      const ok = await probe.c.evaluate(`!!(window.chrome && chrome.storage && typeof handleSend === "function")`).catch(() => false);
+      probe.c.close(); await fetch(`http://127.0.0.1:${port}/json/close/${probe.t.id}`).catch(() => {});
+      if (ok) { extId = id; break; }
+    }
+    if (!extId) await sleep(300);
+  }
+  if (!extId) throw new Error("Mila did not load (no extension with a working sidepanel.html)");
 
   for (const sc of scenarios) {
     if (only && !sc.name.includes(only)) continue;
