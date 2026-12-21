@@ -765,5 +765,53 @@
   },
   "optMcpPort": {
     "message": "Bridge port"
+  },
+  "optMcpToken": {
+    "message": "Pairing token"
+  },
+  "optMcpTokenHint": {
+    "message": "The companion only accepts Mila with this token, and Mila only accepts the real companion. Get it with <code>node C:\\MILA\\companion\\server.js --print-token</code>."
+  },
+  "optHealthHeader": {
+    "message": "🩺 Is everything OK?"
+  },
+  "optHealthIntro": {
+    "message": "Checks your keys with a free model-list call (no tokens used), the selected model, the MCP companion, the skill folder, scheduled routines and storage."
+  },
+  "optHealthRun": {
+    "message": "Run the check"
+  },
+  "optHealthRunning": {
+    "message": "Checking…"
+  },
+  "optHealthOk": {
+    "message": "✓ Everything looks fine."
+  },
+  "optHealthWarn": {
+    "message": "⚠ $A$ thing(s) to look at.",
+    "placeholders": {
+      "a": {
+        "content": "$1"
+      }
+    }
+  },
+  "optHealthBad": {
+    "message": "✗ $A$ problem(s) found.",
+    "placeholders": {
+      "a": {
+        "content": "$1"
+      }
+    }
+  },
+  "optBugReport": {
+    "message": "🐞 Bug report"
+  },
+  "optBugSaved": {
+    "message": "Saved to Downloads: $A$.",
+    "placeholders": {
+      "a": {
+        "content": "$1"
+      }
+    }
   }
 }

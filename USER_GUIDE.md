@@ -228,10 +228,10 @@ Open them with ⚙. The page has five tabs (the address remembers the tab, e.g. 
 
 | Tab | What is on it |
 |---|---|
-| **🔑 Providers & keys** | API keys per provider (a ✓ shows which are set), providers with a free tier, and two folded parts: a custom OpenAI-compatible endpoint and the model lists (**Fetch** loads the available models and filters out those that cannot work as agents) |
+| **🔑 Providers & keys** | **🩺 Is everything OK?** at the top: checks each key with a free model-list call, the selected model, the MCP companion, the skill folder, scheduled routines and storage, and says what to fix. Below: API keys per provider (a ✓ shows which are set), providers with a free tier, and two folded parts: a custom OpenAI-compatible endpoint and the model lists (**Fetch** loads the available models and filters out those that cannot work as agents) |
 | **🤖 Agent** | Extra system prompt, max steps per run, monthly budget; the agent site rule and the word list for irreversible actions; MCP servers (experimental, see section 10); folded: engine / optimization (token-saving switches and an optional OpenRouter route) |
 | **🧠 Skills** | Skills and the skill folder (section 7) |
-| **📊 Usage & log** | Monthly usage, average tokens per run, the run log (JSON export for debugging) |
+| **📊 Usage & log** | Monthly usage, average tokens per run, the run log (JSON export for debugging) and **🐞 Bug report** |
 | **💾 Backup & data** | Backup to and restore from file, deleting all chats |
 
 The bar at the bottom saves the first two tabs: it says when something is unsaved, and **Ctrl+S** saves too. If you try to close the page with unsaved changes, the browser asks first. Skills, the log and the backup save with their own buttons.
@@ -247,11 +247,16 @@ The backup file **contains your API keys unencrypted**. Do not put it in a share
 
 Routines export separately from the 🔁 library.
 
+**🐞 Bug report** (after every agent run in the side panel, and on the Usage & log tab) saves one JSON file to Downloads: the version, the health check, your settings without keys, the last three runs, routine history, the list of routines and skills, and the panel's error messages. It removes keys, tokens, email addresses, phone numbers and screenshots. The task text and bits read from pages can be in it, so look at it before you send it.
+
 ## 10. Let Claude or another MCP client drive Mila
 
 The MCP companion (`companion/` in the repo, `mila-mcp-companion.zip` with the releases) is a small local server. Your MCP client starts it; you turn on the 🔌 bridge in the side panel (or tick **Settings → 🤖 Agent → Connect automatically while the side panel is open**). Then the client works in your browser with Mila's tools.
 
 - **Claude Code:** `claude mcp add mila -- node C:\MILA\companion\server.js`. **Claude Desktop:** add the server in its config and restart it.
+- **Pairing (once):** run `node C:\MILA\companion\server.js --print-token` and paste the token into **Settings → 🤖 Agent → Pairing token**. The companion accepts only a Mila that knows it, and Mila accepts only the real companion, so another extension or a program on the same port cannot get in between.
+- **Tabs:** tools act on the user's active tab, unless Claude picked one with `switch_tab` or `open_tab` (`list_tabs` lists them); that tab stays the target even if you click elsewhere.
+- **Approvals:** `save_site_note` and `run_routine` with delete/send-like steps ask you in the side panel first.
 - Besides the page tools (`get_page_state`, `fill_form`, `widget_set`…), the client gets Mila's saved knowledge: `get_site_notes` returns the skills for the current site, `save_site_note` adds a note to your skill, `list_routines` and `run_routine` run your saved routines without a model, with the save check. `save_routine` saves the session as a routine.
 - Web pages cannot connect to the local bridge. Details: `companion/README.md`.
 

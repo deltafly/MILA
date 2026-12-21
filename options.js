@@ -32,6 +32,7 @@ async function load() {
   setChk("optLearn", o.learnSkills !== false);
   setChk("optMcpAuto", !!s.mcpAutoConnect);
   setVal("optMcpPort", s.mcpBridgePort || "");
+  setVal("optMcpToken", s.mcpBridgeToken || "");
   setChk("optCheapFirst", o.cheapFirst !== false);
   setChk("optRouteEnabled", !!(o.route && o.route.enabled));
   setVal("optRoutePrimary", (o.route && o.route.primary) || "");
@@ -125,6 +126,7 @@ async function save() {
     }).filter(Boolean),
   };
   settings.mcpAutoConnect = gChk("optMcpAuto");
+  { const tok = String(gVal("optMcpToken") || "").trim(); if (tok) settings.mcpBridgeToken = tok; else delete settings.mcpBridgeToken; }
   { const port = parseInt(gVal("optMcpPort"), 10); if (port >= 1024 && port <= 65535) settings.mcpBridgePort = port; else delete settings.mcpBridgePort; }
   // Motor / optimalizálás (settings.opt) — a meglévő opt mezőket megőrizzük.
   const prevOpt = prev.opt || {};
@@ -185,8 +187,8 @@ async function renderSkills() {
         <div class="skill-meta">match: <code>${escapeHtmlOpt(sk.match)}</code> · ${escapeHtmlOpt(sk.description || "")}</div>
       </div>
       <div class="skill-actions">
-        <button class="skill-export-btn btn-secondary" data-id="${sk.id}" data-i18n="optSkillExportOne" title=".md export">Export .md</button>
-        <button class="skill-edit-btn" data-id="${sk.id}">${sk.id.startsWith("builtin-") ? t("skillView") : t("skillEdit")}</button>
+        <button class="skill-export-btn btn-secondary" data-id="${escapeHtmlOpt(sk.id)}" data-i18n="optSkillExportOne" title=".md export">Export .md</button>
+        <button class="skill-edit-btn" data-id="${escapeHtmlOpt(sk.id)}">${sk.id.startsWith("builtin-") ? t("skillView") : t("skillEdit")}</button>
       </div>
     `;
     item.querySelector(".skill-edit-btn").addEventListener("click", () => editSkill(sk));
@@ -354,6 +356,33 @@ document.getElementById("deleteSkillBtn").addEventListener("click", deleteSkillF
 // Logs events
 document.getElementById("refreshLogsBtn").addEventListener("click", renderLogs);
 document.getElementById("exportLogsBtn").addEventListener("click", doExportLogs);
+document.getElementById("bugReportBtn").addEventListener("click", async (e) => {
+  const btn = e.currentTarget; btn.disabled = true;
+  const st = document.getElementById("bugStatus");
+  try {
+    const r = await milaDiag.saveBugReport();
+    alertInline(st, t("optBugSaved", [r.filename]) + " " + milaDiag.bugNote());
+  } catch (err) { alertInline(st, "⚠ " + (err.message || err)); }
+  btn.disabled = false;
+});
+function alertInline(el, text) { if (el) { el.textContent = text; el.classList.add("hint"); } }
+document.getElementById("healthBtn").addEventListener("click", async (e) => {
+  const btn = e.currentTarget; btn.disabled = true;
+  const status = document.getElementById("healthStatus");
+  status.textContent = t("optHealthRunning");
+  // A még nem mentett kulcsokat is nézzük (a mezők aktuális értéke).
+  const keys = {};
+  PROVIDERS.forEach((p) => { const v = (document.getElementById("key-" + p)?.value || "").trim(); if (v) keys[p] = v; });
+  const prev = (await chrome.storage.local.get("settings")).settings || {};
+  const custom = (document.getElementById("customEndpoint")?.value || "").trim();
+  try {
+    const rows = await milaDiag.healthCheck({ keys, settings: { ...prev, apiKeys: keys, customEndpoint: custom || prev.customEndpoint } });
+    milaDiag.renderHealth(document.getElementById("healthList"), rows);
+    const bad = rows.filter((r) => r.level === "err").length, warn = rows.filter((r) => r.level === "warn").length;
+    status.textContent = bad ? t("optHealthBad", [String(bad)]) : warn ? t("optHealthWarn", [String(warn)]) : t("optHealthOk");
+  } catch (err) { status.textContent = "⚠ " + (err.message || err); }
+  btn.disabled = false;
+});
 document.getElementById("clearLogsBtn").addEventListener("click", doClearLogs);
 
 // ============================================================

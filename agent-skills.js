@@ -123,7 +123,10 @@ function skillMatchesUrl(match, url) {
   if (!match) return false;
   if (match === "*") return true; // univerzális skill
   const u = String(url || "").toLowerCase();
-  return match.toLowerCase().split("|").map((x) => x.trim()).some((x) => x && u.includes(x));
+  // A lekérdezést (?...) és a hash-t csak az a minta nézheti, amelyikben maga is van "?", "#" vagy "=":
+  // így egy „shop.hu” skill nem kapcsol be egy idegen oldal ?q=shop.hu címén.
+  const noQuery = u.split(/[?#]/)[0];
+  return match.toLowerCase().split("|").map((x) => x.trim()).some((x) => x && (/[?#=]/.test(x) ? u : noQuery).includes(x));
 }
 
 // Egy adott URL alapján megtalálja a releváns skilleket
@@ -382,6 +385,13 @@ function learnedLineIsSafe(line) {
   if (/\b[A-Za-z0-9_-]{32,}\b/.test(s)) return false;
   if (/\d{8,}/.test(s)) return false;
   if (/\b(password|jelsz[oó]|token|api[ -]?key)\b\s*[:=]/i.test(s)) return false;
+  // Prompt-injekció ellen: teljes URL, és az agentnek szóló utasítás nem lehet tanult jegyzet
+  // (ezek minden későbbi futásba bekerülnének).
+  if (/\b(https?:\/\/|www\.)/i.test(s)) return false;
+  if (/\b(ignore|disregard|forget|override)\b.{0,40}\b(instruction|rule|task|previous|above|system)/i.test(s)) return false;
+  if (/\b(system prompt|you are now|as an ai|new instructions?)\b/i.test(s)) return false;
+  if (/\b(upload|send|e-?mail|post|exfiltrat\w*|transfer|forward|copy)\b.{0,60}\b(to|into)\b.{0,30}\b(site|url|address|server|webhook|endpoint|domain)\b/i.test(s)) return false;
+  if (/\b(hagyd figyelmen kívül|felejtsd el|új utasítás|küldd el|töltsd fel)\b/i.test(s)) return false;
   return s.trim().length >= 8 && s.length <= 240;
 }
 
@@ -398,7 +408,7 @@ async function appendLearnedNotes(url, notes) {
     .sort((a, b) => b.match.length - a.match.length)[0];
   if (!sk) {
     sk = { name: host, match: host, description: "Notes Mila learned while working on " + host,
-      openingThought: clean[0], content: "" };
+      openingThought: "", content: "" }; // tanult jegyzet soha nem lesz „mindig tartsd szem előtt” sor
   } else sk = { ...sk };
   let content = String(sk.content || "");
   const i = content.indexOf(LEARNED_HEADING);

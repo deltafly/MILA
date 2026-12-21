@@ -1,5 +1,20 @@
 # Changelog
 
+## 4.31.0 — Biztonsági javítások, hibajelentés, állapot-ellenőrzés, több lap MCP-n
+**Biztonság** (független kódátvizsgálat alapján; tesztek: „security guards” és a bővített MCP-forgatókönyv):
+- **MCP-párosítás:** a companion (0.3) és a Mila HMAC-kel igazolja egymást egy helyi titokkal (`node server.js --print-token`). Eddig bármely telepített bővítmény vagy helyi program feliratkozhatott a hívásokra, hamis eredményt küldhetett (sorszámozott hívás-azonosítók), és a 8766-os portot elfoglaló program vezérelhette a böngészőt. Most a hívás-azonosító véletlen, a `/health` is szűrt.
+- **Prompt-injekció:** a rendszerprompt kimondja, hogy az oldal, az eszközeredmény és a skill tartalma adat, nem utasítás. Másik webhelyre vivő, sok adatot hordozó címhez (`navigate`) és a munkamappából való feltöltéshez jóváhagyás kell. Az írás-kapu az átutalás/küldés szavakat is figyeli.
+- **Markdown:** a válasz HTML-je tisztítva (nincs iframe, űrlap, `javascript:` link; távoli kép helyett link, mert a kép címe adatot vihetne ki). Szigorú CSP a bővítmény oldalaira.
+- **Domainszabály** a hosztnévre illeszt (eddig a „bank.hu” átengedte a `https://evil.io/?bank.hu` címet). A skillek a címre illeszkednek, a lekérdezésre csak `?`, `#` vagy `=` mintával.
+- **Tanult jegyzetek:** URL és az agentnek szóló utasítás nem lehet jegyzet; új skillnél a jegyzet nem lesz „mindig tartsd szem előtt” sor. MCP-ről érkező jegyzet és törlés/küldés jellegű rutin csak a felhasználó jóváhagyásával.
+- **Ütemezett AI-javítás** csak szűk eszközkészlettel fut (nincs navigálás, feltöltés, letöltés, deep_*, run_js), a rutin saját lapján.
+- A háttér csak a bővítmény saját oldalaitól fogad parancsot; MCP-szerver nem írhatja felül a beépített eszközöket; skill-azonosító escape a beállításokban.
+
+**Új:**
+- **🐞 Hibajelentés** egy kattintással (minden futás után és a Használat és napló fülön): verzió, állapot-ellenőrzés, beállítások kulcsok nélkül, utolsó futások, rutin-előzmények, felület-hibák; kulcsok, tokenek, e-mail-címek, telefonszámok és képek kitakarva.
+- **🩺 Minden rendben?** (Szolgáltatók fül): kulcsok ingyenes listázó hívással, kiválasztott modell, frissítés, MCP-companion és párosítás, skill-mappa, ütemezések, tárhely, havi keret, javítási tippel.
+- **Több lap MCP-n:** `list_tabs`, `switch_tab`, `open_tab`; a kiválasztott céllap marad, ha a felhasználó máshová kattint.
+
 ## 4.30.0 — Ellenőrzött mentés, feladat-sablonok, MCP Claude Code-hoz
 - **🟢 Ellenőrzött mentés a rutinoknál.** Az utolsó mentés-kattintás előtt pillanatkép a lap szövegéről; a végén új siker- vagy hibaüzenet keresése és a beírt mezők visszaolvasása, modellhívás nélkül. Az oldal hibaüzenete (pl. „kötelező”) elakadásnak számít. A tömeges riport „N ellenőrizve” számot mutat, az eredmény-CSV-ben új `mila_check` oszlop van; kézi, ütemezett és MCP-futásnál az üzenet és az előzmények is jelzik.
 - **🟢 Feladat-sablonok** (📋, a ✨ prompt-könyvtár helyén): oldalhoz illő kész feladatok Shoprenterhez, UNAS-hoz, WooCommerce-hez és MCOS-hoz (ár, készlet, leírás, rendelés-export), a saját promptok és általános feladatok; `{{változó}}` bekérése űrlapon, a feladat Agent módban az inputba kerül, a felhasználó indítja (`templates.json`).

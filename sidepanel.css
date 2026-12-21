@@ -443,7 +443,7 @@ body.dragging::before {
   background: rgba(232,120,63,0.10);
   border-radius: 10px; padding: 12px; margin: 8px 0;
 }
-.handoff-reason { margin-bottom: 10px; line-height: 1.45; }
+.handoff-reason { margin-bottom: 10px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
 .handoff-actions { display: flex; gap: 8px; align-items: center; }
 .handoff-done { color: var(--text-dim, #999); font-size: 13px; font-style: italic; }
 

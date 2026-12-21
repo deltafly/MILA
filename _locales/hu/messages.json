@@ -765,5 +765,53 @@
   },
   "optMcpPort": {
     "message": "Híd portja"
+  },
+  "optMcpToken": {
+    "message": "Párosító titok"
+  },
+  "optMcpTokenHint": {
+    "message": "A companion csak ezzel a titokkal fogadja a Milát, és a Mila is csak a valódi companiont fogadja. Így kapod meg: <code>node C:\\MILA\\companion\\server.js --print-token</code>."
+  },
+  "optHealthHeader": {
+    "message": "🩺 Minden rendben?"
+  },
+  "optHealthIntro": {
+    "message": "Ellenőrzi a kulcsokat egy ingyenes modellista-hívással (nem fogy token), a kiválasztott modellt, az MCP-companiont, a skill-mappát, az ütemezett rutinokat és a tárhelyet."
+  },
+  "optHealthRun": {
+    "message": "Ellenőrzés"
+  },
+  "optHealthRunning": {
+    "message": "Ellenőrzés…"
+  },
+  "optHealthOk": {
+    "message": "✓ Minden rendben van."
+  },
+  "optHealthWarn": {
+    "message": "⚠ $A$ dolgot érdemes megnézni.",
+    "placeholders": {
+      "a": {
+        "content": "$1"
+      }
+    }
+  },
+  "optHealthBad": {
+    "message": "✗ $A$ hibát találtam.",
+    "placeholders": {
+      "a": {
+        "content": "$1"
+      }
+    }
+  },
+  "optBugReport": {
+    "message": "🐞 Hibajelentés"
+  },
+  "optBugSaved": {
+    "message": "Mentve a Letöltések mappába: $A$.",
+    "placeholders": {
+      "a": {
+        "content": "$1"
+      }
+    }
   }
 }

@@ -424,13 +424,17 @@ async function aiFallbackStep(tabId, goal) {
     const apiKey = getApiKey(provider);
     if (!apiKey && provider !== "custom") return { ok: false };
     try { _agentProvider = provider; _agentModel = model; } catch (e) {} // per-modell vision-döntéshez
-    const tabRes = await chrome.runtime.sendMessage({ type: "GET_ACTIVE_TAB" });
-    const tabInfo = (tabRes && tabRes.ok) ? tabRes.tab : { url: "", title: "" };
+    // A rutin saját lapja számít (ütemezett futásnál háttérlap), nem a felhasználó aktív lapja.
+    let tabInfo = { url: "", title: "" };
+    try { const t = await chrome.tabs.get(tabId); tabInfo = { id: t.id, url: t.url, title: t.title }; } catch (e) {}
     const adapter = getAgentAdapter(provider);
     const system = (await buildAgentSystemPrompt(tabInfo)) +
       "\n\n# Scope\nDo ONLY this one sub-task of a saved routine, then call done(). Nothing else. Sub-task: " + goal;
     let messages = await adapter.buildInitialMessages(goal, []);
-    const req = { model: pickFallbackModel(provider, model), apiKey, system, messages, tools: adapter.buildTools(AGENT_TOOLS) };
+    // Szűk eszközkészlet: a javító lépés csak ezen a lapon dolgozhat (nincs navigate, feltöltés,
+    // letöltés, deep_* vagy run_js), így egy oldalba rejtett utasítás sem vihet ki adatot felügyelet nélkül.
+    const FALLBACK_TOOLS = new Set(["get_page_state", "click", "type", "fill_form", "scroll", "press_key", "widget_set", "wait", "read_text", "done", "request_human"]);
+    const req = { model: pickFallbackModel(provider, model), apiKey, system, messages, tools: adapter.buildTools(AGENT_TOOLS.filter((t) => FALLBACK_TOOLS.has(t.name))) };
     let healLocator = null;
     appendSystemMessage(`🤖 ${L("AI-fallback erre a lépésre", "AI fallback for this step")}: ${(goal || "").slice(0, 80)}`);
     for (let i = 0; i < 5; i++) {

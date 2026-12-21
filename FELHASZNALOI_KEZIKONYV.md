@@ -229,10 +229,10 @@ A ⚙ gomb nyitja. Az oldal öt fülre oszlik (a cím megjegyzi a fület, pl. `o
 
 | Fül | Mi van rajta |
 |---|---|
-| **🔑 Szolgáltatók és kulcsok** | API-kulcsok szolgáltatónként (a ✓ mutatja, melyik van beállítva), az ingyenes kerettel induló szolgáltatók, és két lenyitható rész: saját, OpenAI-kompatibilis végpont és a modellisták (a **Lekérdez** gomb lekéri az elérhető modelleket, és kiszűri az agentként nem használhatókat) |
+| **🔑 Szolgáltatók és kulcsok** | Legfelül a **🩺 Minden rendben?** ellenőrzés: ingyenes modellista-hívással nézi a kulcsokat, a kiválasztott modellt, az MCP-companiont, a skill-mappát, az ütemezett rutinokat és a tárhelyet, és megmondja, mit kell javítani. Alatta: API-kulcsok szolgáltatónként (a ✓ mutatja, melyik van beállítva), az ingyenes kerettel induló szolgáltatók, és két lenyitható rész: saját, OpenAI-kompatibilis végpont és a modellisták (a **Lekérdez** gomb lekéri az elérhető modelleket, és kiszűri az agentként nem használhatókat) |
 | **🤖 Agent** | Kiegészítő rendszerprompt, max lépés futásonként, havi keret; az agent oldalszabálya és a visszafordíthatatlan lépések szólistája; MCP-szerverek (kísérleti, lásd 10. fejezet); lenyitható: motor / optimalizálás (token-takarékossági kapcsolók és egy opcionális OpenRouter-útvonal) |
 | **🧠 Skillek** | Skillek és a skill-mappa (7. fejezet) |
-| **📊 Használat és napló** | Havi használat, átlagos token futásonként, futásnapló (JSON-export hibakereséshez) |
+| **📊 Használat és napló** | Havi használat, átlagos token futásonként, futásnapló (JSON-export hibakereséshez) és **🐞 Hibajelentés** |
 | **💾 Mentés és adatok** | Mentés fájlba és visszatöltés, az összes beszélgetés törlése |
 
 Az alsó sáv az első két fület menti: jelzi, ha valami nincs mentve, és a **Ctrl+S** is ment. Ha mentetlen változással zárnád be az oldalt, a böngésző előbb rákérdez. A skillek, a napló és a mentés a saját gombjaikkal mentenek.
@@ -248,11 +248,16 @@ A mentésfájl **titkosítás nélkül tartalmazza az API-kulcsaidat**. Ne tedd 
 
 A rutinokat a 🔁 könyvtárban külön exportálhatod.
 
+A **🐞 Hibajelentés** (az oldalsávban minden agent-futás után, és a Használat és napló fülön) egy JSON-fájlt ment a Letöltésekbe: verzió, állapot-ellenőrzés, beállítások kulcsok nélkül, az utolsó három futás, a rutin-előzmények, a rutinok és skillek listája, és a felület hibaüzenetei. Kitakarja a kulcsokat, tokeneket, e-mail-címeket, telefonszámokat, és kihagyja a képernyőképeket. A feladat szövege és az oldalakról olvasott részletek benne lehetnek, ezért küldés előtt nézz bele.
+
 ## 10. Claude vagy más MCP-kliens vezérelheti a Milát
 
 Az MCP-companion (a repóban `companion/`, a kiadások mellett `mila-mcp-companion.zip`) egy kis helyi szerver. Az MCP-kliensed indítja; te az oldalsávban bekapcsolod a 🔌 hidat (vagy bepipálod: **Beállítások → 🤖 Agent → Automatikus csatlakozás, amíg az oldalsáv nyitva van**). Ezután a kliens a Mila eszközeivel dolgozik a böngésződben.
 
 - **Claude Code:** `claude mcp add mila -- node C:\MILA\companion\server.js`. **Claude Desktop:** a szerver a konfigurációba, utána újraindítás.
+- **Párosítás (egyszer):** futtasd a `node C:\MILA\companion\server.js --print-token` parancsot, és a kiírt titkot másold be: **Beállítások → 🤖 Agent → Párosító titok**. A companion csak az ezt ismerő Milát fogadja, a Mila pedig csak a valódi companiont, így se egy másik bővítmény, se egy ugyanazon a porton figyelő program nem tud közéjük állni.
+- **Lapok:** az eszközök az aktív lapon dolgoznak, hacsak a Claude nem választott lapot a `switch_tab` vagy `open_tab` eszközzel (`list_tabs` listázza őket); az a lap marad a cél akkor is, ha közben máshová kattintasz.
+- **Jóváhagyás:** a `save_site_note` és a törlés/küldés jellegű lépéseket tartalmazó `run_routine` előbb rákérdez az oldalsávban.
 - Az oldaleszközök (`get_page_state`, `fill_form`, `widget_set`…) mellett a kliens a Mila mentett tudását is megkapja: a `get_site_notes` az aktuális oldal skilljeit adja, a `save_site_note` jegyzetet ír a skilledbe, a `list_routines` és a `run_routine` a mentett rutinjaidat modell nélkül futtatja, mentés-ellenőrzéssel. A `save_routine` rutinként menti a munkamenetet.
 - Weboldal nem tud a helyi hídra csatlakozni. Részletek: `companion/README.md`.
 

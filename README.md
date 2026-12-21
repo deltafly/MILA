@@ -6,7 +6,7 @@
 
 **Free. Everything unlocked. No subscription, no middleman. Your keys, your models, your data.**
 
-![version](https://img.shields.io/badge/version-4.30.0-orange) ![license](https://img.shields.io/badge/license-MIT-blue) ![manifest](https://img.shields.io/badge/manifest-v3-green)
+![version](https://img.shields.io/badge/version-4.31.0-orange) ![license](https://img.shields.io/badge/license-MIT-blue) ![manifest](https://img.shields.io/badge/manifest-v3-green)
 
 > Mascot: a white French bulldog. Full guide: [English](USER_GUIDE.md) · [Magyar](FELHASZNALOI_KEZIKONYV.md)
 
@@ -102,6 +102,8 @@ The optional **MCP companion** lets **Claude Desktop** (or any MCP client) drive
 **Companion (optional, for subscription-driven control)** — see [`companion/README.md`](companion/README.md): Node 18+, add the server to Claude Code (`claude mcp add`) or Claude Desktop, then click 🔌 in Mila or turn on auto-connect.
 
 ### Security & privacy
+
+Page text, tool results and site notes are treated as **data, never instructions**: moving data to another site (a long URL to a different host, an upload from your work folder) asks you first, the answer's HTML is sanitized (no remote images, iframes or forms) under a strict CSP, learned notes drop URLs and agent-directed instructions, and the MCP bridge is **paired** with a local token. **🩺 Is everything OK?** checks keys, model, companion and folders; **🐞 Bug report** saves a redacted diagnostic file.
 
 Runs in your logged-in browser; **keys stored locally** (`chrome.storage`), no telemetry. **Write-gate**: irreversible-looking clicks (delete/pay/order) need your approval first. Never auto-enters passwords/card data; login/2FA/captcha/payment → handed to you. Domain allow/deny rules. Local model route = full data sovereignty. The CDP power tools trigger Chrome's "this extension is debugging this browser" bar (a security feature, can't be hidden); it clears when the run ends.
 
@@ -211,6 +213,8 @@ Az opcionális **MCP-companion**nel a **Claude Desktop** (vagy bármely MCP-klie
 **Companion (opcionális, előfizetés-vezérléshez):** lásd [`companion/README.md`](companion/README.md): Node 18+, a szerver a Claude Code-ba (`claude mcp add`) vagy a Claude Desktopba, utána 🔌 a Milában, vagy automatikus csatlakozás.
 
 ### Biztonság & adatvédelem
+
+A lap szövege, az eszközeredmények és a skill-jegyzetek **adatnak számítanak, nem utasításnak**: ha adat menne át egy másik webhelyre (hosszú cím másik hosztra, feltöltés a munkamappából), előbb rákérdez; a válasz HTML-je tisztítva van (nincs távoli kép, iframe, űrlap) szigorú CSP mellett; a tanult jegyzetekből kiesik az URL és az agentnek szóló utasítás; az MCP-híd helyi titokkal **párosított**. A **🩺 Minden rendben?** ellenőrzi a kulcsokat, a modellt, a companiont és a mappákat; a **🐞 Hibajelentés** kitakart diagnosztikai fájlt ment.
 
 A bejelentkezett böngésződben fut; **kulcsok lokálisan** (`chrome.storage`), nincs telemetria. **Write-gate**: visszafordíthatatlan-gyanús kattintás (törlés/fizetés/megrendelés) előbb jóváhagyást kér. Sosem ad meg jelszót/kártyaadatot; login/2FA/captcha/fizetés → neked adja át. Domain allow/deny szabályok. Helyi modell-út = teljes adat-szuverenitás. A CDP power-eszközök futásakor a Chrome „ezt a böngészőt egy bővítmény hibakeresi" sávja látszik (biztonsági feature, nem rejthető el); a futás végén eltűnik.
 

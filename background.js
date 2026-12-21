@@ -11,6 +11,11 @@ chrome.runtime.onInstalled.addListener(() => {
 });
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  // Csak a bővítmény saját oldalai (oldalsáv, beállítások) adhatnak parancsot. A weboldalakba
+  // injektált content script nem küld ide semmit, így egy kompromittált keret se kérhessen fájlt,
+  // navigálást vagy CDP-hívást.
+  const own = chrome.runtime.getURL("");
+  if (sender.id !== chrome.runtime.id || !String(sender.url || "").startsWith(own)) return false;
   handleMessage(msg).then(sendResponse).catch((err) => {
     console.error("[bg] error", err);
     sendResponse({ ok: false, error: err.message || String(err) });
