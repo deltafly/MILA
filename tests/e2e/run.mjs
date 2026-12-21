@@ -79,7 +79,11 @@ const proc = spawn(findChrome(), [
   `--user-data-dir=${prof}`, `--remote-debugging-port=${port}`, "--headless=new", "--no-first-run",
   "--no-default-browser-check", `--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`,
   `--lang=${UI_LANG}`, `--accept-lang=${UI_LANG}`, "--window-size=1280,900", "about:blank",
-], { stdio: "ignore" });
+  // CI-ben (Linux konténer) a Chrome sandbox nem indul el.
+  ...(process.env.CI ? ["--no-sandbox", "--disable-dev-shm-usage"] : []),
+], { stdio: process.env.CI ? ["ignore", "ignore", "pipe"] : "ignore" });
+let chromeErr = "";
+if (proc.stderr) proc.stderr.on("data", (d) => { chromeErr = (chromeErr + d).slice(-3000); });
 
 async function j(p, o) { for (let i = 0; i < 60; i++) { try { return await (await fetch(`http://127.0.0.1:${port}${p}`, o)).json(); } catch (e) { await sleep(250); } } throw new Error("DevTools not reachable"); }
 async function connect(wsUrl) {
@@ -141,6 +145,7 @@ try {
   }
 } catch (e) {
   console.error("HARNESS ERROR:", e.message); failed++;
+  if (chromeErr) console.error("chrome stderr (tail):\n" + chromeErr);
 } finally {
   proc.kill(); server.close(); await sleep(500);
   try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) {}

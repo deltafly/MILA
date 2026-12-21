@@ -25,7 +25,7 @@ Mila opens in Chrome's side panel and works on the tab you already have open, wi
 
 You choose the model. Mila works with Anthropic, OpenAI, Google Gemini, Groq, xAI, DeepSeek and OpenRouter, and with any OpenAI-compatible endpoint, including a local model in LM Studio or Ollama. Several providers have free tiers, so you can start without a card. Your API keys stay in your browser and go only to the provider you picked.
 
-Repetitive work gets cheaper over time. When a task works once, save it as a routine: Mila replays the recorded steps without calling the model, so the tenth run costs close to nothing. Routines can run on a schedule.
+Repetitive work gets cheaper over time. When a task works once, save it as a routine: Mila replays the recorded steps without calling the model, so the tenth run costs close to nothing. A routine can also remind you daily or weekly to run it.
 
 Mila is careful with your pages. Before a click that looks irreversible (delete, pay, place order) it stops and asks you. Logins, two-factor codes, captchas and payments are always handed back to you. You can limit which sites the agent may act on.
 
@@ -39,7 +39,7 @@ A Mila a Chrome oldalsávjában nyílik meg, és azon a lapon dolgozik, amelyik 
 
 A modellt te választod. A Mila működik az Anthropic, az OpenAI, a Google Gemini, a Groq, az xAI, a DeepSeek és az OpenRouter modelljeivel, és bármilyen OpenAI-kompatibilis végponttal, akár LM Studióban vagy Ollamában futó helyi modellel is. Több szolgáltatónak van ingyenes kerete, így kártya nélkül is elindulhatsz. Az API-kulcsaid a böngésződben maradnak, és csak az általad választott szolgáltatóhoz kerülnek.
 
-Az ismétlődő munka idővel olcsóbb lesz. Ha egy feladat egyszer sikerült, mentsd el rutinként: a Mila a felvett lépéseket modellhívás nélkül játssza vissza, így a tizedik futás szinte semmibe sem kerül. A rutinok időzítve is futtathatók.
+Az ismétlődő munka idővel olcsóbb lesz. Ha egy feladat egyszer sikerült, mentsd el rutinként: a Mila a felvett lépéseket modellhívás nélkül játssza vissza, így a tizedik futás szinte semmibe sem kerül. A rutin naponta vagy hetente emlékeztethet is a futtatásra.
 
 A Mila vigyáz a lapjaidra. Ha egy kattintás visszafordíthatatlannak tűnik (törlés, fizetés, megrendelés), megáll és rákérdez. A bejelentkezést, a kétlépcsős kódot, a captchát és a fizetést mindig visszaadja neked. Azt is beállíthatod, mely oldalakon dolgozhat az agent.
 
@@ -68,8 +68,8 @@ Mila is a browser assistant that carries out tasks the user describes in the sid
 | `webNavigation` | Lists the frames of a page so Mila can work inside iframes (embedded editors, admin dialogs). |
 | `debugger` | Used only during a user-started task, on the target tab, to send trusted mouse and keyboard events and to reach cross-origin iframes and shadow DOM that content scripts cannot. Chrome shows its debugging banner while this is active. Detached when the task ends. |
 | `downloads` | Saves files the user asks for (CSV/JSON exports, a product image) to the Downloads folder. |
-| `notifications` | Tells the user when a background task or scheduled routine finishes or needs their input. |
-| `alarms` | Runs routines the user scheduled (for example every morning at 8). |
+| `notifications` | Tells the user when a task finishes or needs their input, and shows the daily/weekly reminder of a routine. |
+| `alarms` | Fires the daily or weekly reminder the user set on a routine. |
 | `storage` | Keeps settings, API keys, routines and chat history locally on the device. |
 | Host permission `<all_urls>` | The user decides which site to work on; Mila cannot know it in advance. An optional allow/deny list in Settings limits the sites the agent may act on. |
 

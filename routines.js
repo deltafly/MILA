@@ -215,12 +215,12 @@ function previewRoutine(r) {
 
 // A visszajátszott lépés „szándéka" az AI-fallbackhez (természetes nyelvű cél).
 function clickGoal(step) {
-  return `Kattints erre az elemre: „${(step.text || "").slice(0, 80)}".`;
+  return `Click this element: "${(step.text || "").slice(0, 80)}".`;
 }
 function typeGoal(step, text) {
   const loc = step.locator || {};
-  const field = (loc.placeholder || loc.ariaLabel || loc.text || step.text || "a megfelelő");
-  return `Írd be a(z) „${field.toString().slice(0, 60)}" mezőbe ezt a szöveget: „${(text || "").slice(0, 80)}".`;
+  const field = (loc.placeholder || loc.ariaLabel || loc.text || step.text || "the matching");
+  return `Type this text into the "${field.toString().slice(0, 60)}" field: "${(text || "").slice(0, 80)}".`;
 }
 
 // LÉPÉSENKÉNTI AI-FALLBACK: ha a locator nem oldható fel, egy korlátos (max 5 kör)
@@ -237,7 +237,7 @@ async function aiFallbackStep(tabId, goal) {
     const tabInfo = (tabRes && tabRes.ok) ? tabRes.tab : { url: "", title: "" };
     const adapter = getAgentAdapter(provider);
     const system = (await buildAgentSystemPrompt(tabInfo)) +
-      "\n\nKORLÁTOZÁS: MOST CSAK EZT AZ EGY RÉSZFELADATOT csináld meg, majd HÍVD a done()-t. Ne csinálj mást. Részfeladat: " + goal;
+      "\n\n# Scope\nDo ONLY this one sub-task of a saved routine, then call done(). Nothing else. Sub-task: " + goal;
     let messages = await adapter.buildInitialMessages(goal, []);
     let healLocator = null;
     appendSystemMessage(`🤖 ${L("AI-fallback erre a lépésre", "AI fallback for this step")}: ${escapeHtml((goal || "").slice(0, 80))}`);
