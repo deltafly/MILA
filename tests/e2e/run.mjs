@@ -23,6 +23,8 @@ import { liveScenarios } from "./live-scenarios.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const extDir = path.resolve(process.argv[2] || path.join(here, "..", ".."));
 const only = process.env.ONLY || "";
+// SHARD=1/2 runs every 2nd scenario starting with the first, SHARD=2/2 the rest: start them side by side.
+const [shardNo, shardCount] = (process.env.SHARD || "1/1").split("/").map(Number);
 const UI_LANG = process.env.UI_LANG || "en";
 // LIVE=provider/model (e.g. groq/qwen/qwen3.8-27b) runs the live scenarios against a real model.
 // The key comes from MILA_LIVE_KEY and is only written into the throwaway browser profile.
@@ -30,7 +32,7 @@ const LIVE = process.env.LIVE || "";
 const liveProvider = LIVE ? LIVE.split("/")[0] : "";
 const liveModel = LIVE ? LIVE.slice(liveProvider.length + 1) : "";
 if (LIVE && !process.env.MILA_LIVE_KEY) { console.error("LIVE needs MILA_LIVE_KEY"); process.exit(2); }
-const scenarios = LIVE ? liveScenarios : mockScenarios;
+const scenarios = (LIVE ? liveScenarios : mockScenarios).filter((_, i) => i % shardCount === shardNo - 1);
 const RUN_TIMEOUT = LIVE ? Number(process.env.LIVE_TIMEOUT || 600) * 1000 : 60000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -85,7 +87,8 @@ await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}`;
 
 // ---------- browser ----------
-const port = 9400 + Math.floor(Math.random() * 400);
+// Free port from the OS, so shards running side by side never attach to each other's browser.
+const port = await new Promise((r) => { const s = http.createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
 const prof = fs.mkdtempSync(path.join(os.tmpdir(), "mila-e2e-"));
 const proc = spawn(findChrome(), [
   `--user-data-dir=${prof}`, `--remote-debugging-port=${port}`, "--headless=new", "--no-first-run",

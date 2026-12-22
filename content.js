@@ -43,7 +43,7 @@
         return { ok: true, ...doType(msg.index, msg.text, msg.clear) };
 
       case "SCROLL":
-        return { ok: true, ...doScroll(msg.direction, msg.amount) };
+        return { ok: true, ...doScroll(msg.direction, msg.amount, msg.index) };
 
       case "READ_TEXT": {
         const rt = readPageText(msg.maxChars || 8000, !!msg.fromEnd);
@@ -275,7 +275,9 @@
 
     // A LÁTHATÓ RÉSZEN KÍVÜLI elemek száma: a lista szándékosan csak a viewportot sorolja fel, de ha
     // erről nem szólunk, a modell egy kis ablakban (vagy egy hosszú lap tetején) üresnek hiszi a lapot.
-    let offAbove = 0, offBelow = 0;
+    // `cut`: a látható, de a maxElements határ miatt kimaradt elemek száma (eddig ez jelzés nélkül maradt).
+    let offAbove = 0, offBelow = 0, cut = 0;
+    const full = (idx - startIndex) >= maxElements;
     if (!includeOffscreen) {
       const vh = window.innerHeight;
       let checked = 0;
@@ -286,6 +288,7 @@
         const r = el.getBoundingClientRect();
         if (r.bottom < 0) offAbove++;
         else if (r.top > vh) offBelow++;
+        else if (full && isInteractable(el, false)) cut++;
       }
     }
 
@@ -301,6 +304,7 @@
       elements,
       sig: interactiveSig(),
       ...((offAbove || offBelow) ? { offscreen: { above: offAbove, below: offBelow } } : {}),
+      ...(cut ? { truncated: cut } : {}),
       ...(modal ? { modal: describeModal(modal) } : {}),
       ...((() => { const w = findHiddenWidgets(); return w.length ? { widgets: w } : {}; })()),
     };
@@ -729,24 +733,90 @@
     return { typed: index != null ? index : true, text };
   }
 
-  function doScroll(direction = "down", amount = "page") {
-    let dy = 0, dx = 0;
-    const pageStep = Math.round(window.innerHeight * 0.85);
-    let val;
-    if (amount === "page") val = pageStep;
-    else if (amount === "half") val = Math.round(pageStep / 2);
-    else if (typeof amount === "number") val = amount;
-    else val = pageStep;
+  // GÖRGETÉS. Sok admin felületen nem maga a lap gördül, hanem egy belső doboz (overflow: auto).
+  // Sorrend: (1) ha a hívó elemet adott, annak a gördíthető dobozai, belülről kifelé; (2) nyitott
+  // modálnál a modál dobozai; (3) különben a lap, és ha az nem (vagy alig) mozdul, a legnagyobb
+  // látható doboz és a vele egymásba ágyazottak. Más panelre (pl. oldalsó menü) magától nem ugrik át.
+  // A válasz megmondja, elmozdult-e valami: enélkül a modell a lista végén körbe-körbe görgetne.
+  const SCROLL_MIN = 40; // ennél kisebb elmozdulás (pár pixeles túllógás) nem számít görgetésnek
+  function scrollableBox(el, vertical) {
+    if (el === document.body || el === document.documentElement || el.tagName === "TEXTAREA") return false;
+    if (vertical ? el.scrollHeight <= el.clientHeight + 4 : el.scrollWidth <= el.clientWidth + 4) return false;
+    const st = window.getComputedStyle(el);
+    return st.visibility !== "hidden" && /^(auto|scroll|overlay)$/.test(vertical ? st.overflowY : st.overflowX);
+  }
+  function visibleArea(el) {
+    const r = el.getBoundingClientRect();
+    const w = Math.min(r.right, window.innerWidth) - Math.max(r.left, 0);
+    const h = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0);
+    return w >= 80 && h >= 60 ? w * h : 0;
+  }
+  function boxesIn(root, vertical) {
+    return [root, ...root.querySelectorAll("*")]
+      .filter((el) => scrollableBox(el, vertical))
+      .map((el) => ({ el, area: visibleArea(el) }))
+      .filter((x) => x.area > 0)
+      .sort((a, b) => b.area - a.area)
+      .map((x) => x.el);
+  }
+  function scrollTargets(vertical, index) {
+    const page = document.scrollingElement || document.documentElement;
+    if (index != null) {
+      const from = _elementMap.get(index);
+      if (!from || !from.isConnected) return null;
+      const chain = [];
+      for (let n = from; n; n = n.parentElement) if (scrollableBox(n, vertical)) chain.push(n);
+      return chain.length ? chain : [page]; // a panel végén ne a mögötte lévő lap mozduljon
+    }
+    const modal = findTopModal();
+    if (modal) {
+      const own = boxesIn(modal, vertical);
+      for (let n = modal.parentElement; n; n = n.parentElement) if (scrollableBox(n, vertical)) own.push(n);
+      return own.length ? own : [page]; // a takart háttér ne gördüljön a modál helyett
+    }
+    const boxes = document.body ? boxesIn(document.body, vertical) : [];
+    const main = boxes[0];
+    return [page, ...boxes.filter((b) => b === main || b.contains(main) || main.contains(b))];
+  }
+  function boxLabel(el) {
+    const name = el.getAttribute("aria-label") || el.id || (typeof el.className === "string" ? el.className.trim().split(/\s+/)[0] : "");
+    return (el.tagName.toLowerCase() + (name ? ` "${name}"` : "")).slice(0, 60);
+  }
 
-    if (direction === "down") dy = val;
-    else if (direction === "up") dy = -val;
-    else if (direction === "left") dx = -val;
-    else if (direction === "right") dx = val;
-    else if (direction === "top") return (window.scrollTo({ top: 0, behavior: "instant" }), { scrolled: "top" });
-    else if (direction === "bottom") return (window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }), { scrolled: "bottom" });
+  function doScroll(direction = "down", amount = "page", index = null) {
+    const vertical = direction !== "left" && direction !== "right";
+    const targets = scrollTargets(vertical, index);
+    if (!targets) return { error: `No element #${index}. Refresh the state (get_page_state).` };
+    const page = document.scrollingElement || document.documentElement;
+    const pos = (el) => (vertical ? el.scrollTop : el.scrollLeft);
+    const size = (el) => (vertical ? el.clientHeight : el.clientWidth);
+    const max = (el) => (vertical ? el.scrollHeight : el.scrollWidth) - size(el);
 
-    window.scrollBy({ top: dy, left: dx, behavior: "instant" });
-    return { scrolled: { dx, dy }, position: { x: window.scrollX, y: window.scrollY } };
+    let hit = null, delta = 0;
+    for (const el of targets) {
+      const before = pos(el);
+      let to;
+      if (direction === "top") to = 0;
+      else if (direction === "bottom") to = max(el);
+      else {
+        const page85 = Math.round((el === page ? (vertical ? window.innerHeight : window.innerWidth) : size(el)) * 0.85);
+        const step = amount === "half" ? Math.round(page85 / 2) : (typeof amount === "number" ? amount : page85);
+        to = before + (direction === "up" || direction === "left" ? -step : step);
+      }
+      el.scrollTo({ [vertical ? "top" : "left"]: to, behavior: "instant" });
+      const d = Math.round(pos(el) - before);
+      if (Math.abs(d) > Math.abs(delta)) { hit = el; delta = d; }
+      if (Math.abs(d) >= SCROLL_MIN) break;
+    }
+
+    const out = { moved: !!hit, direction, position: { x: Math.round(window.scrollX), y: Math.round(window.scrollY) } };
+    if (!hit) {
+      out.note = `Nothing moved: already at the end in this direction${index == null ? ". If another panel should scroll, pass the index of an element inside it" : ""}.`;
+      return out;
+    }
+    out.scrolled = vertical ? { dx: 0, dy: delta } : { dx: delta, dy: 0 };
+    if (hit !== page) out.container = { box: boxLabel(hit), position: Math.round(pos(hit)), max: Math.round(max(hit)) };
+    return out;
   }
 
   function readPageText(maxChars = 8000, fromEnd = false) {

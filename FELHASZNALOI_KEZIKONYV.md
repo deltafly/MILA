@@ -254,7 +254,7 @@ A **🐞 Hibajelentés** (az oldalsávban minden agent-futás után, és a Haszn
 
 ## 10. Claude vagy más MCP-kliens vezérelheti a Milát
 
-Az MCP-companion (a repóban `companion/`, a kiadások mellett `mila-mcp-companion.zip`) egy kis helyi szerver. Az MCP-kliensed indítja; te az oldalsávban bekapcsolod a 🔌 hidat (vagy bepipálod: **Beállítások → 🤖 Agent → Automatikus csatlakozás, amíg az oldalsáv nyitva van**). Ezután a kliens a Mila eszközeivel dolgozik a böngésződben.
+Az MCP-companion (a repóban `companion/`, a kiadások mellett `mila-mcp-companion.zip`) egy kis helyi szerver. Az MCP-kliensed indítja; te az oldalsávban bekapcsolod a 🔌 hidat (vagy bepipálod: **Beállítások → 🤖 Agent → Automatikus csatlakozás, amíg az oldalsáv nyitva van**). A kártya tetején az állapotsor mutatja, csatlakozva van-e éppen a Claude, és ha nincs, mi hiányzik. A híd csak nyitott oldalsávval működik. Ezután a kliens a Mila eszközeivel dolgozik a böngésződben.
 
 - **Claude Code:** `claude mcp add mila -- node C:\MILA\companion\server.js`. **Claude Desktop:** a szerver a konfigurációba, utána újraindítás.
 - **Párosítás (egyszer):** futtasd a `node C:\MILA\companion\server.js --print-token` parancsot, és a kiírt titkot másold be: **Beállítások → 🤖 Agent → Párosító titok**. A companion csak az ezt ismerő Milát fogadja, a Mila pedig csak a valódi companiont, így se egy másik bővítmény, se egy ugyanazon a porton figyelő program nem tud közéjük állni.

@@ -253,7 +253,7 @@ Routines export separately from the 🔁 library.
 
 ## 10. Let Claude or another MCP client drive Mila
 
-The MCP companion (`companion/` in the repo, `mila-mcp-companion.zip` with the releases) is a small local server. Your MCP client starts it; you turn on the 🔌 bridge in the side panel (or tick **Settings → 🤖 Agent → Connect automatically while the side panel is open**). Then the client works in your browser with Mila's tools.
+The MCP companion (`companion/` in the repo, `mila-mcp-companion.zip` with the releases) is a small local server. Your MCP client starts it; you turn on the 🔌 bridge in the side panel (or tick **Settings → 🤖 Agent → Connect automatically while the side panel is open**). The status line at the top of that card shows whether Claude is connected right now, and what is missing if not. The bridge only works while the side panel is open. Then the client works in your browser with Mila's tools.
 
 - **Claude Code:** `claude mcp add mila -- node C:\MILA\companion\server.js`. **Claude Desktop:** add the server in its config and restart it.
 - **Pairing (once):** run `node C:\MILA\companion\server.js --print-token` and paste the token into **Settings → 🤖 Agent → Pairing token**. The companion accepts only a Mila that knows it, and Mila accepts only the real companion, so another extension or a program on the same port cannot get in between.

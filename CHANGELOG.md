@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.34.0 — Görgetés belső dobozokban, jelzett lista-vágás, élő híd-állapot
+- **Görgetés ott is, ahol nem maga a lap gördül.** Sok admin felületen a táblázat saját dobozban gördül; a `scroll` eddig csak a lapot mozdította, így a lista vége nem volt elérhető. Most a lap után a legnagyobb látható doboz gördül, nyitott modálnál a modál tartalma, az új `index` paraméterrel pedig bármelyik panel (iframe-ben is), amelyik az adott elemet tartalmazza.
+- **A görgetés megmondja, történt-e valami:** `moved`, a gördített doboz helyzete és vége (`container`), a lista végén pedig egy megjegyzés, hogy arra már nincs tovább. Így a modell nem görget körbe-körbe.
+- **Jelzett vágás.** Ha 150-nél több elem látható egyszerre, a lapállapot `truncated: {omitted, hint}` mezője megmondja, hány maradt ki. Eddig ez jelzés nélkül történt.
+- **Élő híd-állapot** a Beállítások → Agent fülön: csatlakozva, zárva az oldalsáv, nem fut a companion, nincs rácsatlakozva, vagy hiányzik a párosító titok.
+- Companion 0.3.1: a `scroll` új `index` paramétere MCP-n is.
+- Tesztek: új „panel scroll” forgatókönyv (`panel.html`), a híd állapotsora az MCP-forgatókönyvben; `SHARD=1/2` a párhuzamos futtatáshoz.
+
 ## 4.33.0 — A lapállapot jelzi a látható részen kívüli elemeket
 - **Görgetési jelzés a lapállapotban.** A `get_page_state` szándékosan csak a látható rész elemeit sorolja fel. Eddig viszont nem szólt arról, ha a lap többi részén van még kattintható elem, így kis ablakban vagy egy hosszú lap tetején a modell (és MCP-n a Claude Code) üresnek hihette a lapot. Most az állapotban `offscreen: {above, below, hint}` mutatja, hány elem van a látható rész fölött és alatt, és hogy görgetni kell. Agentnél, MCP-n és a tömörített állapotban is.
 - Tesztek: új „offscreen” forgatókönyv (`tall.html`): a hajtás alatti link nincs a listában, a jelzés `below >= 1`, legörgetés után a link megjelenik, és a jelzés eltűnik.

@@ -31,7 +31,7 @@ const path = require("path");
 const PORT = parseInt(process.env.MILA_BRIDGE_PORT || "8766", 10);
 const PROTOCOL_VERSION = "2024-11-05"; // alap MCP protokoll-verzió
 const KNOWN_PROTOCOLS = ["2024-11-05", "2025-03-26", "2025-06-18"]; // a kliens kérte verziót visszaadjuk, ha ismerjük
-const VERSION = "0.3.0";
+const VERSION = "0.3.1";
 const CALL_TIMEOUT_MS = 300000;        // run_routine can take a few minutes        // egy böngésző-tool-hívás felső korlátja
 
 function logErr(...a) { try { process.stderr.write("[mila-mcp] " + a.join(" ") + "\n"); } catch (e) {} }
@@ -72,8 +72,8 @@ const TOOLS = [
     inputSchema: { type: "object", required: ["index"], properties: { index: { type: "integer" } } } },
   { name: "type", description: "Type text into an input/textarea/contenteditable. Pass submit:true to also press Enter (search boxes, chat fields).",
     inputSchema: { type: "object", required: ["index", "text"], properties: { index: { type: "integer" }, text: { type: "string" }, clear: { type: "boolean", description: "Clear field first. Default true." }, submit: { type: "boolean", description: "Press Enter after typing. Default false." } } } },
-  { name: "scroll", description: "Scroll the page.",
-    inputSchema: { type: "object", required: ["direction"], properties: { direction: { type: "string", enum: ["up", "down", "left", "right", "top", "bottom"] }, amount: { type: "string", enum: ["page", "half"] } } } },
+  { name: "scroll", description: "Scroll the page, or its main scrolling panel if the page itself does not scroll. moved:false means it is already at the end in that direction.",
+    inputSchema: { type: "object", required: ["direction"], properties: { direction: { type: "string", enum: ["up", "down", "left", "right", "top", "bottom"] }, amount: { type: "string", enum: ["page", "half"] }, index: { type: "integer", description: "Optional: scroll the panel, list or table that contains this element (index from get_page_state)." } } } },
   { name: "navigate", description: "Navigate the active tab to a new URL (use a full https:// URL).",
     inputSchema: { type: "object", required: ["url"], properties: { url: { type: "string" } } } },
   { name: "go_back", description: "Browser back button.", inputSchema: { type: "object", properties: {} } },

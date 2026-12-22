@@ -497,13 +497,14 @@ const AGENT_TOOLS = [
   },
   {
     name: "scroll",
-    description: "Scroll the page.",
+    description: "Scroll the page, or its main scrolling panel if the page itself does not scroll. moved:false means it is already at the end in that direction.",
     input_schema: {
       type: "object",
       required: ["direction"],
       properties: {
         direction: { type: "string", enum: ["up", "down", "left", "right", "top", "bottom"] },
         amount: { type: "string", enum: ["page", "half"], description: "Default page (about one screen)." },
+        index: { type: "integer", description: "Optional: scroll the panel, list or table that contains this element." },
       },
     },
   },
@@ -3118,6 +3119,7 @@ async function executeAgentTool(name, input, tabId) {
         });
       } catch (e) {}
       const subFrames = (allFramesResp?.results || []).filter((r) => r.frameId !== 0);
+      let truncated = topState.truncated || 0; // látható, de a listából kimaradt elemek (minden keretben)
       let subModal = null, subWidgets = []; // ha a modál egy iframe-ben nyílt (a top frame-ben nincs)
 
       for (const f of subFrames) {
@@ -3137,6 +3139,7 @@ async function executeAgentTool(name, input, tabId) {
               allElements.push(el);
             }
             startIndex += els.length;
+            truncated += st.truncated || 0;
             if (st.modal && !subModal) subModal = { ...st.modal, frame_url: (st.url || "").slice(0, 80) };
             if (st.widgets) subWidgets.push(...st.widgets.map((w) => ({ ...w, frame_url: (st.url || "").slice(0, 80) })));
             framesInfo.push({ frameId: f.frameId, url: st.url, isTop: false, elementCount: els.length });
@@ -3155,6 +3158,7 @@ async function executeAgentTool(name, input, tabId) {
         // Kevés vagy nulla látható elemnél a modell ebből tudja, hogy görgetni kell (nem üres a lap).
         mergedState.offscreen = { ...topState.offscreen, hint: "More interactive elements outside the visible area: scroll up/down to reach them." };
       }
+      if (truncated) mergedState.truncated = { omitted: truncated, hint: "More elements are visible than listed. Scroll by half a page, or use read_text / read_structured to read them." };
       if (topState.modal || subModal) mergedState.modal = topState.modal || subModal;
       const widgets = (topState.widgets || []).concat(subWidgets).slice(0, 12);
       if (widgets.length) mergedState.widgets = widgets;
@@ -3354,11 +3358,15 @@ async function executeAgentTool(name, input, tabId) {
       return r.result;
     }
     case "scroll": {
+      // Elemindexszel az azt tartalmazó panel gördül (iframe-ben lévő elemnél az iframe-ben).
+      const entry = input.index != null ? _agentIndexMap.get(input.index) : null;
+      if (input.index != null && !entry) throw new Error(`No element #${input.index}. Refresh the state (get_page_state).`);
       const r = await chrome.runtime.sendMessage({
-        type: "RUN_IN_TAB", tabId, frameId: 0,
-        payload: { type: "SCROLL", direction: input.direction || "down", amount: input.amount || "page" },
+        type: "RUN_IN_TAB", tabId, frameId: entry ? entry.frameId : 0,
+        payload: { type: "SCROLL", direction: input.direction || "down", amount: input.amount || "page", index: input.index ?? null },
       });
       if (!r.ok) throw new Error(r.error);
+      if (r.result && r.result.error) throw new Error(r.result.error);
       await new Promise((res) => setTimeout(res, 200));
       return r.result;
     }
@@ -3927,7 +3935,7 @@ function buildAnthropicToolResultBlock({ id, name, result, isError }) {
   if (name === "get_page_state") {
     const content = [];
     const state = result.state || {};
-    const compactState = { url: state.url, title: state.title, scroll: state.scroll, ...(state.modal ? { modal: state.modal } : {}), elements: state.elements, ...(state.offscreen ? { offscreen: state.offscreen } : {}), ...(state.widgets ? { widgets: state.widgets } : {}), ...(state.note ? { note: state.note } : {}) };
+    const compactState = { url: state.url, title: state.title, scroll: state.scroll, ...(state.modal ? { modal: state.modal } : {}), elements: state.elements, ...(state.offscreen ? { offscreen: state.offscreen } : {}), ...(state.truncated ? { truncated: state.truncated } : {}), ...(state.widgets ? { widgets: state.widgets } : {}), ...(state.note ? { note: state.note } : {}) };
     content.push({ type: "text", text: "PAGE_STATE:\n" + JSON.stringify(compactState) });
     if (result.screenshotDataUrl) {
       const m = result.screenshotDataUrl.match(/^data:(.*?);base64,(.*)$/);
@@ -4190,7 +4198,7 @@ function openAIToolResultText({ name, result, isError }) {
   if (name === "get_page_state") {
     const s = result.state || {};
     return JSON.stringify({
-      url: s.url, title: s.title, scroll: s.scroll, ...(s.modal ? { modal: s.modal } : {}), elements: s.elements, ...(s.offscreen ? { offscreen: s.offscreen } : {}), ...(s.widgets ? { widgets: s.widgets } : {}),
+      url: s.url, title: s.title, scroll: s.scroll, ...(s.modal ? { modal: s.modal } : {}), elements: s.elements, ...(s.offscreen ? { offscreen: s.offscreen } : {}), ...(s.truncated ? { truncated: s.truncated } : {}), ...(s.widgets ? { widgets: s.widgets } : {}),
       note: [s.note, result.screenshotDataUrl ? "(screenshot in the next user message)" : ""].filter(Boolean).join(" ") || undefined,
     });
   }
@@ -4298,7 +4306,7 @@ function geminiToolResultResponse({ name, result, isError }) {
   if (isError) return { error: result.error || "ismeretlen hiba" };
   if (name === "get_page_state") {
     const s = result.state || {};
-    return { url: s.url, title: s.title, scroll: s.scroll, ...(s.modal ? { modal: s.modal } : {}), elements: s.elements, ...(s.offscreen ? { offscreen: s.offscreen } : {}), ...(s.widgets ? { widgets: s.widgets } : {}), ...(s.note ? { note: s.note } : {}) };
+    return { url: s.url, title: s.title, scroll: s.scroll, ...(s.modal ? { modal: s.modal } : {}), elements: s.elements, ...(s.offscreen ? { offscreen: s.offscreen } : {}), ...(s.truncated ? { truncated: s.truncated } : {}), ...(s.widgets ? { widgets: s.widgets } : {}), ...(s.note ? { note: s.note } : {}) };
   }
   // Gemini elvárja, hogy a response objektum legyen
   if (typeof result === "string") return { text: result };

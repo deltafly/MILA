@@ -769,6 +769,21 @@
   "optMcpToken": {
     "message": "Pairing token"
   },
+  "optBridgeNoToken": {
+    "message": "⚪ Not paired: paste the pairing token below, then save."
+  },
+  "optBridgePanelClosed": {
+    "message": "⚪ Mila's side panel is closed. The bridge only works while the side panel is open."
+  },
+  "optBridgeNoCompanion": {
+    "message": "⚪ The companion is not running. Claude Code or Claude Desktop starts it when it needs it."
+  },
+  "optBridgeNotConnected": {
+    "message": "🟡 The companion is running, but Mila is not connected. Click 🔌 in the side panel."
+  },
+  "optBridgeConnected": {
+    "message": "🟢 Connected: Claude can drive Mila while the side panel stays open."
+  },
   "optMcpTokenHint": {
     "message": "The companion only accepts Mila with this token, and Mila only accepts the real companion. Get it with <code>node C:\\MILA\\companion\\server.js --print-token</code>."
   },

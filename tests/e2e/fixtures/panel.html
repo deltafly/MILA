@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Demo admin – orders</title>
+<style>html,body{height:100%;margin:0}body{display:flex;overflow:hidden}
+#menu{width:220px;overflow-y:auto}#orders{flex:1;overflow-y:auto}
+#menu a,#orders a{display:inline-block;height:20px;line-height:20px}#menu li,#orders td{height:40px}</style></head>
+<body><div id="menu"><ul id="m"></ul></div><div id="orders"><table id="t"></table></div>
+<script>
+// Like many admin UIs: the page itself never scrolls, the order table scrolls in its own box.
+// Each row has 6 links, so far more than 150 elements are visible at once.
+for (let i = 1; i <= 60; i++) m.insertAdjacentHTML("beforeend", `<li><a href="#m${i}">Menu ${i}</a></li>`);
+for (let i = 1; i <= 80; i++) t.insertAdjacentHTML("beforeend", `<tr>${"abcdefghij".split("").map((c) => `<td><a href="#o${i}${c}">Order ${i}${c}</a></td>`).join("")}</tr>`);
+</script></body></html>

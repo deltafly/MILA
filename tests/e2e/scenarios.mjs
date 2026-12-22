@@ -207,6 +207,33 @@ export const scenarios = [
     },
   },
   {
+    name: "panel scroll: a list in its own scrolling box can be read to the end",
+    fixture: "panel.html",
+    task: "Find order 80.",
+    next(req, ctx) {
+      const s = ctx.scratch;
+      s.step = (s.step || 0) + 1;
+      const last = lastToolResult(req);
+      if (s.step === 1) return { tool: "get_page_state", args: {} };
+      if (s.step === 2) { s.first = last; return { tool: "scroll", args: { direction: "down" } }; }
+      if (s.step === 3) { s.down = last; return { tool: "scroll", args: { direction: "bottom" } }; }
+      if (s.step === 4) { s.bottom = last; return { tool: "scroll", args: { direction: "down" } }; }
+      if (s.step === 5) { s.end = last; return { tool: "get_page_state", args: {} }; }
+      if (s.step === 6) { s.second = last; return { tool: "scroll", args: { direction: "down", index: findIndex(last, "Menu 3") } }; }
+      if (s.step === 7) { s.menu = last; return { tool: "done", args: { summary: "Found it." } }; }
+      return { text: "done" };
+    },
+    async check({ page, expect, scratch: s }) {
+      expect(s.first.truncated && s.first.truncated.omitted > 0, `page state says how many visible elements were left out (${JSON.stringify(s.first.truncated)})`);
+      expect(s.down.moved === true && /orders/.test(s.down.container?.box || ""), `scroll moves the order table, not the page (${JSON.stringify(s.down)})`);
+      expect(s.bottom.moved === true && s.bottom.container.position === s.bottom.container.max, "bottom reaches the end of the table");
+      expect(s.end.moved === false && /already at the end/.test(s.end.note || ""), `at the end the model is told nothing moved (${JSON.stringify(s.end)})`);
+      expect(s.second.offscreen && s.second.offscreen.above > 0, "earlier rows are reported above");
+      expect(s.menu.moved === true && /menu/.test(s.menu.container?.box || ""), `index picks another panel (${JSON.stringify(s.menu)})`);
+      expect(await page.evaluate(`t.rows[79].getBoundingClientRect().bottom <= innerHeight + 1`), "order 80 is visible, and scrolling the menu left the table alone");
+    },
+  },
+  {
     name: "modal: dialog elements come first",
     fixture: "modal.html",
     task: "Insert sofa-front.jpg from the media library.",
@@ -556,6 +583,21 @@ export const scenarios = [
         const fromPage = await page.evaluate(`new Promise((res) => { const e = new EventSource("http://127.0.0.1:${port}/bridge/events"); e.addEventListener("ready", () => { e.close(); res("connected"); }); e.onerror = () => { e.close(); res("refused"); }; setTimeout(() => res("timeout"), 4000); })`);
         expect(fromPage === "refused", `an open web page cannot connect to the bridge (got ${fromPage})`);
         expect(await panel.evaluate(`milaMcpBridge.isConnected()`), "the page's attempt did not take over the extension's connection");
+        // Beállítások → Agent: a híd állapotsora a valós helyzetet mutatja.
+        const statusLine = await panel.evaluate(`(async () => {
+          const { settings: s0 } = await chrome.storage.local.get("settings");
+          await chrome.storage.local.set({ settings: { ...s0, mcpBridgePort: ${port}, mcpBridgeToken: "test-pairing-token-0123456789abcdef" } });
+          const f = document.createElement("iframe"); f.src = "options.html#agent"; document.body.appendChild(f);
+          const read = async (re) => { let x = ""; for (let i = 0; i < 60; i++) { x = f.contentDocument?.getElementById("bridgeStatus")?.textContent || ""; if (re.test(x)) break; await new Promise((r) => setTimeout(r, 150)); } return x; };
+          const on = await read(/🟢/);
+          milaMcpBridge.disconnect();
+          const off = await read(/🟡/);
+          milaMcpBridge.connect();
+          for (let i = 0; i < 40 && !milaMcpBridge.isConnected(); i++) await new Promise((r) => setTimeout(r, 150));
+          f.remove(); // the port and token stay saved: the panel reloads its settings from storage
+          return { on, off };
+        })()`);
+        expect(/🟢/.test(statusLine.on) && /🟡/.test(statusLine.off), `the settings page shows the live bridge state (${JSON.stringify(statusLine)})`);
         const call = async (name, args) => { const r = await rpc("tools/call", { name, arguments: args || {} }); return { err: !!r.result?.isError, text: r.result?.content?.[0]?.text || "" }; };
         const st = await call("get_page_state");
         expect(!st.err && /Product name/.test(st.text), `get_page_state over MCP sees the page (got ${st.text.slice(0, 120)})`);

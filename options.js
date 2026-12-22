@@ -710,6 +710,7 @@ function showTab(name, { focus = false } = {}) {
   if (focus) document.getElementById("tabbtn-" + name).focus();
   if (location.hash.slice(1) !== name) history.replaceState(null, "", "#" + name);
   updateSaveBar();
+  refreshBridgeStatus();
 }
 document.querySelectorAll(".tab").forEach((btn) => {
   btn.addEventListener("click", () => showTab(btn.dataset.tab));
@@ -768,6 +769,33 @@ function refreshSummaries() {
   const def = ["optDomFirst", "optAutoWait", "optPrune", "optCap"].every(gChk) && !gChk("optAssumeVision") && !gChk("optRouteEnabled");
   note("engineCard", def ? t("optEngineDefault") : t("optEngineChanged"));
 }
+
+// MCP-HÍD ÁLLAPOTA: a híd az oldalsávban él, ezért csak annak nyitott állapotában működik. Itt derül ki,
+// hogy éppen melyik láncszem hiányzik (titok, nyitott oldalsáv, companion, 🔌 gomb).
+async function bridgeStatusKey() {
+  const { settings: s = {} } = await chrome.storage.local.get("settings");
+  if (!String(s.mcpBridgeToken || "").trim()) return "optBridgeNoToken";
+  const panels = chrome.runtime.getContexts
+    ? await chrome.runtime.getContexts({ documentUrls: [chrome.runtime.getURL("sidepanel.html")] }) : null;
+  if (panels && !panels.length) return "optBridgePanelClosed";
+  try {
+    const r = await fetch(`http://127.0.0.1:${Number(s.mcpBridgePort) || 8766}/bridge/health`, { signal: AbortSignal.timeout(2000) });
+    const h = await r.json();
+    return h.browserConnected ? "optBridgeConnected" : "optBridgeNotConnected";
+  } catch (e) { return "optBridgeNoCompanion"; }
+}
+let _bridgeBusy = false;
+async function refreshBridgeStatus() {
+  if (_bridgeBusy || _tab !== "agent" || document.hidden) return;
+  _bridgeBusy = true;
+  try {
+    const text = t(await bridgeStatusKey());
+    const el = document.getElementById("bridgeStatus");
+    if (el.textContent !== text) el.textContent = text; // role=status: csak változáskor olvassa fel
+  } catch (e) {} finally { _bridgeBusy = false; }
+}
+setInterval(refreshBridgeStatus, 4000);
+document.addEventListener("visibilitychange", refreshBridgeStatus);
 
 showTab(location.hash.slice(1) || "providers");
 load().then(() => {

@@ -769,6 +769,21 @@
   "optMcpToken": {
     "message": "Párosító titok"
   },
+  "optBridgeNoToken": {
+    "message": "⚪ Nincs párosítva: másold be lent a párosító titkot, majd ments."
+  },
+  "optBridgePanelClosed": {
+    "message": "⚪ A Mila oldalsávja zárva van. A híd csak nyitott oldalsávval működik."
+  },
+  "optBridgeNoCompanion": {
+    "message": "⚪ A companion most nem fut. A Claude Code vagy a Claude Desktop indítja el, amikor szüksége van rá."
+  },
+  "optBridgeNotConnected": {
+    "message": "🟡 A companion fut, de a Mila nincs rácsatlakozva. Kattints a 🔌 gombra az oldalsávban."
+  },
+  "optBridgeConnected": {
+    "message": "🟢 Csatlakozva: a Claude vezérelheti a Milát, amíg az oldalsáv nyitva van."
+  },
   "optMcpTokenHint": {
     "message": "A companion csak ezzel a titokkal fogadja a Milát, és a Mila is csak a valódi companiont fogadja. Így kapod meg: <code>node C:\\MILA\\companion\\server.js --print-token</code>."
   },
